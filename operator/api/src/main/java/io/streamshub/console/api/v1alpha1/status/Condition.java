@@ -169,5 +169,6 @@ public class Condition {
         public static final String RECONCILIATION_EXCEPTION = "ReconciliationException";
         public static final String ACCESS_DENIED = "AccessDenied";
         public static final String NAMESPACE_NOT_WATCHED = "NamespaceNotWatched";
+        public static final String INDETERMINATE_INGRESS_SOURCE = "IndeterminateIngressSource";
     }
 }
