@@ -20,6 +20,7 @@ import io.fabric8.kubernetes.client.dsl.Informable;
 import io.fabric8.kubernetes.client.informers.ExceptionHandler;
 import io.fabric8.kubernetes.client.informers.SharedIndexInformer;
 import io.kroxylicious.kubernetes.api.v1alpha1.KafkaProxy;
+import io.kroxylicious.kubernetes.api.v1alpha1.VirtualKafkaCluster;
 
 @ApplicationScoped
 public class KroxyliciousResourceService {
@@ -32,6 +33,10 @@ public class KroxyliciousResourceService {
 
     @Inject
     ConsoleConfig consoleConfig;
+
+    public SharedIndexInformer<VirtualKafkaCluster> informVirtualKafkaClusters() {
+        return k8s.resources(VirtualKafkaCluster.class).inAnyNamespace().inform();
+    }
 
     public List<SharedIndexInformer<KafkaProxy>> informKafkaProxies() {
         List<SharedIndexInformer<KafkaProxy>> informers = new ArrayList<>();

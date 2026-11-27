@@ -25,6 +25,7 @@ import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.fabric8.kubernetes.client.informers.ResourceEventHandler;
 import io.fabric8.kubernetes.client.informers.SharedIndexInformer;
 import io.kroxylicious.kubernetes.api.v1alpha1.KafkaProxy;
+import io.kroxylicious.kubernetes.api.v1alpha1.VirtualKafkaCluster;
 import io.strimzi.api.kafka.model.kafka.Kafka;
 import io.strimzi.api.kafka.model.nodepool.KafkaNodePool;
 import io.strimzi.api.kafka.model.topic.KafkaTopic;
@@ -57,6 +58,11 @@ public class InformerFactory {
 
     @Produces
     @ApplicationScoped
+    @Named("VirtualKafkaClusterInformer")
+    Holder<SharedIndexInformer<VirtualKafkaCluster>> virtualKafkaClusterInformer = Holder.empty();
+
+    @Produces
+    @ApplicationScoped
     @Named("KafkaNodePools")
     // Keys: namespace -> cluster name -> pool name
     Map<String, Map<String, Map<String, KafkaNodePool>>> nodePools = new ConcurrentHashMap<>();
@@ -81,6 +87,12 @@ public class InformerFactory {
                 kafkaInformer = Holder.of(strimziService.informKafkas());
             } catch (KubernetesClientException e) {
                 LOGGER.warnf("Failed to create Strimzi Kafka informer: %s", e.getMessage());
+            }
+
+            try {
+                virtualKafkaClusterInformer = Holder.of(kroxyliciousService.informVirtualKafkaClusters());
+            } catch (KubernetesClientException e) {
+                LOGGER.warnf("Failed to create Kroxylicious VirtualKafkaCluster informer: %s", e.getMessage());
             }
 
             try {
