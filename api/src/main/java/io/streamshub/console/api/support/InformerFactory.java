@@ -1,5 +1,6 @@
 package io.streamshub.console.api.support;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -14,6 +15,7 @@ import jakarta.inject.Named;
 
 import org.jboss.logging.Logger;
 
+import io.streamshub.console.api.service.KroxyliciousResourceService;
 import io.streamshub.console.api.service.StrimziResourceService;
 import io.streamshub.console.config.ConsoleConfig;
 
@@ -21,6 +23,7 @@ import io.fabric8.kubernetes.api.model.HasMetadata;
 import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.fabric8.kubernetes.client.informers.ResourceEventHandler;
 import io.fabric8.kubernetes.client.informers.SharedIndexInformer;
+import io.kroxylicious.kubernetes.api.v1alpha1.KafkaProxy;
 import io.strimzi.api.kafka.model.kafka.Kafka;
 import io.strimzi.api.kafka.model.nodepool.KafkaNodePool;
 import io.strimzi.api.kafka.model.topic.KafkaTopic;
@@ -38,10 +41,18 @@ public class InformerFactory {
     @Inject
     StrimziResourceService strimziService;
 
+    @Inject
+    KroxyliciousResourceService kroxyliciousService;
+
     @Produces
     @ApplicationScoped
     @Named("KafkaInformer")
     Holder<SharedIndexInformer<Kafka>> kafkaInformer = Holder.empty();
+
+    @Produces
+    @ApplicationScoped
+    @Named("KafkaProxyInformers")
+    List<SharedIndexInformer<KafkaProxy>> kafkaProxyInformers = List.of();
 
     @Produces
     @ApplicationScoped
@@ -84,6 +95,12 @@ public class InformerFactory {
             } catch (KubernetesClientException e) {
                 LOGGER.warnf("Failed to create Strimzi KafkaTopic informer: %s", e.getMessage());
             }
+
+            try {
+                kafkaProxyInformers = kroxyliciousService.informKafkaProxies();
+            } catch (KubernetesClientException e) {
+                LOGGER.warnf("Failed to create Kroxylicious KafkaProxy informer: %s", e.getMessage());
+            }
         } else {
             LOGGER.warn("Kubernetes client connection is disabled. Custom resource information will not be available.");
         }
@@ -91,6 +108,11 @@ public class InformerFactory {
 
     void disposeKafkaInformer(@Disposes @Named("KafkaInformer") Holder<SharedIndexInformer<Kafka>> informer) {
         informer.ifPresent(SharedIndexInformer::close);
+    }
+
+    void disposeKafkaProxyInformers(
+            @Disposes @Named("KafkaProxyInformers") List<SharedIndexInformer<KafkaProxy>> informers) {
+        informers.forEach(SharedIndexInformer::close);
     }
 
     /**
