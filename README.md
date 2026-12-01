@@ -73,6 +73,9 @@ export NAMESPACE=kafka
 export LISTENER_TYPE=route
 cat examples/kafka/*.yaml | envsubst | kubectl apply -n ${NAMESPACE} -f -
 ```
+
+If you are developing locally or on a resource-constrained machine (e.g. CI, a small kind/minikube cluster), the production-like setup above may be more than you need. The [streamshub/developer-quickstart](https://github.com/streamshub/developer-quickstart) repository provides a Kustomize-based setup, including a single-node Kafka cluster, for standing up the console and its dependencies quickly in an ephemeral environment.
+
 ##### Kafka Authorization
 To ensure the console has the necessary access to function, a minimum level of authorization must be configured for the principal used in each Kafka cluster connection. The specific permissions may vary based on the authorization framework in use, such as ACLs, Keycloak authorization, OPA, or a custom solution. However, the minimum ACL types required are as follows:
 1. `DESCRIBE`, `DESCRIBE_CONFIGS` for the `CLUSTER` resource
