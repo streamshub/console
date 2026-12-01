@@ -25,6 +25,7 @@ import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasProperty;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConsoleConfigTest {
@@ -234,6 +235,70 @@ class ConsoleConfigTest {
         var violations = validator.validate(config);
 
         assertTrue(violations.isEmpty());
+    }
+
+    @Test
+    void testAutodiscoveryAbsentIsDisabledAndValid() {
+        var violations = validator.validate(config);
+
+        assertTrue(violations.isEmpty());
+        assertTrue(config.getAutodiscovery().getNamespaces().isEmpty());
+        assertFalse(config.getAutodiscovery().isEnabled());
+    }
+
+    @Test
+    void testAutodiscoveryWildcardPassesValidation() {
+        config.getAutodiscovery().getNamespaces().add(AutodiscoveryConfig.ALL_NAMESPACES);
+
+        var violations = validator.validate(config);
+
+        assertTrue(violations.isEmpty());
+        assertTrue(config.getAutodiscovery().isEnabled());
+    }
+
+    @Test
+    void testAutodiscoveryNamespaceListPassesValidation() {
+        config.getAutodiscovery().getNamespaces().addAll(List.of("ns1", "ns2"));
+
+        var violations = validator.validate(config);
+
+        assertTrue(violations.isEmpty());
+        assertTrue(config.getAutodiscovery().isEnabled());
+    }
+
+    @Test
+    void testAutodiscoveryWildcardMixedWithNamespaceFailsValidation() {
+        config.getAutodiscovery().getNamespaces().addAll(List.of(AutodiscoveryConfig.ALL_NAMESPACES, "ns1"));
+
+        var violations = validator.validate(config);
+
+        assertEquals(1, violations.size());
+        assertEquals(
+            "Autodiscovery `namespaces` must specify either the `*` wildcard alone or a list of specific namespaces",
+            violations.iterator().next().getMessage()
+        );
+    }
+
+    @Test
+    void testAutodiscoveryBlankNamespaceEntryFailsValidation() {
+        config.getAutodiscovery().getNamespaces().add(" ");
+
+        var violations = validator.validate(config);
+
+        assertEquals(1, violations.size());
+    }
+
+    @Test
+    void testAutodiscoveryDuplicateNamespacesFailsValidation() {
+        config.getAutodiscovery().getNamespaces().addAll(List.of("ns1", "ns1"));
+
+        var violations = validator.validate(config);
+
+        assertEquals(1, violations.size());
+        assertEquals(
+            "Autodiscovery `namespaces` entries must be unique",
+            violations.iterator().next().getMessage()
+        );
     }
 
     @Test

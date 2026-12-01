@@ -265,6 +265,16 @@ rules:
       - kafkas
       - kafkarebalances
 
+  # Granted to Console instances for KafkaProxy autodiscovery (opt-in via spec.autodiscovery.namespaces)
+  - verbs:
+      - get
+      - watch
+      - list
+    apiGroups:
+      - kroxylicious.io
+    resources:
+      - kafkaproxies
+
   # Granted to console API for listing pods to obtain the Kafka version annotation set by Strimzi
   - verbs:
       - get
