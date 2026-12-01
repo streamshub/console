@@ -444,10 +444,10 @@ export type SearchParams = {
     where: 'headers' | 'key' | 'value' | 'everywhere';
   };
   from:
-    | { type: 'timestamp'; value: string }
-    | { type: 'epoch'; value: number }
-    | { type: 'offset'; value: number }
-    | { type: 'latest' };
+  | { type: 'timestamp'; value: string }
+  | { type: 'epoch'; value: number }
+  | { type: 'offset'; value: number }
+  | { type: 'latest' };
 };
 
 // Rebalance types
@@ -829,3 +829,10 @@ export interface OffsetResetResult {
   offset: number | null;
   metadata?: string;
 }
+
+export type ClusterSearchParams = {
+  name?: string;
+  type?: 'kafka' | 'virtual';
+  project?: string;
+  proxy?: string;
+};
