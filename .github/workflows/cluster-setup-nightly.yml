@@ -5,7 +5,7 @@ name: Nightly Cluster Setup Smoke Test
 # * Load them into a local registry
 # * Deploy Strimzi + Kafka + the Console operator + a Console instance
 
-# So that the regression in these scripts (or the build scripts they call from operator/bin/)
+# So that the regression in these scripts (or the build scripts they call from operator/controller/bin/)
 # is caught overnight instead of the next time someone reaches for them.
 
 on:
