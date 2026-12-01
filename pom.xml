@@ -22,6 +22,7 @@
         <apicurio-registry.version>3.3.5</apicurio-registry.version>
         <kiota-http-jdk.version>0.0.39</kiota-http-jdk.version>
         <kafka.version>4.4.0</kafka.version>
+        <sundr.version>0.400.1</sundr.version>
 
         <!-- Test Dependencies -->
         <strimzi-test-container.version>0.118.0</strimzi-test-container.version>
@@ -44,7 +45,7 @@
         <sonar.cpd.exclusions>
             api/src/main/java/io/streamshub/console/api/model/**/*.java,
             common/src/main/java/io/streamshub/console/config/*.java,
-            operator/src/main/java/io/streamshub/console/api/v1alpha1/**/*.java
+            operator/api/src/main/java/io/streamshub/console/api/v1alpha1/**/*.java
         </sonar.cpd.exclusions>
         <sonar.coverage.exclusions>
             systemtests/**
@@ -62,11 +63,15 @@
         <container-image.group>streamshub</container-image.group>
         <container-image.tag>${project.version}</container-image.tag>
         <container-image.push>false</container-image.push>
+
+        <scm.connection>scm:git:git://github.com/streamshub/console.git</scm.connection>
+        <scm.developerConnection>scm:git:git@github.com:streamshub/console.git</scm.developerConnection>
+        <scm.url>https://github.com/streamshub/console</scm.url>
     </properties>
 
     <scm>
-        <connection>scm:git:git://github.com/streamshub/console.git</connection>
-        <developerConnection>scm:git:git@github.com:streamshub/console.git</developerConnection>
+        <connection>${scm.connection}</connection>
+        <developerConnection>${scm.developerConnection}</developerConnection>
         <tag>HEAD</tag>
     </scm>
 
@@ -208,7 +213,12 @@
             <dependency>
                 <groupId>io.sundr</groupId>
                 <artifactId>builder-annotations</artifactId>
-                <version>0.400.1</version>
+                <version>${sundr.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.sundr</groupId>
+                <artifactId>sundr-core</artifactId>
+                <version>${sundr.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
