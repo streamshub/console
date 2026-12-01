@@ -89,15 +89,15 @@ class RecordServiceSseCancellationTest {
             ConsumerRecords<RecordData, RecordData> records = super.poll(timeout);
 
             if (call == 1) {
-                addRecord(record(1));
-                addRecord(record(2));
+                addRecord(createRecord(1));
+                addRecord(createRecord(2));
             }
 
             return records;
         }
     }
 
-    static ConsumerRecord<RecordData, RecordData> record(long offset) {
+    static ConsumerRecord<RecordData, RecordData> createRecord(long offset) {
         return new ConsumerRecord<>(TOPIC_NAME, 0, offset,
             new RecordData("key-" + offset), new RecordData("value-" + offset));
     }
@@ -110,7 +110,7 @@ class RecordServiceSseCancellationTest {
         consumer.updateEndOffsets(Map.of(PARTITION, END_OFFSET));
         consumer.assign(List.of(PARTITION));
         consumer.seek(PARTITION, 0);
-        consumer.addRecord(record(0));
+        consumer.addRecord(createRecord(0));
 
         dataSent = new CountDownLatch(1);
         predicateOnOffset1Entered = new CountDownLatch(1);

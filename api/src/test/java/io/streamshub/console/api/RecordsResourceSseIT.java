@@ -823,7 +823,6 @@ class RecordsResourceSseIT {
         String topicId = topicWithValues(topicName, values);
 
         List<JsonObject> receivedRecords = new CopyOnWriteArrayList<>();
-        List<String> receivedEvents = new CopyOnWriteArrayList<>();
         CountDownLatch recordsReceived = new CountDownLatch(1);
 
         try (Client webClient = ClientBuilder.newClient()) {
@@ -831,7 +830,6 @@ class RecordsResourceSseIT {
             try (SseEventSource source = SseEventSource.target(target).build()) {
                 source.register(event -> {
                     String eventName = event.getName();
-                    receivedEvents.add(eventName);
                     if (eventName == null) {
                         Json.createReader(new StringReader(event.readData(String.class))).readArray()
                                 .stream()
