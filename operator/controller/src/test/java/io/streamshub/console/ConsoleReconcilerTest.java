@@ -1131,6 +1131,71 @@ class ConsoleReconcilerTest extends ConsoleReconcilerTestBase {
     }
 
     @Test
+    void testConsoleReconciliationWithoutAutodiscovery() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertConsoleConfig(consoleConfig -> {
+            assertTrue(consoleConfig.getAutodiscovery().getNamespaces().isEmpty());
+            assertFalse(consoleConfig.getAutodiscovery().isEnabled());
+        });
+    }
+
+    @Test
+    void testConsoleReconciliationWithAutodiscoveryNamespaceList() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                    .withNewAutodiscovery()
+                        .withNamespaces("ns1", "ns2")
+                    .endAutodiscovery()
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertConsoleConfig(consoleConfig -> {
+            assertEquals(List.of("ns1", "ns2"), consoleConfig.getAutodiscovery().getNamespaces());
+            assertTrue(consoleConfig.getAutodiscovery().isEnabled());
+        });
+    }
+
+    @Test
+    void testConsoleReconciliationWithAutodiscoveryWildcard() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                    .withNewAutodiscovery()
+                        .withNamespaces("*")
+                    .endAutodiscovery()
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertConsoleConfig(consoleConfig ->
+            assertEquals(List.of("*"), consoleConfig.getAutodiscovery().getNamespaces())
+        );
+    }
+
+    @Test
     void testConsoleReconciliationWithKafkaConnect() {
         Console consoleCR = new ConsoleBuilder()
                 .withMetadata(new ObjectMetaBuilder()

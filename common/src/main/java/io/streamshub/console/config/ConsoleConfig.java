@@ -49,6 +49,9 @@ public class ConsoleConfig {
     KubernetesConfig kubernetes = new KubernetesConfig();
 
     @Valid
+    AutodiscoveryConfig autodiscovery = new AutodiscoveryConfig();
+
+    @Valid
     TlsConfig tls;
 
     @Valid
@@ -122,6 +125,14 @@ public class ConsoleConfig {
 
     public void setKubernetes(KubernetesConfig kubernetes) {
         this.kubernetes = kubernetes;
+    }
+
+    public AutodiscoveryConfig getAutodiscovery() {
+        return autodiscovery;
+    }
+
+    public void setAutodiscovery(AutodiscoveryConfig autodiscovery) {
+        this.autodiscovery = autodiscovery;
     }
 
     public TlsConfig getTls() {

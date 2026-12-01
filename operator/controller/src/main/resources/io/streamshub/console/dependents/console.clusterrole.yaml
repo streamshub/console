@@ -30,6 +30,15 @@ rules:
     resources:
       - kafkas
       - kafkarebalances
+  # API may read KafkaProxy custom resources for autodiscovery (opt-in via spec.autodiscovery.namespaces)
+  - verbs:
+      - get
+      - watch
+      - list
+    apiGroups:
+      - kroxylicious.io
+    resources:
+      - kafkaproxies
   # API must list pods to obtain the Kafka version annotation set by Strimzi
   - verbs:
       - get
