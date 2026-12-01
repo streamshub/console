@@ -1,7 +1,6 @@
 
 package io.streamshub.console.api.ui;
 
-import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -17,7 +16,6 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 
 import io.quarkiverse.playwright.WithPlaywright;
-import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import org.junit.jupiter.api.AfterEach;
@@ -39,19 +37,13 @@ class KafkaTopicsIT extends BaseKafkaIT {
     static final Pattern STORAGE_COLUMN = ci("Storage");
     static final Pattern MANAGED_LABEL = ci("Managed");
 
-    static final Pattern TOTAL_LABEL =
-            Pattern.compile("\\d+[\\s\\u00A0]*total");
+    static final Pattern TOTAL_LABEL = Pattern.compile("\\d+[\\s\\u00A0]*total");
 
-    static final String LISTING_FIELDS =
-            "name,status,numPartitions,totalLeaderLogBytes,groups";
-
-    @TestHTTPResource("/")
-    URL home;
+    static final String LISTING_FIELDS = "name,status,numPartitions,totalLeaderLogBytes,groups";
 
     TopicHelper topicHelper;
 
-    final String prefix =
-            "ui-topics-" + UUID.randomUUID().toString().substring(0, 8) + "-";
+    final String prefix = "ui-topics-" + UUID.randomUUID().toString().substring(0, 8) + "-";
 
     final String ordersTopic = prefix + "orders";
     final String paymentsTopic = prefix + "payments";
@@ -158,8 +150,8 @@ class KafkaTopicsIT extends BaseKafkaIT {
                             "href",
                             Pattern.compile(
                                     ".*/kafka/"
-                                    + clusterId
-                                    + "/topics/[^/]+$"));
+                                            + clusterId
+                                            + "/topics/[^/]+$"));
 
             assertThat(row.getByRole(
                     AriaRole.LINK,
@@ -224,19 +216,17 @@ class KafkaTopicsIT extends BaseKafkaIT {
         try (Page page = context.newPage()) {
             List<String> requests = new CopyOnWriteArrayList<>();
 
-            page.onRequest(request ->
-                    requests.add(URLDecoder.decode(
-                            request.url(),
-                            StandardCharsets.UTF_8)));
+            page.onRequest(request -> requests.add(URLDecoder.decode(
+                    request.url(),
+                    StandardCharsets.UTF_8)));
 
             page.navigate(topicsUrl());
 
             assertThat(rowFor(page, ordersTopic)).hasCount(1);
 
             assertTrue(
-                    requests.stream().anyMatch(url ->
-                            url.contains(
-                                    "/api/kafkas/"
+                    requests.stream().anyMatch(url -> url.contains(
+                            "/api/kafkas/"
                                     + clusterId
                                     + "/topics")
                             && url.contains(LISTING_FIELDS)),
@@ -264,4 +254,3 @@ class KafkaTopicsIT extends BaseKafkaIT {
         }
     }
 }
-

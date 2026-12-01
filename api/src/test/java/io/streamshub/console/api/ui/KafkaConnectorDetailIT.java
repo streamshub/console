@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -36,15 +35,14 @@ import io.strimzi.api.kafka.model.connector.KafkaConnectorBuilder;
 import io.strimzi.api.kafka.model.mirrormaker2.KafkaMirrorMaker2;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
-import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * UI tests for the connector detail page. Each test opens the page by clicking the
- * connector's link on the connectors list, so the test does not need to compute the
- * (encoded) connector id.
+ * UI tests for the connector detail page. Each test opens the page by clicking
+ * the connector's link on the connectors list, so the test does not need to
+ * compute the (encoded) connector id.
  *
- * Expected values come from KafkaConnect-fixtures.yaml, host test-connect1.example.com.
+ * Expected values come from KafkaConnect-fixtures.yaml, host
+ * test-connect1.example.com.
  */
 @QuarkusTest
 @WithPlaywright
@@ -65,8 +63,8 @@ class KafkaConnectorDetailIT extends BaseKafkaIT implements ClientRequestFilter 
 
     @BeforeAll
     static void initialize() throws IOException {
-        try (InputStream in = KafkaConnectorDetailIT.class.getResourceAsStream(
-                "/io/streamshub/console/api/KafkaConnect-fixtures.yaml")) {
+        try (InputStream in = KafkaConnectorDetailIT.class
+                .getResourceAsStream("/io/streamshub/console/api/KafkaConnect-fixtures.yaml")) {
             fixtures = (ObjectNode) new ObjectMapper(new YAMLFactory()).readTree(in);
         }
     }
@@ -90,34 +88,18 @@ class KafkaConnectorDetailIT extends BaseKafkaIT implements ClientRequestFilter 
             var hostFixtures = fixtures.get(host);
             var fixture = hostFixtures == null ? null : hostFixtures.get(path);
 
-            Objects.requireNonNull(
-                    fixture,
-                    "Kafka Connect fixture not found for host " + host + "; path " + path);
+            Objects.requireNonNull(fixture, "Kafka Connect fixture not found for host " + host + "; path " + path);
 
-            ctx.abortWith(Response.ok(fixture)
-                    .type(MediaType.APPLICATION_JSON)
-                    .build());
+            ctx.abortWith(Response.ok(fixture).type(MediaType.APPLICATION_JSON).build());
         };
 
         connectClient.setAdditionalFilter(Optional.of(this));
 
-        applyKafka(builder -> builder
-                .editOrNewStatus()
-                    .addNewKafkaNodePool()
-                        .withName("my-node-pool")
-                    .endKafkaNodePool()
-                .endStatus());
+        applyKafka(builder -> builder.editOrNewStatus().addNewKafkaNodePool().withName("my-node-pool")
+                .endKafkaNodePool().endStatus());
 
-        utils.apply(client, new KafkaConnectorBuilder()
-                .withNewMetadata()
-                    .withNamespace("default")
-                    .withName("test-connect1")
-                .endMetadata()
-                .withNewSpec()
-                .endSpec()
-                .withNewStatus()
-                .endStatus()
-                .build());
+        utils.apply(client, new KafkaConnectorBuilder().withNewMetadata().withNamespace("default")
+                .withName("test-connect1").endMetadata().withNewSpec().endSpec().withNewStatus().endStatus().build());
 
         awaitKafkaReady();
     }
@@ -134,17 +116,6 @@ class KafkaConnectorDetailIT extends BaseKafkaIT implements ClientRequestFilter 
         super.deleteStrimziResources();
     }
 
-    private void awaitKafkaReady() {
-        var request = context.request();
-
-        await().atMost(30, TimeUnit.SECONDS)
-                .pollInSameThread()
-                .untilAsserted(() -> {
-                    var response = request.get(home + "api/kafkas/" + clusterId);
-                    assertEquals(200, response.status(), response.text());
-                });
-    }
-
     private String connectorsUrl() {
         return home + "kafka/" + clusterId + "/connect/connectors";
     }
@@ -152,11 +123,10 @@ class KafkaConnectorDetailIT extends BaseKafkaIT implements ClientRequestFilter 
     private void openConnector(Page page, String connectorName) {
         page.navigate(connectorsUrl());
 
-        page.getByRole(AriaRole.LINK,
-                new Page.GetByRoleOptions().setName(connectorName).setExact(true)).click();
+        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName(connectorName).setExact(true)).click();
 
-        assertThat(page.getByRole(AriaRole.HEADING,
-                new Page.GetByRoleOptions().setLevel(1).setName(connectorName))).isVisible();
+        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setLevel(1).setName(connectorName)))
+                .isVisible();
     }
 
     private static Locator tasksTable(Page page) {
@@ -172,8 +142,8 @@ class KafkaConnectorDetailIT extends BaseKafkaIT implements ClientRequestFilter 
         try (Page page = context.newPage()) {
             openConnector(page, CONNECTOR_1);
 
-            assertThat(page.getByRole(AriaRole.HEADING,
-                    new Page.GetByRoleOptions().setLevel(1))).containsText("Managed");
+            assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setLevel(1)))
+                    .containsText("Managed");
         }
     }
 
@@ -182,8 +152,8 @@ class KafkaConnectorDetailIT extends BaseKafkaIT implements ClientRequestFilter 
         try (Page page = context.newPage()) {
             openConnector(page, CONNECTOR_1);
 
-            assertThat(page.getByRole(AriaRole.TAB,
-                    new Page.GetByRoleOptions().setName("Tasks"))).hasAttribute("aria-selected", "true");
+            assertThat(page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName("Tasks")))
+                    .hasAttribute("aria-selected", "true");
 
             Locator rows = tasksTable(page).locator("tbody tr");
             assertThat(rows).hasCount(2);
@@ -202,7 +172,7 @@ class KafkaConnectorDetailIT extends BaseKafkaIT implements ClientRequestFilter 
         try (Page page = context.newPage()) {
             openConnector(page, CONNECTOR_1);
 
-            for (String header : new String[] {"Task ID", "State", "Worker ID" }) {
+            for (String header : new String[] {"Task ID", "State", "Worker ID"}) {
                 assertThat(tasksTable(page).getByRole(AriaRole.COLUMNHEADER,
                         new Locator.GetByRoleOptions().setName(header))).isVisible();
             }
@@ -223,8 +193,7 @@ class KafkaConnectorDetailIT extends BaseKafkaIT implements ClientRequestFilter 
         try (Page page = context.newPage()) {
             openConnector(page, CONNECTOR_1);
 
-            page.getByRole(AriaRole.TAB,
-                    new Page.GetByRoleOptions().setName("Configuration")).click();
+            page.getByRole(AriaRole.TAB, new Page.GetByRoleOptions().setName("Configuration")).click();
 
             assertThat(configTable(page)).isVisible();
 
@@ -244,4 +213,3 @@ class KafkaConnectorDetailIT extends BaseKafkaIT implements ClientRequestFilter 
         }
     }
 }
-

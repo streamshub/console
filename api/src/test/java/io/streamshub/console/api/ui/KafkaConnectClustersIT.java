@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -36,8 +35,6 @@ import io.strimzi.api.kafka.model.connector.KafkaConnectorBuilder;
 import io.strimzi.api.kafka.model.mirrormaker2.KafkaMirrorMaker2;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
-import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @QuarkusTest
 @WithPlaywright
@@ -56,8 +53,8 @@ class KafkaConnectClustersIT extends BaseKafkaIT implements ClientRequestFilter 
 
     @BeforeAll
     static void initialize() throws IOException {
-        try (InputStream in = KafkaConnectClustersIT.class.getResourceAsStream(
-                "/io/streamshub/console/api/KafkaConnect-fixtures.yaml")) {
+        try (InputStream in = KafkaConnectClustersIT.class
+                .getResourceAsStream("/io/streamshub/console/api/KafkaConnect-fixtures.yaml")) {
             fixtures = (ObjectNode) new ObjectMapper(new YAMLFactory()).readTree(in);
         }
     }
@@ -81,34 +78,18 @@ class KafkaConnectClustersIT extends BaseKafkaIT implements ClientRequestFilter 
             var hostFixtures = fixtures.get(host);
             var fixture = hostFixtures == null ? null : hostFixtures.get(path);
 
-            Objects.requireNonNull(
-                    fixture,
-                    "Kafka Connect fixture not found for host " + host + "; path " + path);
+            Objects.requireNonNull(fixture, "Kafka Connect fixture not found for host " + host + "; path " + path);
 
-            ctx.abortWith(Response.ok(fixture)
-                    .type(MediaType.APPLICATION_JSON)
-                    .build());
+            ctx.abortWith(Response.ok(fixture).type(MediaType.APPLICATION_JSON).build());
         };
 
         connectClient.setAdditionalFilter(Optional.of(this));
 
-        applyKafka(builder -> builder
-                .editOrNewStatus()
-                    .addNewKafkaNodePool()
-                        .withName("my-node-pool")
-                    .endKafkaNodePool()
-                .endStatus());
+        applyKafka(builder -> builder.editOrNewStatus().addNewKafkaNodePool().withName("my-node-pool")
+                .endKafkaNodePool().endStatus());
 
-        utils.apply(client, new KafkaConnectorBuilder()
-                .withNewMetadata()
-                    .withNamespace("default")
-                    .withName(CONNECT_CLUSTER)
-                .endMetadata()
-                .withNewSpec()
-                .endSpec()
-                .withNewStatus()
-                .endStatus()
-                .build());
+        utils.apply(client, new KafkaConnectorBuilder().withNewMetadata().withNamespace("default")
+                .withName(CONNECT_CLUSTER).endMetadata().withNewSpec().endSpec().withNewStatus().endStatus().build());
 
         awaitKafkaReady();
     }
@@ -125,34 +106,20 @@ class KafkaConnectClustersIT extends BaseKafkaIT implements ClientRequestFilter 
         super.deleteStrimziResources();
     }
 
-    private void awaitKafkaReady() {
-        var request = context.request();
-
-        await().atMost(30, TimeUnit.SECONDS)
-                .pollInSameThread()
-                .untilAsserted(() -> {
-                    var response = request.get(home + "api/kafkas/" + clusterId);
-                    assertEquals(200, response.status(), response.text());
-                });
-    }
-
     private String clustersUrl() {
         return home + "kafka/" + clusterId + "/connect/clusters";
     }
 
     private static Locator row(Page page, String clusterName) {
-        return page.getByRole(AriaRole.ROW)
-                .filter(new Locator.FilterOptions().setHasText(clusterName));
+        return page.getByRole(AriaRole.ROW).filter(new Locator.FilterOptions().setHasText(clusterName));
     }
 
     private static Locator clusterLink(Page page, String clusterName) {
-        return page.getByRole(AriaRole.LINK,
-                new Page.GetByRoleOptions().setName(clusterName).setExact(true));
+        return page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName(clusterName).setExact(true));
     }
 
     private static Locator columnHeader(Page page, String name) {
-        return page.getByRole(AriaRole.COLUMNHEADER,
-                new Page.GetByRoleOptions().setName(ci(name)));
+        return page.getByRole(AriaRole.COLUMNHEADER, new Page.GetByRoleOptions().setName(ci(name)));
     }
 
     @Test
@@ -160,10 +127,9 @@ class KafkaConnectClustersIT extends BaseKafkaIT implements ClientRequestFilter 
         try (Page page = context.newPage()) {
             page.navigate(clustersUrl());
 
-            assertThat(page.getByRole(AriaRole.TABLE)
-                    .or(page.getByRole(AriaRole.GRID)).first()).isVisible();
+            assertThat(page.getByRole(AriaRole.TABLE).or(page.getByRole(AriaRole.GRID)).first()).isVisible();
 
-            for (String header : new String[] {"Name", "Version", "Workers" }) {
+            for (String header : new String[] {"Name", "Version", "Workers"}) {
                 assertThat(columnHeader(page, header).first()).isVisible();
             }
         }
@@ -194,8 +160,7 @@ class KafkaConnectClustersIT extends BaseKafkaIT implements ClientRequestFilter 
 
             Locator link = clusterLink(page, CONNECT_CLUSTER);
             assertThat(link).isVisible();
-            assertThat(link).hasAttribute(
-                    "href", Pattern.compile(".*/kafka/" + clusterId + "/connect/clusters/.+"));
+            assertThat(link).hasAttribute("href", Pattern.compile(".*/kafka/" + clusterId + "/connect/clusters/.+"));
         }
     }
 
@@ -218,7 +183,8 @@ class KafkaConnectClustersIT extends BaseKafkaIT implements ClientRequestFilter 
 
             Locator filter = page.getByPlaceholder(ci("Filter by name"));
             assertThat(filter).isVisible();
-            // Anchor: the row is rendered before filtering, so hasCount(0) is a real "present -> gone" check
+            // Anchor: the row is rendered before filtering, so hasCount(0) is a real
+            // "present -> gone" check
             assertThat(clusterLink(page, CONNECT_CLUSTER)).isVisible();
 
             filter.fill("no-such-connect-cluster");
@@ -228,4 +194,3 @@ class KafkaConnectClustersIT extends BaseKafkaIT implements ClientRequestFilter 
         }
     }
 }
-

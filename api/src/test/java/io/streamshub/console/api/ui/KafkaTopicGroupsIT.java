@@ -9,14 +9,12 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import io.quarkiverse.playwright.WithPlaywright;
-import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,16 +35,13 @@ class KafkaTopicGroupsIT extends BaseKafkaIT {
             ci("Group ID"), ci("Type"), ci("Protocol"), ci("State"),
             ci("Overall lag"), ci("Members"), ci("Topics"));
 
-    @TestHTTPResource("/")
-    URL home;
-
     TopicHelper topicUtils;
     ConsumerUtils consumerUtils;
 
     final List<ConsumerResponse<?>> consumers = new ArrayList<>();
 
     final String prefix = "ui-groups-" + UUID.randomUUID().toString().substring(0, 8) + "-";
-    final String topic      = prefix + "topic";
+    final String topic = prefix + "topic";
     final String otherTopic = prefix + "other";
 
     @BeforeEach
@@ -160,8 +155,8 @@ class KafkaTopicGroupsIT extends BaseKafkaIT {
             assertThat(cell(row, 1)).containsText(ci("classic"));
             assertThat(cell(row, 2)).containsText(ci("consumer"));
             assertThat(cell(row, 3)).containsText("Stable");
-            assertThat(cell(row, 4)).hasText("0");   // every produced message was consumed
-            assertThat(cell(row, 5)).hasText("1");   // one member
+            assertThat(cell(row, 4)).hasText("0"); // every produced message was consumed
+            assertThat(cell(row, 5)).hasText("1"); // one member
             assertThat(cell(row, 6).getByText(topic)).isVisible();
         }
     }
@@ -219,14 +214,14 @@ class KafkaTopicGroupsIT extends BaseKafkaIT {
         startConsumer(ConsumerType.CLASSIC, groupId, topic, 2, false);
 
         String encodedGroupId = Base64.getUrlEncoder()
-            .withoutPadding()
-            .encodeToString(groupId.getBytes(StandardCharsets.UTF_8));
+                .withoutPadding()
+                .encodeToString(groupId.getBytes(StandardCharsets.UTF_8));
 
         try (Page page = context.newPage()) {
             openGroups(page, topic);
             cell(groupRow(page, groupId), 0).getByRole(AriaRole.LINK).click();
             assertThat(page).hasURL(
-                home + "kafka/" + clusterId + "/groups/" + encodedGroupId + "/members");
+                    home + "kafka/" + clusterId + "/groups/" + encodedGroupId + "/members");
         }
     }
 

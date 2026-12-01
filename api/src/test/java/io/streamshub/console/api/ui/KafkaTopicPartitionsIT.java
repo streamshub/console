@@ -6,14 +6,12 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import io.quarkiverse.playwright.WithPlaywright;
-import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.net.URL;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,13 +30,10 @@ class KafkaTopicPartitionsIT extends BaseKafkaIT {
             ci("Partition"), ci("Status"), ci("Preferred leader"),
             ci("Leader"), ci("Replicas"), ci("Size|Storage"));
 
-    @TestHTTPResource("/")
-    URL home;
-
     TopicHelper topicUtils;
 
     final String prefix = "ui-partitions-" + UUID.randomUUID().toString().substring(0, 8) + "-";
-    final String topic     = prefix + "topic";
+    final String topic = prefix + "topic";
     final String manyTopic = prefix + "many";
 
     @BeforeEach

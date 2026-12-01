@@ -6,7 +6,6 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import io.quarkiverse.playwright.WithPlaywright;
-import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.strimzi.api.kafka.model.user.KafkaUser;
@@ -17,7 +16,6 @@ import io.strimzi.api.kafka.model.user.KafkaUserTlsClientAuthentication;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.net.URL;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -32,21 +30,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @WithPlaywright
 @TestProfile(TestPlainProfile.class)
 class KafkaUsersIT extends BaseKafkaIT {
-    static final String NAMESPACE  = "default";
+    static final String NAMESPACE = "default";
     static final String CLUSTER_LABEL = "strimzi.io/cluster";
 
     static final String CREATED = "2026-01-15T10:30:00Z";
 
     static final Pattern USERS_TITLE = ci("users");
 
-    @TestHTTPResource("/")
-    URL home;
-
-    final String prefix  = "ui-users-" + UUID.randomUUID().toString().substring(0, 8) + "-";
-    final String alpha   = prefix + "alpha";
-    final String bravo   = prefix + "bravo";
+    final String prefix = "ui-users-" + UUID.randomUUID().toString().substring(0, 8) + "-";
+    final String alpha = prefix + "alpha";
+    final String bravo = prefix + "bravo";
     final String charlie = prefix + "charlie";
-    final String other   = prefix + "other";
+    final String other = prefix + "other";
 
     @BeforeEach
     void usersSetup() {
@@ -62,16 +57,16 @@ class KafkaUsersIT extends BaseKafkaIT {
     private KafkaUser user(String name, String kafkaCluster, KafkaUserAuthentication auth, String username) {
         return new KafkaUserBuilder()
                 .withNewMetadata()
-                    .withName(name)
-                    .withNamespace(NAMESPACE)
-                    .withCreationTimestamp(CREATED)
-                    .addToLabels(CLUSTER_LABEL, kafkaCluster)
+                .withName(name)
+                .withNamespace(NAMESPACE)
+                .withCreationTimestamp(CREATED)
+                .addToLabels(CLUSTER_LABEL, kafkaCluster)
                 .endMetadata()
                 .withNewSpec()
-                    .withAuthentication(auth)
+                .withAuthentication(auth)
                 .endSpec()
                 .withNewStatus()
-                    .withUsername(username)
+                .withUsername(username)
                 .endStatus()
                 .build();
     }
@@ -211,7 +206,8 @@ class KafkaUsersIT extends BaseKafkaIT {
             page.navigate(usersUrl());
             assertThat(rowFor(page, bravo)).hasCount(1);
 
-            // The only text input on the page is the name filter (it filters on the username)
+            // The only text input on the page is the name filter (it filters on the
+            // username)
             Locator filter = page.getByRole(AriaRole.TEXTBOX).first();
             filter.fill(alpha);
             filter.press("Enter");

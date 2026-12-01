@@ -30,7 +30,7 @@ abstract class UITestBase {
     @TestHTTPResource("/")
     URL home;
 
-    /** Set (by reflection) from {@link PlaywrightFailureHandler} when the test fails. */
+    /** Set from {@link PlaywrightFailureHandler} when the test fails. */
     volatile boolean testFailed;
 
     private boolean tracing;
@@ -63,14 +63,27 @@ abstract class UITestBase {
     }
 
     private static Path traceFile(TestInfo info) {
-        String name = info.getTestClass().map(Class::getSimpleName).orElse("UnknownClass")
-                + "-" + info.getTestMethod().map(Method::getName).orElse("unknownMethod");
+        String methodName = info.getTestMethod().map(Method::getName).orElse("unknownMethod");
+        String testName = info.getTestClass().map(Class::getSimpleName).orElse("UnknownClass")
+                + "-" + methodName;
+
+        String displayName = info.getDisplayName();
+        if (!displayName.equals(methodName + "()")) {
+            testName += "-" + displayName;
+        }
+
         try {
             Files.createDirectories(TRACE_DIR);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return TRACE_DIR.resolve(name.replaceAll("[^A-Za-z0-9._-]", "_") + ".zip");
+
+        // Keep alphanumerics, dots, underscores and hyphens; replace everything else with "_"
+        String sanitized = testName.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (sanitized.length() > 150) {
+            sanitized = sanitized.substring(0, 150);
+        }
+        return TRACE_DIR.resolve(sanitized + ".zip");
     }
 
     static Pattern ci(String text) {

@@ -5,7 +5,6 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import io.quarkiverse.playwright.WithPlaywright;
-import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.strimzi.api.kafka.model.rebalance.KafkaRebalance;
@@ -13,7 +12,6 @@ import io.strimzi.api.kafka.model.rebalance.KafkaRebalanceBuilder;
 import io.strimzi.api.kafka.model.rebalance.KafkaRebalanceMode;
 import org.junit.jupiter.api.Test;
 
-import java.net.URL;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -26,16 +24,13 @@ import static org.awaitility.Awaitility.await;
 @WithPlaywright
 @TestProfile(TestPlainProfile.class)
 class KafkaRebalancesIT extends BaseKafkaIT {
-    static final String NAMESPACE  = "default";
+    static final String NAMESPACE = "default";
     static final String REBALANCE_ANNOTATION = "strimzi.io/rebalance";
     static final int COL_NAME = 1;
     static final int COL_STATUS = 2;
     static final int COL_DATA = 3;
     static final int COL_PARTITIONS = 4;
     static final int COL_LEADERSHIP = 5;
-
-    @TestHTTPResource("/")
-    URL home;
 
     final String prefix = "ui-rebalance-" + UUID.randomUUID().toString().substring(0, 8) + "-";
 
@@ -54,20 +49,20 @@ class KafkaRebalancesIT extends BaseKafkaIT {
     private KafkaRebalance createRebalance(String name, String state, Map<String, Object> optimizationResult) {
         return utils.apply(client, new KafkaRebalanceBuilder()
                 .withNewMetadata()
-                    .withName(name)
-                    .withNamespace(NAMESPACE)
-                    .addToLabels("strimzi.io/cluster", KAFKA_NAME)
+                .withName(name)
+                .withNamespace(NAMESPACE)
+                .addToLabels("strimzi.io/cluster", KAFKA_NAME)
                 .endMetadata()
                 .withNewSpec()
-                    .withMode(KafkaRebalanceMode.FULL)
+                .withMode(KafkaRebalanceMode.FULL)
                 .endSpec()
                 .withNewStatus()
-                    .addNewCondition()
-                        .withType(state)
-                        .withStatus("True")
-                        .withLastTransitionTime("2026-01-01T00:00:00Z")
-                    .endCondition()
-                    .withOptimizationResult(optimizationResult)
+                .addNewCondition()
+                .withType(state)
+                .withStatus("True")
+                .withLastTransitionTime("2026-01-01T00:00:00Z")
+                .endCondition()
+                .withOptimizationResult(optimizationResult)
                 .endStatus()
                 .build());
     }

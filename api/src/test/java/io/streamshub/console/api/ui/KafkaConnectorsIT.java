@@ -5,7 +5,6 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -38,8 +37,6 @@ import io.strimzi.api.kafka.model.connector.KafkaConnectorBuilder;
 import io.strimzi.api.kafka.model.mirrormaker2.KafkaMirrorMaker2;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
-import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * UI tests for the Connectors page of "test-kafka1" (id "k1-id").
@@ -67,8 +64,8 @@ class KafkaConnectorsIT extends BaseKafkaIT implements ClientRequestFilter {
 
     @BeforeAll
     static void initialize() throws IOException {
-        try (InputStream in = KafkaConnectorsIT.class.getResourceAsStream(
-                "/io/streamshub/console/api/KafkaConnect-fixtures.yaml")) {
+        try (InputStream in = KafkaConnectorsIT.class
+                .getResourceAsStream("/io/streamshub/console/api/KafkaConnect-fixtures.yaml")) {
             fixtures = (ObjectNode) new ObjectMapper(new YAMLFactory()).readTree(in);
         }
     }
@@ -92,34 +89,18 @@ class KafkaConnectorsIT extends BaseKafkaIT implements ClientRequestFilter {
             var hostFixtures = fixtures.get(host);
             var fixture = hostFixtures == null ? null : hostFixtures.get(path);
 
-            Objects.requireNonNull(
-                    fixture,
-                    "Kafka Connect fixture not found for host " + host + "; path " + path);
+            Objects.requireNonNull(fixture, "Kafka Connect fixture not found for host " + host + "; path " + path);
 
-            ctx.abortWith(Response.ok(fixture)
-                    .type(MediaType.APPLICATION_JSON)
-                    .build());
+            ctx.abortWith(Response.ok(fixture).type(MediaType.APPLICATION_JSON).build());
         };
 
         connectClient.setAdditionalFilter(Optional.of(this));
 
-        applyKafka(builder -> builder
-                .editOrNewStatus()
-                    .addNewKafkaNodePool()
-                        .withName("my-node-pool")
-                    .endKafkaNodePool()
-                .endStatus());
+        applyKafka(builder -> builder.editOrNewStatus().addNewKafkaNodePool().withName("my-node-pool")
+                .endKafkaNodePool().endStatus());
 
-        utils.apply(client, new KafkaConnectorBuilder()
-                .withNewMetadata()
-                    .withNamespace("default")
-                    .withName("test-connect1")
-                .endMetadata()
-                .withNewSpec()
-                .endSpec()
-                .withNewStatus()
-                .endStatus()
-                .build());
+        utils.apply(client, new KafkaConnectorBuilder().withNewMetadata().withNamespace("default")
+                .withName("test-connect1").endMetadata().withNewSpec().endSpec().withNewStatus().endStatus().build());
 
         awaitKafkaReady();
     }
@@ -136,47 +117,30 @@ class KafkaConnectorsIT extends BaseKafkaIT implements ClientRequestFilter {
         super.deleteStrimziResources();
     }
 
-    private void awaitKafkaReady() {
-        var request = context.request();
-
-        // Playwright objects are not thread-safe: poll on the test thread
-        await().atMost(30, TimeUnit.SECONDS)
-                .pollInSameThread()
-                .untilAsserted(() -> {
-                    var response = request.get(home + "api/kafkas/" + clusterId);
-                    assertEquals(200, response.status(), response.text());
-                });
-    }
-
     private String connectorsUrl() {
         return home + "kafka/" + clusterId + "/connect/connectors";
     }
 
     private static Locator row(Page page, String connectorName) {
-        return page.getByRole(AriaRole.ROW)
-                .filter(new Locator.FilterOptions().setHasText(connectorName));
+        return page.getByRole(AriaRole.ROW).filter(new Locator.FilterOptions().setHasText(connectorName));
     }
 
     private static Locator connectorLink(Page page, String connectorName) {
-        return page.getByRole(AriaRole.LINK,
-                new Page.GetByRoleOptions().setName(connectorName));
+        return page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName(connectorName));
     }
 
     private static Locator columnHeader(Page page, String name) {
-        return page.getByRole(AriaRole.COLUMNHEADER,
-                new Page.GetByRoleOptions().setName(ci(name)));
+        return page.getByRole(AriaRole.COLUMNHEADER, new Page.GetByRoleOptions().setName(ci(name)));
     }
-    
+
     @Test
     void connectorsPageShowsTableAndExpectedColumns() {
         try (Page page = context.newPage()) {
             page.navigate(connectorsUrl());
 
-            assertThat(page.getByRole(AriaRole.TABLE)
-                    .or(page.getByRole(AriaRole.GRID)).first()).isVisible();
+            assertThat(page.getByRole(AriaRole.TABLE).or(page.getByRole(AriaRole.GRID)).first()).isVisible();
 
-            for (String header : new String[] {
-                "Name", "Connect cluster", "Type", "State", "Tasks" }) {
+            for (String header : new String[] {"Name", "Connect cluster", "Type", "State", "Tasks"}) {
                 assertThat(columnHeader(page, header).first()).isVisible();
             }
         }
@@ -222,8 +186,7 @@ class KafkaConnectorsIT extends BaseKafkaIT implements ClientRequestFilter {
 
             Locator link = connectorLink(page, CONNECTOR_1);
             assertThat(link).isVisible();
-            assertThat(link).hasAttribute(
-                    "href", Pattern.compile(".*/connect/connectors/.+"));
+            assertThat(link).hasAttribute("href", Pattern.compile(".*/connect/connectors/.+"));
         }
     }
 
@@ -233,12 +196,12 @@ class KafkaConnectorsIT extends BaseKafkaIT implements ClientRequestFilter {
             page.navigate(connectorsUrl());
 
             // Both connectors belong to test-connect1, so two links match; use the first
-            Locator clusterLink = page.getByRole(AriaRole.LINK,
-                    new Page.GetByRoleOptions().setName("test-connect1").setExact(true)).first();
+            Locator clusterLink = page
+                    .getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("test-connect1").setExact(true))
+                    .first();
 
             assertThat(clusterLink).isVisible();
-            assertThat(clusterLink).hasAttribute(
-                    "href", Pattern.compile(".*/connect/clusters/.+"));
+            assertThat(clusterLink).hasAttribute("href", Pattern.compile(".*/connect/clusters/.+"));
         }
     }
 

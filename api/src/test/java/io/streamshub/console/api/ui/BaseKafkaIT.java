@@ -14,6 +14,7 @@ import org.apache.kafka.clients.CommonClientConfigs;
 import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.net.URI;
 import java.util.Map;
@@ -93,5 +94,18 @@ abstract class BaseKafkaIT extends UITestBase  {
                         .anyMatch(Cache.metaNamespaceKeyFunc(kafka)::equals));
 
         return kafka;
+    }
+
+    /** Waits until the console API can serve the Kafka cluster that was applied. */
+    protected void awaitKafkaReady() {
+        var request = context.request();
+
+        // Playwright objects are not thread-safe: poll on the test thread
+        await().atMost(30, TimeUnit.SECONDS)
+                .pollInSameThread()
+                .untilAsserted(() -> {
+                    var response = request.get(home + "api/kafkas/" + clusterId);
+                    assertEquals(200, response.status(), response.text());
+                });
     }
 }
