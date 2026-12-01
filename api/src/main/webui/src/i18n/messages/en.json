@@ -78,6 +78,8 @@
     "authentication": "Authentication",
     "clusters": "Kafka Clusters",
     "selectCluster": "Kafka Clusters",
+    "kafkaCluster": "Kafka cluster",
+    "virtualCluster": "Virtual cluster",
     "noCluster": "No clusters available",
     "noClusterDescription": "No Kafka clusters are currently available.",
     "clusterList": "Kafka clusters",
@@ -148,6 +150,12 @@
       "noConfig": "No configuration found",
       "plugins": "Plugins",
       "noPlugins": "No plugins found"
+    },
+    "kroxyliciousDeployment": "Kroxylicious deployment",
+    "filter": {
+      "type": "Type",
+      "project": "Project",
+      "all": "All"
     }
   },
   "topics": {
@@ -846,13 +854,15 @@
       "overview": "Strimzi Overview",
       "gettingStarted": "Getting Started with StreamsHub",
       "connecting": "Connect to a Kafka cluster from an application",
-      "topicOperatorUse": "Using the Topic Operator to manage Kafka topics"
+      "topicOperatorUse": "Using the Topic Operator to manage Kafka topics",
+      "KroxyliciousCluster": "Kroxylicious and Virtual Clusters overview"
     },
     "links": {
       "overview": "https://strimzi.io/docs/operators/latest/overview",
       "gettingStarted": "",
       "connecting": "",
-      "topicOperatorUse": "https://strimzi.io/docs/operators/latest/overview#overview-concepts-topic-operator-str"
+      "topicOperatorUse": "https://strimzi.io/docs/operators/latest/overview#overview-concepts-topic-operator-str",
+      "kroxyliciousCluster": "https://Kroxylicious.io/documentation"
     }
   },
   "topicMetricsCard": {

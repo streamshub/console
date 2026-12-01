@@ -44,17 +44,17 @@ const clusters = [
 
 // Helper so each story only states what differs
 const makeResult = (overrides: Record<string, unknown> = {}) =>
-  ({
-    data: { data: clusters },
-    isLoading: false,
-    isPending: false,
-    isError: false,
-    isSuccess: true,
-    error: null,
-    status: 'success',
-    fetchStatus: 'idle',
-    ...overrides,
-  } as unknown as UseQueryResult<ListResponse<KafkaCluster>, Error>);
+({
+  data: { data: clusters },
+  isLoading: false,
+  isPending: false,
+  isError: false,
+  isSuccess: true,
+  error: null,
+  status: 'success',
+  fetchStatus: 'idle',
+  ...overrides,
+} as unknown as UseQueryResult<ListResponse<KafkaCluster>, Error>);
 
 const meta = {
   component: ClustersDataView,
