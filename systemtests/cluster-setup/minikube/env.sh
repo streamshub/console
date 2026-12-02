@@ -3,6 +3,8 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/../common/common.sh"
 
+require_tools jq
+
 # Installs minikube from the official release binary for the detected
 # OS/arch. Used by ensure_installed below so every minikube/*.sh script
 # self-installs minikube on first use, matching what CI used to do as a
@@ -36,6 +38,7 @@ ensure_installed minikube install_minikube
 
 # Which local daemon actually holds the images built locally - docker or podman.
 IMAGE_RUNTIME="$(detect_image_runtime)"
+require_container_engine "${IMAGE_RUNTIME}"
 
 # Auto-detect the minikube driver if not explicitly set. Minikube's own
 # driver docs (https://minikube.sigs.k8s.io/docs/drivers/) list docker as
@@ -59,6 +62,7 @@ if [ -z "${CONTAINER_ENGINE:-}" ]; then
     exit 1
   fi
 fi
+require_container_engine "${CONTAINER_ENGINE}"
 
 ensure_installed kubectl install_kubectl
 ensure_docker_engine

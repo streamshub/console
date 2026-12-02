@@ -30,12 +30,14 @@ source ${SCRIPT_PATH}/common.sh
 
 # Wrapper for skopeo that handles macOS + podman case where images are in the VM
 skopeo_inspect() {
-  local image_ref="$1"
+  local image_ref="$1" remote_cmd
 
   # On macOS with containers-storage: transport (podman), images are in the podman VM
-  # so we need to run skopeo inside the VM, not on the host
+  # so we need to run skopeo inside the VM, not on the host. %q-escape image_ref since
+  # it's interpolated into a string that's re-parsed by a shell on the VM side.
   if [[ "$(uname -s)" == "Darwin" ]] && [[ "${SKOPEO_TRANSPORT}" == "containers-storage:" ]]; then
-    podman machine ssh "skopeo inspect --tls-verify=false --override-os=linux --format '{{ .Digest }}' \"${image_ref}\""
+    printf -v remote_cmd 'skopeo inspect --tls-verify=false --override-os=linux --format %s %q' "'{{ .Digest }}'" "${image_ref}"
+    podman machine ssh "${remote_cmd}"
   else
     ${SKOPEO} inspect --tls-verify=false --override-os=linux --format "{{ .Digest }}" "${image_ref}"
   fi
