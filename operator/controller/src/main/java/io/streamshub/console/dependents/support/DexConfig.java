@@ -206,13 +206,15 @@ public record DexConfig(
      * variables are populated from the Dex Secret by {@code DexDeployment}.
      *
      * @param host   the public hostname of the Console
+     * @param tls    {@code true} when Dex is configured for HTTPS (e.g. on OpenShift
+     *               using the service CA serving certificate)
      * @param ldap   the {@link LdapIdentityProvider} from the Console CR
      * @param hasBindPW {@code true} when a bind password was resolved and stored in the
      *               Dex Secret under {@link #LDAP_BIND_PW_KEY}
      * @param customCA {@code true} when the CR trust store was added to the Dex Secret
      *               at {@link #CA_PATH}
      */
-    public static DexConfig forLdap(String host, LdapIdentityProvider ldap, boolean hasBindPW, boolean customCA) {
+    public static DexConfig forLdap(String host, boolean tls, LdapIdentityProvider ldap, boolean hasBindPW, boolean customCA) {
         var userSearch = Optional.ofNullable(ldap.getUserSearch())
                 .map(s -> new LdapUserSearch(
                         s.getBaseDN(), s.getFilter(), s.getUsername(),
@@ -244,7 +246,7 @@ public record DexConfig(
                 userSearch,
                 groupSearch);
 
-        return build(host, false, new Connector("ldap", "ldap", "LDAP", connectorConfig));
+        return build(host, tls, new Connector("ldap", "ldap", "LDAP", connectorConfig));
     }
 
     // -------------------------------------------------------------------------

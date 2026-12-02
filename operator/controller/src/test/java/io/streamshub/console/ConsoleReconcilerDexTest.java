@@ -594,6 +594,83 @@ class ConsoleReconcilerDexTest extends ConsoleReconcilerTestBase {
 
     @Test
     @Tag(REQUIRES_OPENSHIFT_ROUTE)
+    @Tag(REQUIRES_CLUSTER_VERSION + OCP_VERSION_4_19)
+    void testDexWithLdapOnOpenShift() {
+        var consoleCR = createConsole(ldapConsole());
+
+        awaitDependentsNotReady(consoleCR, "ConsoleTrustBundle");
+        setConsoleTrustBundleContent(consoleCR);
+
+        awaitDependentsNotReady(consoleCR, "ConsoleService", "DexService");
+        createServingCertContent(consoleCR, ConsoleService.NAME);
+        createServingCertContent(consoleCR, DexService.NAME);
+
+        awaitDependentsNotReady(consoleCR, "ConsoleRoute");
+        setConsoleRouteReady(consoleCR);
+
+        awaitDependentsNotReady(consoleCR, "PrometheusDeployment", "ConsoleDeployment", "DexDeployment");
+        setDeploymentReady(consoleCR, PrometheusDeployment.NAME);
+        setDeploymentReady(consoleCR, ConsoleDeployment.NAME);
+        setDeploymentReady(consoleCR, DexDeployment.NAME);
+
+        awaitReady(consoleCR);
+
+        assertDexConfig(dex -> {
+            JSONAssert.assertEquals("""
+                    {
+                      "issuer": "https://example.com/dex",
+                      "storage": {
+                        "type": "kubernetes",
+                        "config": {
+                          "inCluster": true,
+                          "crdHandling": "check"
+                        }
+                      },
+                      "web": {
+                        "https": "0.0.0.0:5556",
+                        "tlsCert": "/etc/dex/tls/tls.crt",
+                        "tlsKey": "/etc/dex/tls/tls.key",
+                        "pathPrefix": "/dex"
+                      },
+                      "oauth2": {
+                        "responseTypes": [ "code" ],
+                        "skipApprovalScreen": true,
+                        "pkce": {
+                          "enforce": true,
+                          "codeChallengeMethodsSupported": [ "S256" ]
+                        }
+                      },
+                      "staticClients": [{
+                        "id": "streamshub-console",
+                        "name": "StreamsHub Console",
+                        "public": true,
+                        "redirectURIs": [
+                          "https://example.com/"
+                        ]
+                      }],
+                      "connectors": [{
+                        "id": "ldap",
+                        "type": "ldap",
+                        "name": "LDAP",
+                        "config": {
+                          "host": "ldap.example.com:636",
+                          "bindDN": "${LDAP_BIND_DN}",
+                          "bindPW": "${LDAP_BIND_PW}",
+                          "userSearch": {
+                            "baseDN": "ou=people,dc=example,dc=com",
+                            "username": "uid"
+                          }
+                        }
+                      }]
+                    }
+                    """,
+                    dex,
+                    JSONCompareMode.STRICT);
+        });
+    }
+
+    @Test
+    @Tag(REQUIRES_OPENSHIFT_ROUTE)
     @Tag(REQUIRES_CLUSTER_VERSION + OCP_VERSION_4_18)
     void testDexWithLdapOnOpenShiftPriorTo419WithoutFeatureGateFails() {
         var consoleCR = createConsole(ldapConsole());

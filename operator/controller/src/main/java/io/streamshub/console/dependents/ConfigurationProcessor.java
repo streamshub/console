@@ -268,7 +268,8 @@ public class ConfigurationProcessor extends BaseVirtualResource {
                 dexData.put(DexConfig.LDAP_BIND_PW_KEY, ConfigSupport.encodeBytes(secret));
                 hasBindPW = true;
             }
-            dexConfig = DexConfig.forLdap(host, ldap, hasBindPW, customCA);
+            boolean dexTls = resourceSupported(context, Route.class);
+            dexConfig = DexConfig.forLdap(host, dexTls, ldap, hasBindPW, customCA);
         }
 
         String configYaml;
