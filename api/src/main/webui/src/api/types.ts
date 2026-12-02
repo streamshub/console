@@ -179,7 +179,7 @@ export interface Topic {
     partitions?: Partition[];
     numPartitions?: number | null;
     authorizedOperations?: string[];
-    configs?: Record<string, ConfigValue>;
+    configs?: Record<string, ConfigValue> | AttributeError;
     totalLeaderLogBytes?: number | null;
   };
   relationships?: {
@@ -190,6 +190,16 @@ export interface Topic {
       data?: unknown[];
     } | null;
   };
+}
+
+/**
+ * Error returned in place of a resource attribute (for example, group
+ * `configs`) when the server was unable to produce the attribute value.
+ */
+export interface AttributeError {
+  meta?: { type?: string };
+  title: string;
+  detail?: string;
 }
 
 // Group types
@@ -255,7 +265,7 @@ export interface Group extends Resource {
     } | null;
     authorizedOperations?: string[] | null;
     offsets?: OffsetAndMetadata[] | null;
-    configs?: Record<string, ConfigValue>;
+    configs?: Record<string, ConfigValue> | AttributeError;
   };
 }
 

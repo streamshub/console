@@ -30,7 +30,7 @@ import {
   ThProps,
 } from '@patternfly/react-table';
 import { SearchIcon } from '@patternfly/react-icons';
-import { ConfigValue } from '@/api/types';
+import { AttributeError, ConfigValue } from '@/api/types';
 import {
   ConfigDocumentation,
   useExpandedConfigRows,
@@ -100,8 +100,21 @@ function NoResultsEmptyState({ onReset }: { onReset: () => void }) {
   );
 }
 
+/**
+ * The API returns an error object in place of the config map when the configs
+ * could not be described (for example, access was denied).
+ */
+export function isAttributeError(
+  configs: Record<string, ConfigValue> | AttributeError | undefined
+): configs is AttributeError {
+  return (
+    configs !== undefined &&
+    (configs as AttributeError).meta?.type === 'error'
+  );
+}
+
 export interface ConfigurationTableProps {
-  configs: Record<string, ConfigValue> | undefined;
+  configs: Record<string, ConfigValue> | AttributeError | undefined;
   ariaLabel: string;
   ouiaId?: string;
   isFilled?: boolean;
@@ -132,7 +145,16 @@ export function ConfigurationTable({
   );
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
-  const allData = useMemo(() => Object.entries(configs || {}), [configs]);
+  const configError = isAttributeError(configs) ? configs : undefined;
+
+  const allData = useMemo(
+    () =>
+      Object.entries(
+        (configError ? undefined : (configs as Record<string, ConfigValue>)) ||
+          {}
+      ),
+    [configs, configError]
+  );
 
   const dataSources = useMemo(
     () => Array.from(new Set(allData.map(([, property]) => property.source))),
@@ -226,6 +248,21 @@ export function ConfigurationTable({
         : [...prev, source]
     );
   };
+
+  if (configError) {
+    return (
+      <PageSection isFilled={isFilled}>
+        <EmptyState>
+          <Title headingLevel="h2" size="lg">
+            {configError.title || t('common.error')}
+          </Title>
+          {configError.detail && (
+            <EmptyStateBody>{configError.detail}</EmptyStateBody>
+          )}
+        </EmptyState>
+      </PageSection>
+    );
+  }
 
   if (allData.length === 0) {
     return (
