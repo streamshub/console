@@ -1,0 +1,6 @@
+kubernetes:
+  enabled: true
+
+autodiscovery:
+  namespaces:
+    - "*"
