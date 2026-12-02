@@ -42,6 +42,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "${TAG}" ]; then
+  require_tools mvn
   TAG=$(cd ../../.. && mvn help:evaluate -Dexpression=project.version -q -DforceStdout | tr '[:upper:]' '[:lower:]')
 fi
 
@@ -49,8 +50,9 @@ IMAGE_PREFIX="${REGISTRY}/${GROUP}"
 
 # Same runtime detection as build-console.sh, to pick the matching skopeo
 # source transport for wherever the images were actually built.
-CONTAINER_RUNTIME="$(detect_image_runtime)"
-SKOPEO_TRANSPORT="$(skopeo_transport_for "${CONTAINER_RUNTIME}")"
+IMAGE_RUNTIME="$(detect_image_runtime)"
+require_container_engine "${IMAGE_RUNTIME}"
+SKOPEO_TRANSPORT="$(skopeo_transport_for "${IMAGE_RUNTIME}")"
 
 # The actual network connection for the push — see registry_host_for_push
 # in common.sh for why this has to be IPv4-explicit, unlike IMAGE_PREFIX
@@ -59,12 +61,14 @@ PUSH_PREFIX="$(registry_host_for_push "${REGISTRY}")/${GROUP}"
 
 # Wrapper for skopeo that handles macOS + podman case where images are in the VM
 skopeo_copy_from_storage() {
-  local src_image="$1"
-  local dest_image="$2"
+  local src_image="$1" dest_image="$2" remote_cmd
 
-  # On macOS with containers-storage: transport (podman), images are in the podman VM
+  # On macOS with containers-storage: transport (podman), images are in the podman VM.
+  # %q-escape both images since they're interpolated into a string that's re-parsed
+  # by a shell on the VM side.
   if [[ "$(uname -s)" == "Darwin" ]] && [[ "${SKOPEO_TRANSPORT}" == "containers-storage:" ]]; then
-    podman machine ssh "skopeo copy --preserve-digests --dest-tls-verify=false \"${src_image}\" \"docker://${dest_image}\""
+    printf -v remote_cmd 'skopeo copy --preserve-digests --dest-tls-verify=false %q %q' "${src_image}" "docker://${dest_image}"
+    podman machine ssh "${remote_cmd}"
   else
     skopeo copy --preserve-digests --dest-tls-verify=false "${src_image}" "docker://${dest_image}"
   fi
@@ -72,17 +76,13 @@ skopeo_copy_from_storage() {
 
 echo "Pushing images to ${REGISTRY} for kind cluster '${CLUSTER_NAME}'..."
 for img in console-api console-dexidp console-operator console-operator-bundle console-operator-catalog; do
-  # Images are stored as localhost:5000/streamshub/... in the podman VM
-  # We need to use the exact image name as it was built
-  SRC_IMAGE="localhost:5000/${GROUP}/${img}:${TAG}"
-
-  echo "  ${SRC_IMAGE} -> ${REGISTRY}/${GROUP}/${img}:${TAG}"
+  echo "  ${IMAGE_PREFIX}/${img}:${TAG}"
   # --preserve-digests matters: without it, skopeo re-serializes the
   # manifest on copy and the digest changes, which breaks the
   # console-operator/console-api image references modify-bundle-metadata.sh
   # already baked into the CSV by digest.
   skopeo_copy_from_storage \
-    "${SKOPEO_TRANSPORT}${SRC_IMAGE}" \
+    "${SKOPEO_TRANSPORT}${IMAGE_PREFIX}/${img}:${TAG}" \
     "${PUSH_PREFIX}/${img}:${TAG}"
 done
 

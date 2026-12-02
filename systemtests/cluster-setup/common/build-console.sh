@@ -25,6 +25,11 @@ PROJECT_ROOT="$(cd ../../.. && pwd)"
 source ./common.sh
 # modify-bundle-metadata.sh (below) needs skopeo to inspect the built images
 ensure_installed skopeo install_skopeo
+# mvn builds console-api/console-operator; yq/operator-sdk are needed by
+# modify-bundle-metadata.sh, opm by generate-catalog.sh - none of these are
+# installed automatically, so fail now rather than partway through the
+# multi-minute build below.
+require_tools mvn yq opm operator-sdk
 
 REGISTRY="${IMAGE_REGISTRY:-localhost:5000}"
 GROUP="${IMAGE_GROUP:-streamshub}"
@@ -53,54 +58,77 @@ fi
 
 IMAGE_PREFIX="${REGISTRY}/${GROUP}"
 
-CONTAINER_RUNTIME="$(detect_image_runtime)"
-SKOPEO_TRANSPORT="$(skopeo_transport_for "${CONTAINER_RUNTIME}")"
+IMAGE_RUNTIME="$(detect_image_runtime)"
+require_container_engine "${IMAGE_RUNTIME}"
+SKOPEO_TRANSPORT="$(skopeo_transport_for "${IMAGE_RUNTIME}")"
 
 if [ -z "${PLATFORMS:-}" ]; then
-  if [ "${CONTAINER_RUNTIME}" = "podman" ]; then
+  if [ "${IMAGE_RUNTIME}" = "podman" ]; then
     PLATFORMS=$(podman info --format '{{.Version.OsArch}}')
   else
     PLATFORMS=$(docker system info --format '{{.OSType}}/{{.Architecture}}' 2>/dev/null)
   fi
 fi
 
-# On a docker CLI whose active buildx builder uses the "docker-container"
-# driver (common once you've set up multi-platform builds), a plain
-# `docker build` only populates buildx's own cache, not the local image
-# store — it prints "No output specified ... use --load" and silently
-# leaves nothing for skopeo/docker-inspect to find afterwards. Quarkus's
-# docker extension only adds `--load` itself when quarkus.docker.buildx.platform
-# is explicitly set to a single platform, so pass ours through to get that
-# behavior reliably. Not applicable (and rejected outright) when podman is
-# the detected runtime - buildx is docker-only.
-BUILDX_PLATFORM_ARGS=()
-if [ "${CONTAINER_RUNTIME}" = "docker" ]; then
-  BUILDX_PLATFORM_ARGS=(-Dquarkus.docker.buildx.platform="${PLATFORMS}")
+# Quarkus's docker extension always shells out to the literal `docker`
+# binary for this mvn step, regardless of IMAGE_RUNTIME - if a real (non-podman)
+# docker is also installed alongside podman, console-api/console-operator
+# would otherwise be built by a completely different engine than
+# console-dexidp/bundle/catalog below (which use "${IMAGE_RUNTIME} build"
+# directly). Worse, on a docker CLI whose active buildx builder uses the
+# "docker-container" driver (common once you've set up multi-platform
+# builds), a plain `docker build` only populates buildx's own isolated
+# cache, not any local image store at all - it prints "No output specified
+# ... use --load" and silently leaves nothing for skopeo/podman-inspect to
+# find afterwards, even once the mvn build itself reports success.
+#
+# On podman, sidestep all of that by pointing Quarkus at podman directly
+# (podman's CLI is build-compatible with docker's) - it writes straight to
+# containers-storage like the direct "${IMAGE_RUNTIME} build" calls do, no
+# buildx involved. On docker, keep using quarkus.docker.buildx.platform:
+# Quarkus only adds --load itself when that's set to a single platform.
+MVN_IMAGE_ARGS=()
+if [ "${IMAGE_RUNTIME}" = "podman" ]; then
+  MVN_IMAGE_ARGS=(-Dquarkus.docker.executable-name=podman)
+else
+  MVN_IMAGE_ARGS=(-Dquarkus.docker.buildx.platform="${PLATFORMS}")
 fi
 
 # Same --load reasoning as above, for our own direct docker build calls
 # (podman build always writes to local storage directly, no such flag).
 BUILD_LOAD_ARGS=()
-if [ "${CONTAINER_RUNTIME}" = "docker" ]; then
+if [ "${IMAGE_RUNTIME}" = "docker" ]; then
   BUILD_LOAD_ARGS=(--load)
 fi
 
-echo "Building console-api / console-operator images (runtime=${CONTAINER_RUNTIME}, registry=${REGISTRY}, group=${GROUP}, tag=${TAG})..."
+echo "Building console-api / console-operator images (runtime=${IMAGE_RUNTIME}, registry=${REGISTRY}, group=${GROUP}, tag=${TAG})..."
 mvn clean package -Pcontainer-image -B --no-transfer-progress -DskipTests -DskipITs \
   -Dquarkus.kubernetes.namespace='$${NAMESPACE}' \
   -Dcontainer-image.registry="${REGISTRY}" \
   -Dcontainer-image.group="${GROUP}" \
   -Dcontainer-image.tag="${TAG}" \
   -Dcontainer-image.push=false \
-  "${BUILDX_PLATFORM_ARGS[@]+"${BUILDX_PLATFORM_ARGS[@]}"}"
+  "${MVN_IMAGE_ARGS[@]+"${MVN_IMAGE_ARGS[@]}"}"
 
 # Must be built before modify-bundle-metadata.sh, which resolves its digest
 echo "Building console-dexidp image..."
-"${CONTAINER_RUNTIME}" build \
+"${IMAGE_RUNTIME}" build \
   ${BUILD_LOAD_ARGS[@]+"${BUILD_LOAD_ARGS[@]}"} \
   -t "${IMAGE_PREFIX}/console-dexidp:${TAG}" \
   -f operator/controller/src/main/docker/dex.Dockerfile \
   operator/controller/src/main/docker
+
+# modify-bundle-metadata.sh (next) bakes each of these three images' current
+# digest into the CSV by reference, and load-images.sh later pushes them with
+# `skopeo copy --preserve-digests` to keep that reference valid. On podman,
+# re-stabilize each one's digest first — see stabilize_podman_image_digest()
+# in common.sh for why a cache-hit image (unchanged source, so buildah reused
+# a layer from a previous run) can otherwise fail that push.
+if [ "${IMAGE_RUNTIME}" = "podman" ]; then
+  stabilize_podman_image_digest "${IMAGE_PREFIX}/console-api:${TAG}"
+  stabilize_podman_image_digest "${IMAGE_PREFIX}/console-operator:${TAG}"
+  stabilize_podman_image_digest "${IMAGE_PREFIX}/console-dexidp:${TAG}"
+fi
 
 echo "Updating OLM bundle metadata..."
 ./operator/controller/bin/modify-bundle-metadata.sh \
@@ -109,7 +137,7 @@ echo "Updating OLM bundle metadata..."
   "PLATFORMS=${PLATFORMS}"
 
 echo "Building console-operator-bundle image..."
-"${CONTAINER_RUNTIME}" build \
+"${IMAGE_RUNTIME}" build \
   ${BUILD_LOAD_ARGS[@]+"${BUILD_LOAD_ARGS[@]}"} \
   -t "${IMAGE_PREFIX}/console-operator-bundle:${TAG}" \
   -f operator/controller/target/bundle/streamshub-console-operator/bundle.Dockerfile \
@@ -119,7 +147,7 @@ echo "Generating OLM catalog..."
 ./operator/controller/bin/generate-catalog.sh ./operator/controller/target/bundle/streamshub-console-operator true
 
 echo "Building console-operator-catalog image..."
-"${CONTAINER_RUNTIME}" build \
+"${IMAGE_RUNTIME}" build \
   ${BUILD_LOAD_ARGS[@]+"${BUILD_LOAD_ARGS[@]}"} \
   -t "${IMAGE_PREFIX}/console-operator-catalog:${TAG}" \
   -f operator/controller/src/main/docker/catalog.Dockerfile \

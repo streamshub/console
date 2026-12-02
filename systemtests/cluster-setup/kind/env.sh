@@ -3,21 +3,27 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/../common/common.sh"
 
+require_tools kind jq
+
 # Auto-detect the container engine if not explicitly set: prefer docker,
 # fall back to podman. kind only ever supports these two, and docker has
 # been the more reliable of the two in practice (podman has repeatedly
 # needed workarounds: the ip_tables kernel module requirement on Linux,
 # and PID-limit crashes under a full Kafka+Console workload).
+#
+# Reuses detect_image_runtime() (common.sh) rather than a separate check:
+# for kind, the cluster engine and the local image-store engine are the
+# same thing (unlike minikube, where the driver can be vfkit/kvm2), so one
+# detection function keeps both in agreement and catches the case where
+# `docker` on PATH is actually podman's compat shim.
 if [ -z "${CONTAINER_ENGINE:-}" ]; then
-  if command -v docker >/dev/null 2>&1; then
-    CONTAINER_ENGINE="docker"
-  elif command -v podman >/dev/null 2>&1; then
-    CONTAINER_ENGINE="podman"
-  else
+  if ! command -v docker >/dev/null 2>&1 && ! command -v podman >/dev/null 2>&1; then
     echo "Neither docker nor podman found in PATH. Install one, or set CONTAINER_ENGINE explicitly." >&2
     exit 1
   fi
+  CONTAINER_ENGINE="$(detect_image_runtime)"
 fi
+require_container_engine "${CONTAINER_ENGINE}"
 
 ensure_installed kubectl install_kubectl
 ensure_docker_engine

@@ -11,6 +11,14 @@ calls directly into these scripts too, branching internally
 (`NEEDS_LOCAL_PORT_FORWARD` in `common/common.sh`) between macOS's
 port-forward-based exposure and Linux's direct node-IP access.
 
+**Missing tools**: every script checks its own dependencies (`require_tools`
+in `common/common.sh`) before doing any real work, and exits immediately
+with `Please install 'X'.` for each one missing, rather than failing
+confusingly partway through a multi-minute `mvn`/image build. `docker`,
+`podman`, `skopeo`, `kubectl`, and `minikube` are the exception: this
+project installs those itself (`ensure_installed` in `common/common.sh`)
+rather than just checking for them.
+
 **Container engine / driver**: auto-detected, and `kind/` and `minikube/`
 pick differently:
 
@@ -31,6 +39,29 @@ Kafka+Console workload, and rootless-mode failures reported directly
 against minikube). The podman-machine VM setup (`ensure_podman_machine`
 in `common/common.sh`) only runs on macOS, where podman needs a VM to run
 containers at all — it's a no-op on Linux, which doesn't need one.
+
+**`CONTAINER_ENGINE` vs. the engine that actually builds/holds images**:
+`common/build-console.sh` and `kind/load-images.sh`/`minikube/load-images.sh`
+don't touch `CONTAINER_ENGINE` directly — they ask `detect_image_runtime()`
+(`common/common.sh`) which local daemon actually has the images, since for
+minikube that can differ from the driver (`vfkit`/`kvm2` build and store
+nothing themselves). `detect_image_runtime()` honors an already-set
+`CONTAINER_ENGINE` when it's `docker` or `podman`, and only auto-detects
+otherwise. Practical effect:
+
+- **`kind/`**: the cluster engine *is* the image engine (kind only ever
+  supports `docker`/`podman`), so `export CONTAINER_ENGINE=podman` once,
+  before running any of the `kind/` or `common/` scripts, is enough to make
+  the whole pipeline — cluster, registry, build, push — consistently use
+  podman. Each script still auto-detects independently if you don't set it
+  (no state is shared between separate invocations beyond this env var), but
+  with nothing overridden, `kind/create-cluster.sh` and
+  `common/build-console.sh` reach the same default on their own.
+- **`minikube/`**: a real second axis — `CONTAINER_ENGINE=vfkit` (or
+  `kvm2`) picks the driver while the image engine is auto-detected
+  separately (exposed as `IMAGE_RUNTIME` in `minikube/env.sh`). Setting
+  `CONTAINER_ENGINE=podman` here makes both the driver *and* the image
+  engine podman, same as kind.
 
 ## Use kind
 
@@ -84,6 +115,11 @@ cluster-setup/
 Running against your own locally-modified code, with nothing pushed to a
 remote registry — only to the local one these scripts set up for you. All
 commands below are run from `cluster-setup/`.
+
+To force a specific engine (e.g. testing podman on a machine that also has
+docker installed), `export CONTAINER_ENGINE=podman` once before running any
+of the commands below — see "`CONTAINER_ENGINE` vs. the engine that
+actually builds/holds images" above for why that's sufficient for `kind/`.
 
 ### kind
 
@@ -203,6 +239,13 @@ Pushes the images `common/build-console.sh` just built to the registry
   baked the *pre-push* digest into the CSV by reference. Dropping this flag
   breaks the operator/API image pulls with a confusing "not found" error.
 
+Reads back the images via `detect_image_runtime()` (same helper
+`build-console.sh` used to build them — see `CONTAINER_ENGINE` note above),
+exposed locally as `IMAGE_RUNTIME`. On macOS with podman, the images only
+exist inside the podman-machine VM, not on the host, so `kind/load-images.sh`
+runs `skopeo` *inside* the VM via `podman machine ssh` for this case
+(`skopeo_copy_from_storage()`) rather than on the host.
+
 Defaults match `build-console.sh`'s, so running both with no flags just
 works. Prints the resulting catalog image reference to feed into
 `setup-catalogsource.sh` / `deploy-example-console.sh`.
@@ -244,14 +287,44 @@ the local docker/podman daemon for `kind/load-images.sh` or
 Maven project version, lowercased. Cluster-agnostic — doesn't touch
 kubectl.
 
-On a docker CLI whose active buildx builder uses the `docker-container`
+Which engine builds the images (`IMAGE_RUNTIME` internally) comes from
+`detect_image_runtime()` in `common.sh`: an explicit `CONTAINER_ENGINE=docker`
+or `CONTAINER_ENGINE=podman` is honored directly, otherwise it auto-detects
+(preferring docker). See the `CONTAINER_ENGINE` note near the top of this
+README for why that's enough to keep this in sync with `kind/create-cluster.sh`.
+
+Quarkus's docker extension always shells out to the literal `docker` binary
+for the `console-api`/`console-operator` half of this build, regardless of
+`IMAGE_RUNTIME` — on podman, this script points it at `podman` instead via
+`-Dquarkus.docker.executable-name=podman`, so those two images land in the
+same `containers-storage` as `console-dexidp`/bundle/catalog (built directly
+via `"${IMAGE_RUNTIME} build"`). Without this, on a machine with both docker
+and podman installed, those images would silently be built by docker instead
+— and if that docker CLI's active buildx builder uses the `docker-container`
 driver (common once you've set up multi-platform builds), a plain `docker
-build` only populates buildx's own cache, not the local image store it
-needs to end up in — this script works around it by passing
-`quarkus.docker.buildx.platform` through to Quarkus's build (which then
-adds the `--load` flag itself) and by passing `--load` directly on its own
-`docker build` calls for the bundle/catalog images. Podman isn't affected
-(no buildx involved).
+build` only populates buildx's own isolated cache, not any local image store,
+so the images never show up anywhere `load-images.sh` or `podman images`
+would find them.
+
+On docker itself, that same `docker-container`-driver problem is worked
+around by passing `quarkus.docker.buildx.platform` through to Quarkus's build
+(which then adds the `--load` flag itself) and by passing `--load` directly
+on its own `docker build` calls for the bundle/catalog images.
+
+On podman, right after building/pulling `console-api`, `console-operator`
+and `console-dexidp` (the three images `modify-bundle-metadata.sh`, next,
+bakes a digest for into the CSV by reference), this script also calls
+`stabilize_podman_image_digest()` (`common.sh`) on each. Without it: if the
+image's content is unchanged from a previous `build-console.sh` run,
+buildah's build cache reuses that old layer as-is rather than rebuilding —
+and a large (multi-hundred-MB) reused layer can lose its reproducible
+compressed representation in local storage over time, in which case
+`kind/load-images.sh`'s later `skopeo copy --preserve-digests` fails outright
+rather than silently push a different digest than the one already baked into
+the CSV. Re-committing the image locally right before its digest is read
+guarantees a fresh, reproducible compressed blob for the push that follows
+shortly after in the same run. No-op cost on docker, which hasn't shown this
+failure mode, so it's only ever done for podman.
 
 ### `common/setup-catalogsource.sh --image <image> [--namespace olm] [--name streamshub-console-catalog]`
 
