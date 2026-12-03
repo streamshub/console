@@ -418,4 +418,44 @@ class ConsoleConfigTest {
         assertThat(propertyPaths, hasItem(equalTo("kafka.clusters[0].security.roles[0].rules[1].resources[0]")));
         assertThat(propertyPaths, hasItem(equalTo("kafka.clusters[0].security.roles[1].rules[0].resources[1]")));
     }
+
+    @Test
+    void testGlobalProxyResourceTypePassesValidation() {
+        config.setSecurity(new GlobalSecurityConfigBuilder()
+                .addNewRole()
+                    .withName("proxy-viewer")
+                    .addNewRule()
+                        .withResources(ResourceTypes.Global.PROXIES.value())
+                        .withPrivileges(Privilege.LIST, Privilege.GET)
+                    .endRule()
+                .endRole()
+            .build());
+
+        var violations = validator.validate(config);
+        assertTrue(violations.isEmpty(), () -> String.valueOf(violations));
+    }
+
+    @Test
+    void testProxyResourceTypeAtKafkaLevelFailsValidation() {
+        config.getKafka().getClusters().add(new KafkaClusterConfigBuilder()
+                .withName("kafka1")
+                .withNewSecurity()
+                    .addNewRole()
+                        .withName("proxy-viewer")
+                        .addNewRule()
+                            .withResources(ResourceTypes.Global.PROXIES.value())
+                            .withPrivileges(Privilege.LIST)
+                        .endRule()
+                    .endRole()
+                .endSecurity()
+            .build());
+
+        var violations = validator.validate(config);
+        assertEquals(1, violations.size(), () -> String.valueOf(violations));
+
+        var violation = violations.iterator().next();
+        assertEquals("Invalid resource", violation.getMessage());
+        assertEquals("kafka.clusters[0].security.roles[0].rules[0].resources[0]",
+                violation.getPropertyPath().toString());
+    }
 }

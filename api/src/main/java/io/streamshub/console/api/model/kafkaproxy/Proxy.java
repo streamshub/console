@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import jakarta.json.JsonObject;
+import jakarta.ws.rs.NotFoundException;
 
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
@@ -28,6 +29,7 @@ import io.streamshub.console.api.model.kubernetes.PaginatedKubeResource;
 import io.streamshub.console.api.support.ComparatorBuilder;
 import io.streamshub.console.api.support.ErrorCategory;
 import io.streamshub.console.api.support.ListRequestContext;
+import io.streamshub.console.support.Identifiers;
 
 import io.xlate.validation.constraints.Expression;
 
@@ -203,6 +205,35 @@ public class Proxy extends KubeApiResource<Proxy.Attributes, None> implements Pa
      */
     public static Proxy fromCursor(JsonObject cursor) {
         return PaginatedKubeResource.fromCursor(cursor, Proxy::new);
+    }
+
+    /**
+     * Compute the authorization name of a KafkaProxy from its namespace and name.
+     * This is also the key used to store the resource in the informer cache.
+     *
+     * @param namespace the namespace of the KafkaProxy
+     * @param name the name of the KafkaProxy
+     * @return the authorization name, {@code namespace/name}
+     */
+    public static String authzName(String namespace, String name) {
+        return namespace + "/" + name;
+    }
+
+    /**
+     * Decode a KafkaProxy identifier into its authorization name, {@code namespace/name}.
+     *
+     * @param proxyId the encoded KafkaProxy identifier
+     * @return the authorization name, {@code namespace/name}
+     * @throws NotFoundException if the identifier does not contain exactly a namespace and name
+     */
+    public static String authzName(String proxyId) {
+        String[] idParts = Identifiers.decode(proxyId);
+
+        if (idParts.length != 2) {
+            throw new NotFoundException("No such KafkaProxy");
+        }
+
+        return authzName(idParts[0], idParts[1]);
     }
 
     @Override

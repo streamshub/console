@@ -23,6 +23,7 @@ import org.jboss.logging.Logger;
 
 import io.streamshub.console.api.ClientFactory;
 import io.streamshub.console.api.model.Group;
+import io.streamshub.console.api.model.kafkaproxy.Proxy;
 import io.streamshub.console.api.service.TopicDescribeService;
 import io.streamshub.console.api.support.KafkaContext;
 import io.streamshub.console.config.security.ResourceTypes;
@@ -128,7 +129,13 @@ public class AuthorizationInterceptor {
             }
         } else {
             if (segmentCount > 1) {
-                resourceName.set(segments.get(1).getPath());
+                String name = segments.get(1).getPath();
+
+                if (ResourceTypes.Global.PROXIES.value().equals(rootResource)) {
+                    name = Proxy.authzName(name);
+                }
+
+                resourceName.set(name);
             }
         }
 

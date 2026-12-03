@@ -27,11 +27,14 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import io.streamshub.console.api.model.ListFetchParams;
 import io.streamshub.console.api.model.kafkaproxy.Proxy;
 import io.streamshub.console.api.model.kafkaproxy.ProxyFilterParams;
+import io.streamshub.console.api.security.Authorized;
+import io.streamshub.console.api.security.ResourcePrivilege;
 import io.streamshub.console.api.service.KafkaProxyService;
 import io.streamshub.console.api.support.ErrorCategory;
 import io.streamshub.console.api.support.FieldFilter;
 import io.streamshub.console.api.support.ListRequestContext;
 import io.streamshub.console.api.support.StringEnumeration;
+import io.streamshub.console.config.security.Privilege;
 
 @Path("kafkaproxies")
 @Tag(name = "Kafka Proxy Resources")
@@ -51,6 +54,8 @@ public class KafkaProxiesResource {
     @APIResponseSchema(Proxy.DataList.class)
     @APIResponse(responseCode = "500", ref = "ServerError")
     @APIResponse(responseCode = "504", ref = "ServerTimeout")
+    @Authorized
+    @ResourcePrivilege(Privilege.LIST)
     public Response listKafkaProxies(
             @QueryParam(Proxy.FIELDS_PARAM)
             @DefaultValue(Proxy.Fields.LIST_DEFAULT)
@@ -119,6 +124,8 @@ public class KafkaProxiesResource {
     @APIResponse(responseCode = "404", ref = "NotFound")
     @APIResponse(responseCode = "500", ref = "ServerError")
     @APIResponse(responseCode = "504", ref = "ServerTimeout")
+    @Authorized
+    @ResourcePrivilege(Privilege.GET)
     public Response describeKafkaProxy(
             @Parameter(description = "Kafka proxy identifier")
             @PathParam("proxyId")

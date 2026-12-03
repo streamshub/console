@@ -30,6 +30,7 @@ public abstract class AutodiscoveryTestProfile implements QuarkusTestProfile {
     public Map<String, String> getConfigOverrides() {
         return Map.of(
                 "console.config-path", getClass().getResource(configResource()).getPath(),
+                "console.security.cache-permissions", "false",
                 "quarkus.quinoa", "true",
                 "quarkus.quinoa.dev-server", "false");
     }
