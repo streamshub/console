@@ -1,0 +1,176 @@
+:_mod-docs-content-type: REFERENCE
+
+// Module included in the following assemblies:
+//
+// assembly-deploying.adoc
+
+[id='ref-kafka-proxy-autodiscovery-{context}']
+= Discovering Kafka proxies
+
+[role="_abstract"]
+You can configure the console to automatically discover Kroxylicious `KafkaProxy` custom resources in a Kubernetes cluster.
+Autodiscovery is opt-in and disabled by default.
+Discovered proxies are exposed through the console REST API.
+The console UI does not yet include a proxy view.
+
+For information about connecting the console to the virtual Kafka clusters that are served by these proxies, see xref:ref-virtual-kafka-clusters-{context}[Adding virtual Kafka clusters].
+
+== Enabling KafkaProxy autodiscovery
+
+Configure autodiscovery using the `spec.autodiscovery.namespaces` property of the `Console` custom resource.
+The value controls which namespaces the console watches for `KafkaProxy` resources.
+
+.Autodiscovery namespace values
+|===
+|Value |Behaviour
+
+|Absent, or an empty list (`[]`)
+|Autodiscovery is disabled.
+This is the default.
+
+|`["*"]`
+|The console watches for `KafkaProxy` resources in all namespaces.
+
+|A list of namespace names, for example `["ns-a", "ns-b"]`
+|The console watches only the listed namespaces and creates one informer for each namespace.
+|===
+
+The following restrictions apply to the list:
+
+* The `*` wildcard must be the only entry if it is used.
+* Namespace names must be unique and must not be empty.
+
+If the value is invalid, the console configuration is rejected and the console does not become ready.
+
+.Example Console configuration enabling autodiscovery for one namespace
+[source,yaml]
+----
+apiVersion: console.streamshub.github.com/v1alpha1
+kind: Console
+metadata:
+  name: my-console
+spec:
+  hostname: my-console.<cluster_domain>
+  autodiscovery:
+    namespaces:
+      - my-proxy-namespace
+  kafkaClusters:
+    - name: console-kafka
+      namespace: kafka
+      listener: secure
+----
+
+When the console runs without the operator, configure the same option in the console configuration file by using the top-level `autodiscovery.namespaces` property.
+
+.Example console configuration file enabling autodiscovery for one namespace
+[source,yaml]
+----
+kubernetes:
+  enabled: true
+
+autodiscovery:
+  namespaces:
+    - my-proxy-namespace
+----
+
+Autodiscovery is a global option.
+The same setting is used by other resource kinds that the console discovers in the future.
+
+== Requirements and restart behaviour
+
+Autodiscovery requires the console Kubernetes client, which is enabled by setting `kubernetes.enabled` to `true`.
+This is the default.
+The console creates informers for discovered resources only when the Kubernetes client is enabled; if it is disabled, autodiscovery has no effect.
+
+The console reads its configuration at startup and does not reload it while it is running.
+
+* When the operator manages the console, changes to `spec.autodiscovery` are applied when the operator reconciles the `Console` resource, which redeploys the console pods.
+* When the console runs without the operator, restart the console after changing the configuration file.
+
+== Kubernetes RBAC
+
+The console ServiceAccount must be allowed to get, list, and watch `kafkaproxies` resources in the `kroxylicious.io` API group.
+
+* For operator-managed consoles, the operator adds this permission to the generated `ClusterRole`. No additional configuration is required.
+* For consoles that are not managed by the operator, re-apply the updated `install/operatorless/020-ClusterRole-console-server.yaml` file when you upgrade to a release that supports autodiscovery.
+
+If the permission is missing, the console starts but does not discover any proxies.
+The proxy list is empty and the console log contains a warning similar to the following example:
+
+[source,text]
+----
+WARN ... Failed to create KafkaProxy informer for namespace '<namespace>'
+----
+
+The underlying log entry reports a 403 error for `kafkaproxies.kroxylicious.io`.
+
+If you add or remove the permission while the console is running, restart the console.
+The informers do not recover from Kubernetes RBAC changes without a restart.
+
+== Authorizing access to proxies
+
+Discovered proxies are protected by the global `kafkaproxies` resource type.
+Define `kafkaproxies` rules in `security.roles`.
+`kafkaproxies` is not a Kafka sub-resource, so `kafkaClusters[].security.roles` rejects it.
+Proxies are read-only, so `LIST` and `GET` are the only meaningful privileges.
+
+Authorization is default-deny when any role is defined.
+Until a rule grants access, the proxy list is empty and describing a proxy returns 403.
+The same default-deny applies to Kafka clusters, so keep a `kafkas` rule if users also need the home page and cluster views.
+
+.Example Console configuration with autodiscovery and read-only proxy access
+[source,yaml]
+----
+apiVersion: console.streamshub.github.com/v1alpha1
+kind: Console
+metadata:
+  name: my-console
+spec:
+  hostname: my-console.<cluster_domain>
+  autodiscovery:
+    namespaces:
+      - my-proxy-namespace
+  security:
+    roles:
+      - name: proxy-viewers
+        rules:
+          - resources:
+              - kafkaproxies
+            resourceNames:
+              - my-proxy-namespace/*
+            privileges:
+              - LIST
+              - GET
+          - resources:
+              - kafkas
+            privileges:
+              - LIST
+              - GET
+    subjects:
+      - include:
+          - <user_name>
+        roleNames:
+          - proxy-viewers
+  kafkaClusters:
+    - name: console-kafka
+      namespace: kafka
+      listener: secure
+----
+
+* `spec.autodiscovery.namespaces` enables discovery for the proxy namespace.
+* `security.roles.rules.resourceNames` uses the `<namespace>/<proxy-name>` form.
+The `my-proxy-namespace/*` wildcard grants access to every proxy in that namespace.
+* The `kafkas` rule keeps Kafka cluster access available under default-deny.
+
+For more information about `kafkaproxies` rules and the namespace prefix warning, see xref:ref-authentication-options-{context}[Securing access to the console and Kafka clusters].
+
+== Verifying discovery
+
+The console exposes discovered proxies through its REST API:
+
+* `GET /api/kafkaproxies` lists the discovered proxies.
+* `GET /api/kafkaproxies/{id}` describes a single proxy.
+
+The proxy list is filtered by the permissions of the user making the request.
+If the list is empty, confirm that autodiscovery is enabled for the expected namespaces, that the console ServiceAccount has the required Kubernetes RBAC permission, and that the user is authorized to list proxies.
+For more information about authorizing access to proxies, see xref:ref-authentication-options-{context}[Securing access to the console and Kafka clusters].

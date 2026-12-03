@@ -177,6 +177,49 @@ spec:
 NOTE: Use `groups` instead of the deprecated `consumerGroups` resource name.
 `consumerGroups` is still supported for existing configurations but will be removed in a future release.
 
+== Authorizing Kafka proxies
+
+`KafkaProxy` resources discovered through autodiscovery are protected by the global `kafkaproxies` resource type.
+Define `kafkaproxies` rules in `security.roles`, not in `kafkaClusters[].security.roles`.
+`kafkaproxies` is a global resource type, not a Kafka sub-resource, so Kafka-level rules reject it as an invalid resource.
+Proxies are read-only, so `LIST` and `GET` are the only meaningful privileges.
+
+.Example role granting read-only access to proxies in one namespace
+[source,yaml]
+----
+security:
+  roles:
+    - name: proxy-viewers
+      rules:
+        - resources:
+            - kafkaproxies
+          resourceNames:
+            - my-proxy-namespace/*
+          privileges:
+            - LIST
+            - GET
+----
+
+* `security.roles.rules.resources` specifies `kafkaproxies` for discovered proxies.
+* `security.roles.rules.resourceNames` identifies a proxy by its `<namespace>/<proxy-name>` combination, which is not the Base64-encoded identifier returned by the console API.
+** An exact value, for example `my-proxy-namespace/example-proxy`, grants access to a single proxy.
+** A namespace wildcard, for example `my-proxy-namespace/*`, grants access to all proxies in that namespace.
+** The `*` value, or omitting `resourceNames`, grants access to all proxies.
+** Regular expressions enclosed in slashes are supported, as described above.
+
+A trailing `*` is a plain prefix match, not a namespace match.
+For example, `prod*` also grants access to proxies in namespaces such as `prod-east`.
+Use a namespace wildcard, such as `prod/*`, instead.
+
+NOTE: A rule with `resources: ["*"]` is accepted by configuration validation but grants access to no resource type.
+To grant access to all proxies, use `resources: [kafkaproxies]` without `resourceNames`.
+
+NOTE: Authorization is default-deny when any role is defined.
+Adding a `kafkaproxies` rule does not restore access to Kafka clusters.
+Keep existing `kafkas` rules or the console appears empty.
+
+See xref:ref-kafka-proxy-autodiscovery-{context}[Discovering Kafka proxies] for enabling discovery.
+
 == Optional OIDC authentication properties
 
 The following properties can be used to further configure `oidc` authentication.
