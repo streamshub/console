@@ -1,6 +1,7 @@
 package io.streamshub.console.api.ui;
 
 import io.streamshub.console.kafka.systemtest.TestPlainProfile;
+import io.streamshub.console.test.TopicHelper;
 import io.streamshub.console.kafka.systemtest.utils.ConsumerUtils;
 import io.streamshub.console.kafka.systemtest.utils.ConsumerUtils.ConsumerResponse;
 import io.streamshub.console.kafka.systemtest.utils.ConsumerUtils.ConsumerType;
@@ -66,6 +67,7 @@ class KafkaGroupsIT extends BaseKafkaIT {
         }
 
         consumerUtils.deleteGroups();
+        new TopicHelper(bootstrapServers, config).deleteTopics(topicName);
         // The Kafka CR is deleted by BaseKafkaIT.baseCleanup()
     }
 
