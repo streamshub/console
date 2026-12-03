@@ -23,9 +23,12 @@ import io.streamshub.console.api.model.kafkaproxy.Proxy;
 import io.streamshub.console.api.model.kafkaproxy.Proxy.ResourceQuantities;
 import io.streamshub.console.api.model.kafkaproxy.Proxy.Resources;
 import io.streamshub.console.api.model.kafkaproxy.Proxy.VirtualCluster;
+import io.streamshub.console.api.security.PermissionService;
 import io.streamshub.console.api.support.FieldFilter;
 import io.streamshub.console.api.support.KubeManifest;
 import io.streamshub.console.api.support.ListRequestContext;
+import io.streamshub.console.config.security.Privilege;
+import io.streamshub.console.config.security.ResourceTypes;
 import io.streamshub.console.support.Identifiers;
 
 @ApplicationScoped
@@ -38,13 +41,20 @@ public class KafkaProxyService {
     @Inject
     FieldFilter fieldFilter;
 
+    @Inject
+    PermissionService permissionService;
+
     public List<Proxy> listProxies(ListRequestContext<Proxy> listSupport) {
         // Reconcile seam (#3207 decision §2): discovered-only today. A future configured
         // side would join here -- analogous to Stream.concat(configured, discovered) in
         // KafkaClusterService.listClusters -- but proxies are never declared in the Console
         // CR, so the configured side is empty.
+        permissionService.addPrivileges(listSupport.meta(), ResourceTypes.Global.PROXIES, null);
+
         return proxyInformers.stream()
                 .flatMap(informer -> informer.getStore().list().stream())
+                .filter(permissionService.permitted(ResourceTypes.Global.PROXIES, Privilege.LIST,
+                        (KafkaProxy cr) -> Proxy.authzName(cr.getMetadata().getNamespace(), cr.getMetadata().getName())))
                 .map(this::map)
                 .filter(listSupport.filter(Proxy.class))
                 .map(listSupport::tally)
@@ -52,23 +62,21 @@ public class KafkaProxyService {
                 .sorted(listSupport.getSortComparator())
                 .dropWhile(listSupport::beforePageBegin)
                 .takeWhile(listSupport::pageCapacityAvailable)
+                .map(permissionService.addPrivileges(ResourceTypes.Global.PROXIES,
+                        proxy -> Proxy.authzName(proxy.namespace(), proxy.name())))
                 .toList();
     }
 
     public Proxy getProxy(String id) {
-        String[] idParts = Identifiers.decode(id);
-
-        if (idParts.length != 2) {
-            throw new NotFoundException("No such KafkaProxy");
-        }
-
-        String key = idParts[0] + "/" + idParts[1];
+        String key = Proxy.authzName(id);
 
         return proxyInformers.stream()
                 .map(informer -> informer.getStore().getByKey(key))
                 .filter(Objects::nonNull)
                 .findFirst()
                 .map(this::map)
+                .map(permissionService.addPrivileges(ResourceTypes.Global.PROXIES,
+                        proxy -> Proxy.authzName(proxy.namespace(), proxy.name())))
                 .orElseThrow(() -> new NotFoundException("No such KafkaProxy"));
     }
 

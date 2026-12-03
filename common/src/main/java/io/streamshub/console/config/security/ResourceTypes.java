@@ -43,6 +43,7 @@ public class ResourceTypes {
 
     public enum Global implements ResourceType<Global> {
         KAFKAS("kafkas"),
+        PROXIES("kafkaproxies"),
         ALL("*") {
             @Override
             public Set<ResourceType<Global>> expand() {
