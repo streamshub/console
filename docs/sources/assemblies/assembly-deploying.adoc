@@ -46,6 +46,8 @@ include::../modules/deploying/ref-tls-configuration.adoc[leveloffset=+2]
 include::../modules/deploying/ref-deployment-configuration.adoc[leveloffset=+2]
 //virtual kafka clusters
 include::../modules/deploying/ref-virtual-kafka-clusters.adoc[leveloffset=+2]
+//kafka proxy autodiscovery
+include::../modules/deploying/ref-kafka-proxy-autodiscovery.adoc[leveloffset=+2]
 //cluster connection authentication options
 include::../modules/deploying/ref-authentication-options.adoc[leveloffset=+2]
 //kafka connect 
