@@ -13,10 +13,10 @@ import io.sundr.builder.annotations.Buildable;
 public class Autodiscovery {
 
     @JsonPropertyDescription("""
-            Namespaces to watch for Kroxylicious `KafkaProxy` custom resources in order to
-            automatically discover and expose them via the console API. Specify `*` to watch
-            all namespaces, or a list of specific namespace names. Absent or empty disables
-            autodiscovery (opt-in).
+            Namespaces to watch for Kubernetes custom resources in order to automatically
+            discover and expose them via the console API. Kroxylicious `KafkaProxy` resources
+            are currently the only supported kind. Specify `*` to watch all namespaces, or a
+            list of specific namespace names. Absent or empty disables autodiscovery (opt-in).
             """)
     private List<String> namespaces = new ArrayList<>();
 

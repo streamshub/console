@@ -58,8 +58,8 @@ public class ConsoleSpec {
     GlobalSecurity security;
 
     @JsonPropertyDescription("""
-            Configuration for automatic discovery of Kroxylicious `KafkaProxy` custom \
-            resources.
+            Configuration for automatic discovery of Kubernetes custom resources. \
+            Kroxylicious `KafkaProxy` resources are currently the only supported kind.
             """)
     Autodiscovery autodiscovery;
 

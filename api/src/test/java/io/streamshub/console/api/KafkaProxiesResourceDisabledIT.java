@@ -6,6 +6,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.ws.rs.core.Response.Status;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import io.streamshub.console.kafka.systemtest.AutodiscoveryDisabledProfile;
@@ -44,6 +45,11 @@ class KafkaProxiesResourceDisabledIT {
     @Test
     void testNoInformersCreatedWhenDisabled() {
         assertTrue(proxyInformers.isEmpty(), "no KafkaProxy informers should be created when autodiscovery is off");
+    }
+
+    @AfterEach
+    void cleanup() {
+        client.resources(KafkaProxy.class).inNamespace(NS).withName("hidden-proxy").delete();
     }
 
     @Test

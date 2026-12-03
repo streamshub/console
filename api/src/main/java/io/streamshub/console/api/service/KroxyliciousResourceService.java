@@ -11,6 +11,7 @@ import org.jboss.logging.Logger;
 import io.streamshub.console.api.support.NamespaceResolver;
 import io.streamshub.console.config.AutodiscoveryConfig;
 import io.streamshub.console.config.ConsoleConfig;
+import io.streamshub.console.support.RootCause;
 
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientException;
@@ -39,7 +40,8 @@ public class KroxyliciousResourceService {
                         : k8s.resources(KafkaProxy.class).inNamespace(ns).inform();
                 informers.add(informer);
             } catch (KubernetesClientException e) {
-                logger.warnf("Failed to create KafkaProxy informer for namespace '%s': %s", ns, e.getMessage());
+                logger.warnf("Failed to create KafkaProxy informer for namespace '%s': %s",
+                        ns, RootCause.of(e).orElse(e).getMessage());
             }
         }
 

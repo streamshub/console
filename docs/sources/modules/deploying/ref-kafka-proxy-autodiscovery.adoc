@@ -32,7 +32,7 @@ This is the default.
 |The console watches for `KafkaProxy` resources in all namespaces.
 
 |A list of namespace names, for example `["ns-a", "ns-b"]`
-|The console watches only the listed namespaces and creates one informer for each namespace.
+|The console watches only the listed namespaces.
 |===
 
 The following restrictions apply to the list:
@@ -95,7 +95,7 @@ The console ServiceAccount must be allowed to get, list, and watch `kafkaproxies
 * For operator-managed consoles, the operator adds this permission to the generated `ClusterRole`. No additional configuration is required.
 * For consoles that are not managed by the operator, re-apply the updated `install/operatorless/020-ClusterRole-console-server.yaml` file when you upgrade to a release that supports autodiscovery.
 
-If the permission is missing, the console starts but does not discover any proxies.
+If the permission is missing, or the Kroxylicious operator and its `KafkaProxy` CRD are not installed, the console starts but does not discover any proxies.
 The proxy list is empty and the console log contains a warning similar to the following example:
 
 [source,text]
@@ -103,19 +103,22 @@ The proxy list is empty and the console log contains a warning similar to the fo
 WARN ... Failed to create KafkaProxy informer for namespace '<namespace>'
 ----
 
-The underlying log entry reports a 403 error for `kafkaproxies.kroxylicious.io`.
+For a missing permission, the underlying log entry reports a 403 error for `kafkaproxies.kroxylicious.io`.
+If the CRD is missing, the entry reports a 404 error instead.
+Verify that the CRD is installed with `kubectl get crd kafkaproxies.kroxylicious.io`.
 
-If you add or remove the permission while the console is running, restart the console.
-The informers do not recover from Kubernetes RBAC changes without a restart.
+Restart the console after changing Kubernetes permissions.
+If the permission is missing when the console starts, the informer is not created and discovery remains disabled until the console is restarted.
+If the permission is revoked while the console is running, the console can continue to serve the proxies it already cached until it is restarted.
 
 == Authorizing access to proxies
 
 Discovered proxies are protected by the global `kafkaproxies` resource type.
-Define `kafkaproxies` rules in `security.roles`, not in `kafkaClusters[].security.roles`.
+Define `kafkaproxies` rules in `security.roles`, not in `kafkaClusters[].security.roles`, and map users to the role in `security.subjects`.
 
 Authorization is default-deny when any role is defined.
-Until a rule grants `LIST`, listing proxies returns 403, and until a rule grants `GET`, describing a proxy returns 403.
-The same default-deny applies to Kafka clusters, so keep a `kafkas` rule if users also need the home page and cluster views.
+Until a rule grants `LIST` or `GET`, the corresponding operation returns 403.
+Keep a `kafkas` rule as well if users also need the home page and cluster views.
 
 .Example Console configuration with autodiscovery and read-only proxy access
 [source,yaml]
@@ -157,11 +160,9 @@ spec:
 ----
 
 * `spec.autodiscovery.namespaces` enables discovery for the proxy namespace.
-* `security.roles.rules.resourceNames` uses the `<namespace>/<proxy-name>` form.
-The `my-proxy-namespace/*` wildcard grants access to every proxy in that namespace.
-* The `kafkas` rule keeps Kafka cluster access available under default-deny.
+* `security.subjects` maps users to the role.
 
-For more information about `kafkaproxies` rules and the namespace prefix warning, see xref:ref-authentication-options-{context}[Securing access to the console and Kafka clusters].
+For the `<namespace>/<proxy-name>` resource-name forms and the namespace prefix warning, see xref:ref-authentication-options-{context}[Securing access to the console and Kafka clusters].
 
 == Verifying discovery
 

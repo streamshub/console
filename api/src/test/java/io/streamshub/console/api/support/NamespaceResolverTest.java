@@ -1,5 +1,6 @@
 package io.streamshub.console.api.support;
 
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,14 @@ class NamespaceResolverTest {
     void testDuplicateNamespacesAreDeduplicated() {
         AutodiscoveryConfig config = new AutodiscoveryConfigBuilder()
                 .withNamespaces(List.of("ns1", "ns1"))
+                .build();
+        assertEquals(List.of("ns1"), NamespaceResolver.resolve(config));
+    }
+
+    @Test
+    void testNullAndBlankNamespacesAreFiltered() {
+        AutodiscoveryConfig config = new AutodiscoveryConfigBuilder()
+                .withNamespaces(Arrays.asList(null, "", " ", "ns1"))
                 .build();
         assertEquals(List.of("ns1"), NamespaceResolver.resolve(config));
     }

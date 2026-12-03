@@ -265,7 +265,8 @@ rules:
       - kafkas
       - kafkarebalances
 
-  # Granted to Console instances for KafkaProxy autodiscovery (opt-in via spec.autodiscovery.namespaces)
+  # Granted to Console instances for KafkaProxy autodiscovery (opt-in via spec.autodiscovery.namespaces).
+  # The operator must hold this permission itself in order to grant it (RBAC escalation prevention).
   - verbs:
       - get
       - watch

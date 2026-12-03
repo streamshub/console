@@ -14,6 +14,7 @@ import io.fabric8.kubernetes.api.model.Quantity;
 import io.fabric8.kubernetes.api.model.ResourceRequirements;
 import io.fabric8.kubernetes.client.informers.SharedIndexInformer;
 import io.kroxylicious.kubernetes.api.v1alpha1.KafkaProxy;
+import io.kroxylicious.kubernetes.api.v1alpha1.KafkaProxySpec;
 import io.kroxylicious.kubernetes.api.v1alpha1.KafkaProxyStatus;
 import io.kroxylicious.kubernetes.api.v1alpha1.kafkaproxyspec.Infrastructure;
 import io.kroxylicious.kubernetes.api.v1alpha1.kafkaproxyspec.infrastructure.ProxyContainer;
@@ -44,11 +45,12 @@ public class KafkaProxyService {
     @Inject
     PermissionService permissionService;
 
+    /*
+     * Discovered-only today. A future configured source would be merged here, analogous to
+     * `KafkaClusterService.listClusters`. Proxies are never declared in the Console custom
+     * resource, so there is no configured side yet.
+     */
     public List<Proxy> listProxies(ListRequestContext<Proxy> listSupport) {
-        // Reconcile seam (#3207 decision §2): discovered-only today. A future configured
-        // side would join here -- analogous to Stream.concat(configured, discovered) in
-        // KafkaClusterService.listClusters -- but proxies are never declared in the Console
-        // CR, so the configured side is empty.
         permissionService.addPrivileges(listSupport.meta(), ResourceTypes.Global.PROXIES, null);
 
         return proxyInformers.stream()
@@ -80,7 +82,10 @@ public class KafkaProxyService {
                 .orElseThrow(() -> new NotFoundException("No such KafkaProxy"));
     }
 
-    private Proxy map(KafkaProxy cr) {
+    /*
+     * Package-private so the mapping can be unit-tested without a live informer cache.
+     */
+    Proxy map(KafkaProxy cr) {
         var metadata = cr.getMetadata();
         String namespace = metadata.getNamespace();
         String name = metadata.getName();
@@ -97,7 +102,7 @@ public class KafkaProxyService {
         });
 
         Optional.ofNullable(cr.getSpec())
-            .map(io.kroxylicious.kubernetes.api.v1alpha1.KafkaProxySpec::getInfrastructure)
+            .map(KafkaProxySpec::getInfrastructure)
             .ifPresent(infrastructure -> {
                 proxy.serviceAccountName(infrastructure.getServiceAccountName());
                 proxy.resources(mapResources(infrastructure));
