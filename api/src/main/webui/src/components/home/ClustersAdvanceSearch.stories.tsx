@@ -20,6 +20,7 @@ const meta = {
     proxies,
   },
   render: (args) => {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     const [filters, setFilters] = useState<ClusterSearchParams>(args.filters);
     return (
       <ClustersAdvancedSearch

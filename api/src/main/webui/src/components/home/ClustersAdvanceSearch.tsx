@@ -167,7 +167,7 @@ export function ClustersAdvancedSearch({
   };
 
   return (
-    <div ref={anchorRef} style={{ position: 'relative', width: '100%' }}>
+    <div ref={anchorRef} style={{ position: 'relative', width: '35%' }}>
       <SearchInput
         aria-label={t('kafka.filterByName')}
         placeholder={t('kafka.filterByName')}

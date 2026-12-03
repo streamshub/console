@@ -836,3 +836,15 @@ export type ClusterSearchParams = {
   project?: string;
   proxy?: string;
 };
+
+export interface KafkaProxy extends Resource {
+  id: string;
+  type: 'kafkaproxies';
+  attributes: {
+    name: string;
+    namespace?: string;
+  };
+  meta?: AbstractMeta & MetaWithPrivileges & {
+    managed?: boolean;
+  };
+}
