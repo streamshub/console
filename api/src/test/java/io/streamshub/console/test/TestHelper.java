@@ -217,6 +217,7 @@ public class TestHelper {
                 // A stable secret prevents state-cookie verification failures when the
                 // OidcTenantConfig is re-initialised between the redirect and callback.
                 .withStateSecret("streamshub-console-test-state-secret-32b")
+                .withSessionSecret("streamshub-console-test-session-secret-32")
                 .withNewTrustStore()
                     .withType(TrustStoreConfig.Type.valueOf(config.getValue("console.test.oidc-trust-store.type", String.class)))
                     .withNewPassword()

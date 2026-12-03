@@ -82,6 +82,9 @@ public class OidcTenantConfigResolver implements TenantConfigResolver {
                 .end()
                 .tokenStateManager()
                     .strategy(Strategy.ID_REFRESH_TOKENS)
+                    // Without a configured secret, Quarkus uses a random key that is lost on
+                    // restart and not shared between replicas, invalidating session cookies.
+                    .encryptionSecret(oidc.getSessionSecret())
                 .end();
 
         trustStores.configureTruststoreFile(oidc, null, builder);

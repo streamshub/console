@@ -5,7 +5,7 @@ name: Nightly Cluster Setup Smoke Test
 # * Load them into a local registry
 # * Deploy Strimzi + Kafka + the Console operator + a Console instance
 
-# So that the regression in these scripts (or the build scripts they call from operator/bin/)
+# So that the regression in these scripts (or the build scripts they call from operator/controller/bin/)
 # is caught overnight instead of the next time someone reaches for them.
 
 on:
@@ -47,7 +47,7 @@ jobs:
             ${{ runner.os }}-maven-
 
       - name: Fetch Operator Framework Utilities (operator-sdk, opm)
-        run: ./operator/bin/fetch-operator-utilities.sh
+        run: ./operator/controller/bin/fetch-operator-utilities.sh
 
       - name: Create minikube cluster
         working-directory: systemtests/cluster-setup
