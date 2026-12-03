@@ -16,12 +16,12 @@
         <!-- Dependencies -->
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
-        <quarkus.platform.version>3.33.4.1</quarkus.platform.version>
+        <quarkus.platform.version>3.40.2</quarkus.platform.version>
         <strimzi-api.version>1.2.0</strimzi-api.version>
-        <strimzi-oauth.version>0.18.0</strimzi-oauth.version>
-        <apicurio-registry.version>3.3.3</apicurio-registry.version>
+        <strimzi-oauth.version>0.18.2</strimzi-oauth.version>
+        <apicurio-registry.version>3.3.6</apicurio-registry.version>
         <kiota-http-jdk.version>0.0.39</kiota-http-jdk.version>
-        <kafka.version>4.3.1</kafka.version>
+        <kafka.version>4.3.2</kafka.version>
 
         <!-- Test Dependencies -->
         <strimzi-test-container.version>0.117.0</strimzi-test-container.version>
@@ -30,10 +30,10 @@
         <!-- Plugin Versions -->
         <maven.compiler.version>3.16.0</maven.compiler.version>
         <maven.checkstyle.version>3.6.0</maven.checkstyle.version>
-        <jacoco-maven-plugin.version>0.8.15</jacoco-maven-plugin.version>
-        <jandex-maven-plugin.version>3.6.0</jandex-maven-plugin.version>
+        <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
+        <jandex-maven-plugin.version>3.6.1</jandex-maven-plugin.version>
         <spotbugs.version>4.10.5</spotbugs.version>
-        <surefire-plugin.version>3.6.0</surefire-plugin.version>
+        <surefire-plugin.version>3.6.1</surefire-plugin.version>
 
         <!-- Sonar settings -->
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
@@ -89,9 +89,15 @@
     <dependencyManagement>
         <dependencies>
             <dependency>
+                <!-- CVE-2026-59171 -->
+                <groupId>org.json</groupId>
+                <artifactId>json</artifactId>
+                <version>20260719</version>
+            </dependency>
+            <dependency>
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
-                <version>33.7.2-jre</version>
+                <version>33.8.0-jre</version>
             </dependency>
             <dependency>
                 <groupId>org.eclipse.parsson</groupId>
@@ -112,7 +118,7 @@
             <dependency>
                 <groupId>com.squareup.wire</groupId>
                 <artifactId>wire-bom</artifactId>
-                <version>6.4.5</version>
+                <version>6.4.7</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -255,7 +261,7 @@
                         <dependency>
                             <groupId>com.puppycrawl.tools</groupId>
                             <artifactId>checkstyle</artifactId>
-                            <version>14.3.0</version>
+                            <version>14.4.0</version>
                         </dependency>
                     </dependencies>
                 </plugin>
