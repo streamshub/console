@@ -3,12 +3,13 @@ kubernetes:
   # Kafka and KafkaTopic custom resources. Enabled by default
   enabled: true
 
-autodiscovery:
-  # Opt-in discovery of Kroxylicious KafkaProxy custom resources. An empty list
-  # disables autodiscovery (the default). Use "*" to watch all namespaces, or
-  # list the namespaces to watch. Requires kubernetes.enabled above.
-  namespaces:
-    - "*"
+# Opt-in discovery of Kubernetes custom resources (currently Kroxylicious
+# KafkaProxy). Disabled by default: uncomment and list namespaces to enable.
+# Use "*" to watch all namespaces, or list the namespaces to watch.
+# Requires kubernetes.enabled above.
+# autodiscovery:
+#   namespaces:
+#     - my-proxy-namespace
 
 metricsSources:
   # Array of Prometheus API servers that my be referenced by Kafka cluster configurations

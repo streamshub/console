@@ -54,7 +54,12 @@ import static io.streamshub.console.api.support.ComparatorBuilder.nullable;
     payload = ErrorCategory.ResourceConflict.class)
 public class Proxy extends KubeApiResource<Proxy.Attributes, None> implements PaginatedKubeResource {
 
-    public static final String API_TYPE = "kafkaproxies";
+    /**
+     * The JSON:API resource type. This is deliberately distinct from the URL path and the
+     * console authorization resource type, which both use {@code kafkaproxies}. Multi-word
+     * JSON:API types are camelCase (for example {@code kafkaRebalances}, {@code kafkaUsers}).
+     */
+    public static final String API_TYPE = "kafkaProxies";
     public static final String FIELDS_PARAM = "fields[" + API_TYPE + "]";
 
     public static class Fields {
@@ -164,7 +169,7 @@ public class Proxy extends KubeApiResource<Proxy.Attributes, None> implements Pa
     @JsonFilter(FIELDS_PARAM)
     static class Attributes extends KubeAttributes {
         @JsonProperty
-        @Schema(readOnly = true)
+        @Schema(readOnly = true, nullable = true)
         List<Condition> conditions;
 
         @JsonProperty
@@ -172,7 +177,7 @@ public class Proxy extends KubeApiResource<Proxy.Attributes, None> implements Pa
         Integer replicas;
 
         @JsonProperty
-        @Schema(readOnly = true)
+        @Schema(readOnly = true, nullable = true)
         List<VirtualCluster> virtualClusters;
 
         @JsonProperty
@@ -283,5 +288,9 @@ public class Proxy extends KubeApiResource<Proxy.Attributes, None> implements Pa
 
     public void manifest(JsonNode manifest) {
         attributes.manifest = manifest;
+    }
+
+    public JsonNode manifest() {
+        return attributes.manifest;
     }
 }

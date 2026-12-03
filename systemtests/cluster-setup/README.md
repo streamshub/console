@@ -77,6 +77,7 @@ cluster-setup/
     build-console.sh             # build Console images (API, operator, bundle, catalog) locally
     setup-catalogsource.sh       # install OLM + a CatalogSource
     deploy-example-console.sh    # Strimzi + Kafka + Console operator + Console instance
+    deploy-kroxylicious.sh       # Kroxylicious operator + sample KafkaProxy (autodiscovery)
 ```
 
 ## Quick start
@@ -281,6 +282,27 @@ Console connects to Kafka over the example's default `secure` (ingress)
 listener on every OS and cluster type — no listener workaround needed.
 See "DNS inside the cluster" below for why that's safe to rely on even
 when `CONSOLE_CLUSTER_DOMAIN` is a host-loopback address.
+
+### `common/deploy-kroxylicious.sh [options]`
+
+Installs the Kroxylicious operator and a sample `KafkaProxy` for manually
+testing KafkaProxy autodiscovery. The operator version defaults to this
+repo's `kroxy-api.version`, so the live CRDs match the compiled
+`KafkaProxy` model. Options:
+
+```
+--version              default: kroxy-api.version from the repo pom
+--namespace            default: console-namespace
+--proxy-name           default: example-proxy
+--kafka-name           default: console-kafka
+--kafka-namespace      default: console-namespace
+--with-virtual-cluster also create KafkaService, KafkaProxyIngress and VirtualKafkaCluster
+```
+
+Re-running with a different `--namespace` or `--proxy-name` creates a
+second sample set, which is useful for testing autodiscovery namespace
+scoping (`--with-virtual-cluster` additionally requires a Kafka cluster,
+for example the one created by `deploy-example-console.sh`).
 
 ## DNS inside the cluster
 

@@ -189,7 +189,7 @@ Proxies are read-only, so `LIST` and `GET` are the only meaningful privileges.
 .Example Console configuration with a role granting read-only access to proxies in one namespace
 [source,yaml]
 ----
-apiVersion: console.streamshub.github.io/v1alpha1
+apiVersion: console.streamshub.github.com/v1alpha1
 kind: Console
 metadata:
   name: my-console
@@ -206,6 +206,11 @@ spec:
             privileges:
               - LIST
               - GET
+    subjects:
+      - include:
+          - <user_name>
+        roleNames:
+          - proxy-viewers
 ----
 
 * `security.roles.rules.resources` specifies `kafkaproxies` for discovered proxies.
@@ -214,11 +219,14 @@ spec:
 ** A namespace wildcard, for example `my-proxy-namespace/*`, grants access to all proxies in that namespace.
 ** The `*` value, or omitting `resourceNames`, grants access to all proxies.
 ** Regular expressions enclosed in slashes are supported, as described above.
+* `security.subjects` maps users to the role.
++
+Subjects defined for individual Kafka clusters, under `kafkaClusters[].security.subjects`, are not evaluated for proxy requests.
 
 A trailing `*` is a plain prefix match, not a namespace match.
 For example, `prod*` also grants access to proxies in namespaces such as `prod-east`.
-Regular expressions are matched against the entire `<namespace>/<proxy-name>` combination, so a pattern such as `/prod-.*/` grants access to proxies in every namespace starting with `prod-`.
-Use a namespace wildcard, such as `prod/*`, instead.
+To grant access to every proxy in a single namespace, use a namespace wildcard such as `prod/*`.
+To match several namespaces that share a prefix, use a prefix pattern such as `prod-*` (with the caveat above) or a regular expression such as `/prod-.*/`.
 
 NOTE: A rule with `resources: ["*"]` is accepted by configuration validation but grants access to no resource type.
 To grant access to all proxies, use `resources: [kafkaproxies]` without `resourceNames`.

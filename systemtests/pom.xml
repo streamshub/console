@@ -153,7 +153,6 @@
         <dependency>
             <groupId>io.kroxylicious</groupId>
             <artifactId>kroxylicious-kubernetes-api</artifactId>
-            <version>${kroxy-api.version}</version>
         </dependency>
         <dependency>
             <groupId>io.apicurio</groupId>

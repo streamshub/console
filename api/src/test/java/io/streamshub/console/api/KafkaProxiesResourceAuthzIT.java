@@ -47,7 +47,7 @@ import static org.hamcrest.Matchers.not;
 
 /**
  * Authorization behaviour of the KafkaProxy API. Roles are bound to the unauthenticated
- * {@code ANONYMOUS} principal, so no Keycloak is required. See Chunk 4 of the #3207 plan.
+ * {@code ANONYMOUS} principal, so no Keycloak is required.
  */
 @QuarkusTest
 @TestHTTPEndpoint(KafkaProxiesResource.class)
@@ -111,7 +111,7 @@ class KafkaProxiesResourceAuthzIT {
 
     @AfterEach
     void resetSecurity() {
-        // This IT shares the application with the role-less Chunk 3 IT; leftover roles
+        // This IT shares the application with the role-less sibling IT; leftover roles
         // would flip it to default-deny.
         consoleConfig.clearSecurity();
     }
@@ -216,6 +216,24 @@ class KafkaProxiesResourceAuthzIT {
     }
 
     @Test
+    void testGetOnlyRoleDeniesList() {
+        bindAnonymousProxyRole(Privilege.GET);
+
+        listExpectingStatus(Status.FORBIDDEN);
+
+        describe(PROD, PROXY_A, Status.OK);
+    }
+
+    @Test
+    void testWildcardResourceTypeGrantsNothing() {
+        // resources: ["*"] validates but does not expand to any resource type.
+        bindAnonymousRole(ResourceTypes.Global.ALL.value(), null, Privilege.LIST, Privilege.GET);
+
+        listExpectingStatus(Status.FORBIDDEN);
+        describe(PROD, PROXY_A, Status.FORBIDDEN);
+    }
+
+    @Test
     void testAuthorizedDescribeOfMissingProxyReturnsNotFound() {
         bindAnonymousProxyRole(new String[]{PROD + "/*"}, Privilege.LIST, Privilege.GET);
 
@@ -231,10 +249,11 @@ class KafkaProxiesResourceAuthzIT {
     }
 
     @Test
-    void testMalformedProxyIdReturnsNotFound() {
+    void testIdWithWrongPartCountReturnsNotFound() {
         bindAnonymousProxyRole(new String[]{PROD + "/*"}, Privilege.LIST, Privilege.GET);
 
-        // A 1-part id is rejected by the interceptor's converter before any authz decision.
+        // A wrong-part-count id is rejected by the interceptor's converter before any authz
+        // decision. Invalid base64url input is pre-existing 500 behaviour across resources.
         whenRequesting(req -> req.get("{proxyId}", "not-a-valid-id"))
             .assertThat()
             .statusCode(is(Status.NOT_FOUND.getStatusCode()));

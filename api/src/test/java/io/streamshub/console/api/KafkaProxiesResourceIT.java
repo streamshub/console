@@ -11,6 +11,7 @@ import jakarta.ws.rs.core.Response.Status;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.streamshub.console.api.model.kafkaproxy.Proxy;
 import io.streamshub.console.kafka.systemtest.AutodiscoveryAllNamespacesProfile;
 
 import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
@@ -141,7 +142,9 @@ class KafkaProxiesResourceIT {
     }
 
     @Test
-    void testDescribeMalformedIdReturnsNotFound() {
+    void testDescribeIdWithWrongPartCountReturnsNotFound() {
+        // Invalid base64url input (for example "a" or "!!!") is pre-existing 500 behaviour
+        // across all console resources; this covers the wrong-part-count path only.
         whenRequesting(req -> req.get("{proxyId}", "not-a-valid-id"))
             .assertThat()
             .statusCode(is(Status.NOT_FOUND.getStatusCode()));
@@ -184,6 +187,70 @@ class KafkaProxiesResourceIT {
             .assertThat()
             .statusCode(is(Status.OK.getStatusCode()))
             .body("data.attributes.name", containsInAnyOrder("proxy-a", "proxy-b"));
+    }
+
+    @Test
+    void testListProxiesSortedAndPaged() {
+        applyProxy(buildProxy(NS, "proxy-c", 1, null, null, null, null, null, false, List.of()));
+        awaitProxyCount(3);
+
+        String firstPageCursor = whenRequesting(req -> req
+                .queryParam("sort", "name")
+                .queryParam("page[size]", 1)
+                .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.size()", equalTo(1))
+            .body("data[0].attributes.name", is("proxy-a"))
+            .body("meta.page.total", is(3))
+            .extract()
+            .jsonPath()
+            .getString("data[0].meta.page.cursor");
+
+        whenRequesting(req -> req
+                .queryParam("sort", "name")
+                .queryParam("page[size]", 1)
+                .queryParam("page[after]", firstPageCursor)
+                .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.size()", equalTo(1))
+            .body("data[0].attributes.name", is("proxy-b"))
+            .body("meta.page.total", is(3));
+
+        client.resources(KafkaProxy.class).inNamespace(NS).withName("proxy-c").delete();
+        awaitProxyCount(2);
+    }
+
+    @Test
+    void testListFieldsCanIncludeManifest() {
+        whenRequesting(req -> req.queryParam(Proxy.FIELDS_PARAM, "name,manifest").get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.size()", equalTo(2))
+            .body("data.find { it.attributes.name == 'proxy-a' }.attributes.manifest.kind", is("KafkaProxy"))
+            // Fields that were not requested are not returned.
+            .body("data.find { it.attributes.name == 'proxy-a' }.attributes.namespace", is(nullValue()));
+    }
+
+    @Test
+    void testDescribeFieldsCanExcludeManifest() {
+        String id = fetchProxyId("proxy-a");
+
+        whenRequesting(req -> req
+                .queryParam(Proxy.FIELDS_PARAM, "name")
+                .get("{proxyId}", id))
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.attributes.name", is("proxy-a"))
+            .body("data.attributes.manifest", is(nullValue()));
+    }
+
+    @Test
+    void testInvalidFieldReturnsBadRequest() {
+        whenRequesting(req -> req.queryParam(Proxy.FIELDS_PARAM, "notAField").get())
+            .assertThat()
+            .statusCode(is(Status.BAD_REQUEST.getStatusCode()));
     }
 
     // ---- helpers ----

@@ -43,6 +43,11 @@ public class ResourceTypes {
 
     public enum Global implements ResourceType<Global> {
         KAFKAS("kafkas"),
+        /*
+         * Proxy authorization resource type. The value must match the URL root segment
+         * (`/api/kafkaproxies`), which the authorization interceptor uses directly. It is
+         * intentionally not the JSON:API type (`kafkaProxies`).
+         */
         PROXIES("kafkaproxies"),
         ALL("*") {
             @Override

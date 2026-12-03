@@ -1196,6 +1196,62 @@ class ConsoleReconcilerTest extends ConsoleReconcilerTestBase {
     }
 
     @Test
+    void testConsoleReconciliationWithAutodiscoveryWildcardMixedWithNamespace() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                    .withNewAutodiscovery()
+                        .withNamespaces("*", "ns1")
+                    .endAutodiscovery()
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertInvalidConfiguration(consoleCR, errorConditions -> {
+            assertEquals(1, errorConditions.size());
+            var errorCondition = errorConditions.get(0);
+            assertEquals(Condition.Types.ERROR, errorCondition.getType(), errorCondition::toString);
+            assertEquals("True", errorCondition.getStatus(), errorCondition::toString);
+            assertEquals(Condition.Reasons.INVALID_CONFIGURATION, errorCondition.getReason(), errorCondition::toString);
+            assertThat(errorCondition.getMessage(), containsString(
+                    "Autodiscovery `namespaces` must specify either the `*` wildcard alone"));
+        });
+    }
+
+    @Test
+    void testConsoleReconciliationWithDuplicateAutodiscoveryNamespaces() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                    .withNewAutodiscovery()
+                        .withNamespaces("ns1", "ns1")
+                    .endAutodiscovery()
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertInvalidConfiguration(consoleCR, errorConditions -> {
+            assertEquals(1, errorConditions.size());
+            var errorCondition = errorConditions.get(0);
+            assertEquals(Condition.Types.ERROR, errorCondition.getType(), errorCondition::toString);
+            assertEquals("True", errorCondition.getStatus(), errorCondition::toString);
+            assertEquals(Condition.Reasons.INVALID_CONFIGURATION, errorCondition.getReason(), errorCondition::toString);
+            assertThat(errorCondition.getMessage(), containsString(
+                    "Autodiscovery `namespaces` entries must be unique"));
+        });
+    }
+
+    @Test
     void testConsoleReconciliationWithKafkaConnect() {
         Console consoleCR = new ConsoleBuilder()
                 .withMetadata(new ObjectMetaBuilder()

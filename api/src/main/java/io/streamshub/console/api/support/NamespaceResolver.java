@@ -1,7 +1,6 @@
 package io.streamshub.console.api.support;
 
 import java.util.List;
-import java.util.Objects;
 
 import io.streamshub.console.config.AutodiscoveryConfig;
 
@@ -25,7 +24,7 @@ public final class NamespaceResolver {
 
         return config.getNamespaces()
                 .stream()
-                .filter(Objects::nonNull)
+                .filter(namespace -> namespace != null && !namespace.isBlank())
                 .distinct()
                 .toList();
     }
