@@ -5,6 +5,7 @@ import java.util.List;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -18,7 +19,11 @@ public class AutodiscoveryConfig {
 
     public static final String ALL_NAMESPACES = "*";
 
-    private List<@NotBlank String> namespaces = new ArrayList<>();
+    static final String NAMESPACE_NAME_PATTERN = "\\*|[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?";
+    static final String INVALID_NAMESPACE_MESSAGE =
+            "Autodiscovery `namespaces` entries must be valid Kubernetes namespace names or `*`";
+
+    private List<@NotBlank @Pattern(regexp = NAMESPACE_NAME_PATTERN, message = INVALID_NAMESPACE_MESSAGE) String> namespaces = new ArrayList<>();
 
     @JsonIgnore
     public boolean isEnabled() {

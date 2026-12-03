@@ -25,7 +25,7 @@ rules:
     resources:
       - kafkas
       - kafkarebalances
-  # API may read KafkaProxy custom resources for autodiscovery (opt-in via spec.autodiscovery.namespaces)
+  # API may read KafkaProxy custom resources for autodiscovery (enabled by the top-level autodiscovery.namespaces setting)
   - verbs:
       - get
       - watch

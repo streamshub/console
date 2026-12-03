@@ -18,6 +18,7 @@ import org.jboss.logging.Logger;
 import io.streamshub.console.api.service.KroxyliciousResourceService;
 import io.streamshub.console.api.service.StrimziResourceService;
 import io.streamshub.console.config.ConsoleConfig;
+import io.streamshub.console.support.RootCause;
 
 import io.fabric8.kubernetes.api.model.HasMetadata;
 import io.fabric8.kubernetes.client.KubernetesClientException;
@@ -99,7 +100,8 @@ public class InformerFactory {
             try {
                 kafkaProxyInformers = kroxyliciousService.informKafkaProxies();
             } catch (KubernetesClientException e) {
-                LOGGER.warnf("Failed to create Kroxylicious KafkaProxy informer: %s", e.getMessage());
+                LOGGER.warnf("Failed to create Kroxylicious KafkaProxy informer: %s",
+                        RootCause.of(e).orElse(e).getMessage());
             }
         } else {
             LOGGER.warn("Kubernetes client connection is disabled. Custom resource information will not be available.");

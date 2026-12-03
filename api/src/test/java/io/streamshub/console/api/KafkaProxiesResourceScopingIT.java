@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.streamshub.console.kafka.systemtest.AutodiscoveryScopedProfile;
+import io.streamshub.console.support.Identifiers;
 
 import io.fabric8.kubernetes.api.model.NamespaceBuilder;
 import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
@@ -71,6 +72,27 @@ class KafkaProxiesResourceScopingIT {
             .body("data.size()", equalTo(1))
             .body("data.attributes.name", contains("listed-proxy"))
             .body("data.attributes.namespace", contains(LISTED));
+    }
+
+    @Test
+    void testDescribeProxyInConfiguredNamespaceIsVisible() {
+        String id = Identifiers.encode("", LISTED, "listed-proxy");
+
+        whenRequesting(req -> req.get("{proxyId}", id))
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.attributes.name", equalTo("listed-proxy"))
+            .body("data.attributes.namespace", equalTo(LISTED));
+    }
+
+    @Test
+    void testDescribeProxyInUnlistedNamespaceReturnsNotFound() {
+        // The unlisted namespace is not watched, so the proxy is never present in an informer store.
+        String id = Identifiers.encode("", UNLISTED, "unlisted-proxy");
+
+        whenRequesting(req -> req.get("{proxyId}", id))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()));
     }
 
     private void createNamespace(String name) {

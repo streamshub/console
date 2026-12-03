@@ -116,6 +116,21 @@ class KafkaProxyServiceTest {
     }
 
     @Test
+    void testStatusPresentWithNullConditionsAndClusters() {
+        KafkaProxy cr = proxy();
+        KafkaProxyStatus status = new KafkaProxyStatus();
+        status.setReplicas(1);
+        cr.setStatus(status);
+
+        Proxy proxy = service.map(cr);
+
+        assertEquals(1, proxy.replicas());
+        // Absent lists are reported as null (unknown), not as empty
+        assertNull(proxy.conditions());
+        assertNull(proxy.virtualClusters());
+    }
+
+    @Test
     void testServiceAccountWithoutProxyContainer() {
         KafkaProxy cr = proxy();
         KafkaProxySpec spec = new KafkaProxySpec();
