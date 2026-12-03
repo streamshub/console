@@ -691,6 +691,9 @@ public class ConfigurationProcessor extends BaseVirtualResource {
                     // The current PKCE state secret is unchanged if it exists and
                     // PKCE is required. Otherwise, the secret is removed.
                     .withStateSecret(currentOrNewStateSecret(oidc, currentConfig))
+                    // The session cookie encryption secret is always retained, if it exists,
+                    // so that user sessions survive restarts and are valid across replicas.
+                    .withSessionSecret(currentOrNewSessionSecret(currentConfig))
                     // Indicates to Quarkus OIDC to perform redirects using HTTPS. The created
                     // ingress or route uses Edge TLS termination, making the OIDC framework unaware
                     // of TLS being used by the client's browser.
@@ -727,6 +730,7 @@ public class ConfigurationProcessor extends BaseVirtualResource {
                     .withScopes("openid email profile groups offline_access")
                     .withPkceRequired(Boolean.TRUE)
                     .withStateSecret(currentOrNewStateSecret(currentConfig))
+                    .withSessionSecret(currentOrNewSessionSecret(currentConfig))
                     .withForceRedirectHttpsScheme(Boolean.TRUE)
                     .withOverrideDiscoveredEndpoints(Boolean.TRUE)
                     .build());
@@ -781,9 +785,17 @@ public class ConfigurationProcessor extends BaseVirtualResource {
     }
     
     private String currentOrNewStateSecret(ConsoleConfig currentConfig) {
+        return currentOrNewSecret(currentConfig, OidcConfig::getStateSecret);
+    }
+
+    private String currentOrNewSessionSecret(ConsoleConfig currentConfig) {
+        return currentOrNewSecret(currentConfig, OidcConfig::getSessionSecret);
+    }
+
+    private String currentOrNewSecret(ConsoleConfig currentConfig, Function<OidcConfig, String> getter) {
         return Optional.ofNullable(currentConfig.getSecurity())
                 .map(GlobalSecurityConfig::getOidc)
-                .map(OidcConfig::getStateSecret)
+                .map(getter)
                 .orElseGet(() -> generateRandomBase64EncodedSecret(32));
     }
 
