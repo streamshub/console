@@ -182,22 +182,30 @@ NOTE: Use `groups` instead of the deprecated `consumerGroups` resource name.
 `KafkaProxy` resources discovered through autodiscovery are protected by the global `kafkaproxies` resource type.
 Define `kafkaproxies` rules in `security.roles`, not in `kafkaClusters[].security.roles`.
 `kafkaproxies` is a global resource type, not a Kafka sub-resource, so Kafka-level rules reject it as an invalid resource.
+Proxy requests are not scoped to a Kafka cluster, so users must also be mapped to the role in `security.subjects`.
+Subjects defined for individual Kafka clusters, under `kafkaClusters[].security.subjects`, are not evaluated for proxy requests.
 Proxies are read-only, so `LIST` and `GET` are the only meaningful privileges.
 
-.Example role granting read-only access to proxies in one namespace
+.Example Console configuration with a role granting read-only access to proxies in one namespace
 [source,yaml]
 ----
-security:
-  roles:
-    - name: proxy-viewers
-      rules:
-        - resources:
-            - kafkaproxies
-          resourceNames:
-            - my-proxy-namespace/*
-          privileges:
-            - LIST
-            - GET
+apiVersion: console.streamshub.github.io/v1alpha1
+kind: Console
+metadata:
+  name: my-console
+spec:
+  hostname: my-console.<cluster_domain>
+  security:
+    roles:
+      - name: proxy-viewers
+        rules:
+          - resources:
+              - kafkaproxies
+            resourceNames:
+              - my-proxy-namespace/*
+            privileges:
+              - LIST
+              - GET
 ----
 
 * `security.roles.rules.resources` specifies `kafkaproxies` for discovered proxies.
@@ -209,6 +217,7 @@ security:
 
 A trailing `*` is a plain prefix match, not a namespace match.
 For example, `prod*` also grants access to proxies in namespaces such as `prod-east`.
+Regular expressions are matched against the entire `<namespace>/<proxy-name>` combination, so a pattern such as `/prod-.*/` grants access to proxies in every namespace starting with `prod-`.
 Use a namespace wildcard, such as `prod/*`, instead.
 
 NOTE: A rule with `resources: ["*"]` is accepted by configuration validation but grants access to no resource type.

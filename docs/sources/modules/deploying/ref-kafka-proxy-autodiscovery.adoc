@@ -74,12 +74,13 @@ autodiscovery:
 ----
 
 Autodiscovery is a global option.
-The same setting is used by other resource kinds that the console discovers in the future.
+`KafkaProxy` resources are currently the only resource kind discovered through autodiscovery.
 
 == Requirements and restart behaviour
 
-Autodiscovery requires the console Kubernetes client, which is enabled by setting `kubernetes.enabled` to `true`.
+Autodiscovery requires the console Kubernetes client, which is enabled by setting `kubernetes.enabled` to `true` in the console configuration file.
 This is the default.
+The `Console` custom resource has no equivalent property; for operator-managed consoles, the operator determines whether the Kubernetes client is enabled from the configured Kafka clusters.
 The console creates informers for discovered resources only when the Kubernetes client is enabled; if it is disabled, autodiscovery has no effect.
 
 The console reads its configuration at startup and does not reload it while it is running.
@@ -110,12 +111,10 @@ The informers do not recover from Kubernetes RBAC changes without a restart.
 == Authorizing access to proxies
 
 Discovered proxies are protected by the global `kafkaproxies` resource type.
-Define `kafkaproxies` rules in `security.roles`.
-`kafkaproxies` is not a Kafka sub-resource, so `kafkaClusters[].security.roles` rejects it.
-Proxies are read-only, so `LIST` and `GET` are the only meaningful privileges.
+Define `kafkaproxies` rules in `security.roles`, not in `kafkaClusters[].security.roles`.
 
 Authorization is default-deny when any role is defined.
-Until a rule grants access, the proxy list is empty and describing a proxy returns 403.
+Until a rule grants `LIST`, listing proxies returns 403, and until a rule grants `GET`, describing a proxy returns 403.
 The same default-deny applies to Kafka clusters, so keep a `kafkas` rule if users also need the home page and cluster views.
 
 .Example Console configuration with autodiscovery and read-only proxy access
@@ -169,8 +168,9 @@ For more information about `kafkaproxies` rules and the namespace prefix warning
 The console exposes discovered proxies through its REST API:
 
 * `GET /api/kafkaproxies` lists the discovered proxies.
-* `GET /api/kafkaproxies/{id}` describes a single proxy.
+* `GET /api/kafkaproxies/{id}` describes a single proxy, where `{id}` is the identifier returned by the list operation.
 
 The proxy list is filtered by the permissions of the user making the request.
-If the list is empty, confirm that autodiscovery is enabled for the expected namespaces, that the console ServiceAccount has the required Kubernetes RBAC permission, and that the user is authorized to list proxies.
+If a request returns 403, the user is not authorized for the operation: confirm that the user is assigned a role with a `kafkaproxies` rule that grants `LIST` for listing or `GET` for describing.
+If a list request succeeds but returns an empty list, confirm that autodiscovery is enabled for the expected namespaces, that the console Kubernetes client is enabled, that the console ServiceAccount has the required Kubernetes RBAC permission, and that the `resourceNames` of the user's rule match the discovered proxies.
 For more information about authorizing access to proxies, see xref:ref-authentication-options-{context}[Securing access to the console and Kafka clusters].
