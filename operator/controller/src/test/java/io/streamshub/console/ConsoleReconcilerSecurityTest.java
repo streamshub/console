@@ -359,6 +359,7 @@ class ConsoleReconcilerSecurityTest extends ConsoleReconcilerTestBase {
                 .endSpec());
 
         AtomicReference<String> stateSecret = new AtomicReference<>();
+        AtomicReference<String> sessionSecret = new AtomicReference<>();
 
         assertConsoleConfig(consoleConfig -> {
             var securityConfig = consoleConfig.getSecurity();
@@ -367,6 +368,9 @@ class ConsoleReconcilerSecurityTest extends ConsoleReconcilerTestBase {
             var secret = oidc.getStateSecret();
             assertEquals(32, secret.length());
             stateSecret.set(secret);
+            var session = oidc.getSessionSecret();
+            assertEquals(32, session.length());
+            sessionSecret.set(session);
         });
 
         // Enable PKCE
@@ -385,6 +389,7 @@ class ConsoleReconcilerSecurityTest extends ConsoleReconcilerTestBase {
             var oidc = securityConfig.getOidc();
             assertTrue(oidc.isPkceRequired()); // changed to explicit value in CR
             assertEquals(stateSecret.get(), oidc.getStateSecret());
+            assertEquals(sessionSecret.get(), oidc.getSessionSecret());
         });
 
         // Disable PKCE
@@ -403,6 +408,8 @@ class ConsoleReconcilerSecurityTest extends ConsoleReconcilerTestBase {
             var oidc = securityConfig.getOidc();
             assertFalse(oidc.isPkceRequired()); // changed from explicit value in CR
             assertNull(oidc.getStateSecret());
+            // Session secret is retained regardless of PKCE
+            assertEquals(sessionSecret.get(), oidc.getSessionSecret());
         });
     }
 }

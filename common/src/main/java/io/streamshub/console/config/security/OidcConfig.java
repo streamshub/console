@@ -29,6 +29,12 @@ public class OidcConfig implements Trustable {
     private TrustStoreConfig trustStore;
     private Boolean pkceRequired;
     private String stateSecret;
+    /**
+     * Secret used to encrypt the user session cookie. When not set, Quarkus
+     * generates a key that is not shared between replicas or restarts, causing
+     * existing session cookies to become invalid.
+     */
+    private String sessionSecret;
     private Boolean forceRedirectHttpsScheme;
     /**
      * Whether the discovered OIDC endpoints used by the Console itself should be
@@ -117,6 +123,14 @@ public class OidcConfig implements Trustable {
 
     public void setStateSecret(String stateSecret) {
         this.stateSecret = stateSecret;
+    }
+
+    public String getSessionSecret() {
+        return sessionSecret;
+    }
+
+    public void setSessionSecret(String sessionSecret) {
+        this.sessionSecret = sessionSecret;
     }
 
     public Boolean isForceRedirectHttpsScheme() {

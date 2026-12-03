@@ -119,6 +119,27 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+export const ConfigsError: Story = {
+  parameters: {
+    groupConfigs: {
+      meta: { type: 'error' },
+      title: 'Unable to describe group configs',
+      detail: 'Not authorized to access group: my-group',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(
+      await canvas.findByText('Unable to describe group configs')
+    ).toBeInTheDocument();
+    expect(
+      canvas.getByText('Not authorized to access group: my-group')
+    ).toBeInTheDocument();
+    expect(canvas.queryByRole('grid')).not.toBeInTheDocument();
+    expect(canvas.queryByText('meta')).not.toBeInTheDocument();
+  },
+};
+
 export const SortBySourceUsesSourceValues: Story = {
   parameters: { groupConfigs: sortableConfigs },
   play: async ({ canvasElement }) => {

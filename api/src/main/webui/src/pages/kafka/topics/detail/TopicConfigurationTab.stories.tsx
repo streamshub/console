@@ -148,6 +148,27 @@ export const NoConfiguration: Story = {
   decorators: [withTopic({})],
 };
 
+export const ConfigsError: Story = {
+  decorators: [
+    withTopic({
+      meta: { type: 'error' },
+      title: 'Unable to describe topic configs',
+      detail: 'Not authorized to access topic: orders',
+    }),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(
+      await canvas.findByText('Unable to describe topic configs')
+    ).toBeInTheDocument();
+    expect(
+      canvas.getByText('Not authorized to access topic: orders')
+    ).toBeInTheDocument();
+    expect(canvas.queryByRole('grid')).not.toBeInTheDocument();
+    expect(canvas.queryByText('meta')).not.toBeInTheDocument();
+  },
+};
+
 export const SortBySourceUsesSourceValues: Story = {
   decorators: [withTopic(sortableConfigs)],
   play: async ({ canvasElement }) => {
