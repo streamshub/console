@@ -28,6 +28,38 @@ security:
     authServerUrl: 'https://my-oidc.example.com'
     clientId: streamshub-console-client
     clientSecret: ${console.client.secret}
+    ## Identifier of the OIDC tenant (optional, default: streamshub-console)
+    # tenantId: streamshub-console
+    ## Expected issuer of tokens (optional). When omitted, the issuer from the provider's discovery document is used.
+    # issuer: 'https://my-oidc.example.com'
+    ## Space-separated scopes to request from the provider (optional, default: "openid email profile groups")
+    # scopes: 'openid email profile groups offline_access'
+    ## Trust store used to validate the TLS certificate of the OIDC provider (optional).
+    ## `type` is one of PEM, PKCS12, or JKS. `content.valueFrom` is a path to the trust store file (inline `value` is not
+    ## supported). `password` and `alias` may not be used with PEM trust stores.
+    # trustStore:
+    #   type: PKCS12
+    #   content:
+    #     valueFrom: /deployments/config/truststore-oidc.p12
+    #   password:
+    #     valueFrom: /deployments/config/truststore-oidc-password.txt
+    ## Whether PKCE is required for the authorization code flow (optional, default: true)
+    # pkceRequired: true
+    ## Secret used to encrypt the state cookie during the PKCE authorization code flow (at least 16 characters, 32
+    ## recommended). Only used when PKCE is required. It must be the same on every replica of the console, otherwise logins
+    ## that start on one replica and complete on another will fail. The operator generates and retains this value.
+    # stateSecret: ${console.state.secret}
+    ## Secret used to encrypt the user session cookie (at least 32 characters recommended). When omitted, a random key is
+    ## generated at startup, so existing sessions become invalid when the console restarts and are not valid across
+    ## replicas. The operator generates and retains this value. Changing it signs out all users.
+    # sessionSecret: ${console.session.secret}
+    ## Force redirect URIs sent to the provider to use the HTTPS scheme. Useful when TLS is terminated before reaching the
+    ## console, for example by an ingress or route (optional, default: false)
+    # forceRedirectHttpsScheme: true
+    ## Override the scheme, user info, host, and port of the endpoints in the provider's discovery document with those of
+    ## `authServerUrl`. Useful when the console reaches the provider using a different address, such as a Kubernetes
+    ## service, than end users do (optional, default: false)
+    # overrideDiscoveredEndpoints: true
 
   subjects:
     # Subjects and their roles may be specified in terms of JWT claims or their subject name (user1, user100 below).
