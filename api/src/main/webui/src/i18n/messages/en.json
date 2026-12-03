@@ -151,12 +151,30 @@
       "plugins": "Plugins",
       "noPlugins": "No plugins found"
     },
+    "clusterType": "Cluster type",
+    "kroxyliciousProxy": "Kroxylicious proxy",
+    "kroxyliciousProxyTooltip": "Virtual clusters are managed by a kroxylicious deployment which is shown here, select the deployment link to view its configuration",
+    "clusterCardTitle": "Clusters",
+    "kafkaClusterCount": "{{count}} Connected Kafka cluster",
+    "virtualClusterCount": "{{count}} connected virtual cluster",
     "kroxyliciousDeployment": "Kroxylicious deployment",
     "filter": {
       "type": "Type",
       "project": "Project",
       "all": "All"
     }
+  },
+  "kroxyliciousProxy": {
+    "title": "Kroxylicious Proxies",
+    "connectedCount": "{{count}} Connected Kroxylicious deployments",
+    "filter" : {
+      "name": "Name",
+      "namePlaceholder": "Filter by name"
+    },
+    "tableLabel":"Kroxylicious deployments table",
+    "name": "Name",
+    "project": "Project",
+     "viewConfiguration": "View configuration"
   },
   "topics": {
     "title": "Topics",
