@@ -233,6 +233,21 @@ export function ClustersDataView({
             ),
             props: { dataLabel: t("kafka.clusterType") },
           },
+          ...(showKroxyColumn
+            ? [
+                {
+                  cell: proxy ? (
+                    // placeholder route until the proxy overview page exists
+                    <Link to={`/kroxylicious/${proxy.id}`}>
+                      {proxy.attributes.name}
+                    </Link>
+                  ) : (
+                    "-"
+                  ),
+                  props: { dataLabel: t("kafka.kroxyliciousProxy") },
+                },
+              ]
+            : []),
           {
             cell:
               cluster.attributes.namespace || t("common.notAvailable", "N/A"),
@@ -250,21 +265,6 @@ export function ClustersDataView({
             }[cluster.meta?.authentication?.method ?? "anonymous"],
             props: { dataLabel: t("kafka.authentication") },
           },
-          ...(showKroxyColumn
-            ? [
-                {
-                  cell: proxy ? (
-                    // placeholder route until the proxy overview page exists
-                    <Link to={`/kroxylicious/${proxy.id}`}>
-                      {proxy.attributes.name}
-                    </Link>
-                  ) : (
-                    "-"
-                  ),
-                  props: { dataLabel: t("kafka.kroxyliciousProxy") },
-                },
-              ]
-            : []),
           {
             cell: (
               <Button
