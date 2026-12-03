@@ -57,6 +57,12 @@ public class ConsoleSpec {
 
     GlobalSecurity security;
 
+    @JsonPropertyDescription("""
+            Configuration for automatic discovery of Kubernetes custom resources. \
+            Kroxylicious `KafkaProxy` resources are currently the only supported kind.
+            """)
+    Autodiscovery autodiscovery;
+
     List<MetricsSource> metricsSources;
 
     List<SchemaRegistry> schemaRegistries;
@@ -117,6 +123,14 @@ public class ConsoleSpec {
 
     public void setSecurity(GlobalSecurity security) {
         this.security = security;
+    }
+
+    public Autodiscovery getAutodiscovery() {
+        return autodiscovery;
+    }
+
+    public void setAutodiscovery(Autodiscovery autodiscovery) {
+        this.autodiscovery = autodiscovery;
     }
 
     public List<MetricsSource> getMetricsSources() {

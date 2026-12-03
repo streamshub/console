@@ -76,6 +76,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -1005,6 +1006,127 @@ class ConsoleReconcilerTest extends ConsoleReconcilerTestBase {
 
             String registryNameRef = consoleConfig.getKafka().getClusters().get(0).getSchemaRegistry();
             assertEquals("example-registry", registryNameRef);
+        });
+    }
+
+    @Test
+    void testConsoleReconciliationWithoutAutodiscovery() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertConsoleConfig(consoleConfig -> {
+            assertTrue(consoleConfig.getAutodiscovery().getNamespaces().isEmpty());
+            assertFalse(consoleConfig.getAutodiscovery().isEnabled());
+        });
+    }
+
+    @Test
+    void testConsoleReconciliationWithAutodiscoveryNamespaceList() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                    .withNewAutodiscovery()
+                        .withNamespaces("ns1", "ns2")
+                    .endAutodiscovery()
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertConsoleConfig(consoleConfig -> {
+            assertEquals(List.of("ns1", "ns2"), consoleConfig.getAutodiscovery().getNamespaces());
+            assertTrue(consoleConfig.getAutodiscovery().isEnabled());
+        });
+    }
+
+    @Test
+    void testConsoleReconciliationWithAutodiscoveryWildcard() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                    .withNewAutodiscovery()
+                        .withNamespaces("*")
+                    .endAutodiscovery()
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertConsoleConfig(consoleConfig ->
+            assertEquals(List.of("*"), consoleConfig.getAutodiscovery().getNamespaces())
+        );
+    }
+
+    @Test
+    void testConsoleReconciliationWithAutodiscoveryWildcardMixedWithNamespace() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                    .withNewAutodiscovery()
+                        .withNamespaces("*", "ns1")
+                    .endAutodiscovery()
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertInvalidConfiguration(consoleCR, errorConditions -> {
+            assertEquals(1, errorConditions.size());
+            var errorCondition = errorConditions.get(0);
+            assertEquals(Condition.Types.ERROR, errorCondition.getType(), errorCondition::toString);
+            assertEquals("True", errorCondition.getStatus(), errorCondition::toString);
+            assertEquals(Condition.Reasons.INVALID_CONFIGURATION, errorCondition.getReason(), errorCondition::toString);
+            assertThat(errorCondition.getMessage(), containsString(
+                    "Autodiscovery `namespaces` must specify either the `*` wildcard alone"));
+        });
+    }
+
+    @Test
+    void testConsoleReconciliationWithDuplicateAutodiscoveryNamespaces() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                    .withNewAutodiscovery()
+                        .withNamespaces("ns1", "ns1")
+                    .endAutodiscovery()
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertInvalidConfiguration(consoleCR, errorConditions -> {
+            assertEquals(1, errorConditions.size());
+            var errorCondition = errorConditions.get(0);
+            assertEquals(Condition.Types.ERROR, errorCondition.getType(), errorCondition::toString);
+            assertEquals("True", errorCondition.getStatus(), errorCondition::toString);
+            assertEquals(Condition.Reasons.INVALID_CONFIGURATION, errorCondition.getReason(), errorCondition::toString);
+            assertThat(errorCondition.getMessage(), containsString(
+                    "Autodiscovery `namespaces` entries must be unique"));
         });
     }
 
