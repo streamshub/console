@@ -21,7 +21,7 @@
         <strimzi-oauth.version>0.18.2</strimzi-oauth.version>
         <apicurio-registry.version>3.3.6</apicurio-registry.version>
         <kiota-http-jdk.version>0.0.39</kiota-http-jdk.version>
-        <kafka.version>4.3.1</kafka.version>
+        <kafka.version>4.3.2</kafka.version>
 
         <!-- Test Dependencies -->
         <strimzi-test-container.version>0.117.0</strimzi-test-container.version>
@@ -88,6 +88,12 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <!-- CVE-2026-59171 -->
+                <groupId>org.json</groupId>
+                <artifactId>json</artifactId>
+                <version>20260719</version>
+            </dependency>
             <dependency>
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
