@@ -117,6 +117,8 @@ public class KafkaProxyService {
         return proxy;
     }
 
+    // null distinguishes "not reported by the CR" from an empty list; the API schema marks it nullable.
+    @SuppressWarnings("java:S1168")
     private List<Condition> mapConditions(List<io.kroxylicious.kubernetes.api.common.Condition> conditions) {
         if (conditions == null) {
             return null;
@@ -126,6 +128,8 @@ public class KafkaProxyService {
                 .toList();
     }
 
+    // null distinguishes "not reported by the CR" from an empty list; the API schema marks it nullable.
+    @SuppressWarnings("java:S1168")
     private List<VirtualCluster> mapVirtualClusters(KafkaProxyStatus status) {
         List<Clusters> clusters = status.getClusters();
         if (clusters == null) {
@@ -136,6 +140,8 @@ public class KafkaProxyService {
                 .toList();
     }
 
+    // null means readiness is unknown (no conditions reported); the API schema marks it nullable.
+    @SuppressWarnings("java:S2447")
     private Boolean isReady(List<io.kroxylicious.kubernetes.api.common.Condition> conditions) {
         if (conditions == null) {
             return null;

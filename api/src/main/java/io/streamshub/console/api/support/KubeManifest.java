@@ -39,6 +39,8 @@ public final class KubeManifest {
         "generation",
         "selfLink",
         "creationTimestamp",
+        "deletionTimestamp",
+        "deletionGracePeriodSeconds",
     };
 
     private KubeManifest() {

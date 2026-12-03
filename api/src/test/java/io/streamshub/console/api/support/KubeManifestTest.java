@@ -38,6 +38,8 @@ class KubeManifestTest {
                 .withUid("abc-123")
                 .withGeneration(7L)
                 .withCreationTimestamp("2026-12-02T00:00:00Z")
+                .withDeletionTimestamp("2026-12-03T00:00:00Z")
+                .withDeletionGracePeriodSeconds(30L)
                 .withManagedFields(new ManagedFieldsEntryBuilder()
                         .withManager("kubectl")
                         .withOperation("Apply")

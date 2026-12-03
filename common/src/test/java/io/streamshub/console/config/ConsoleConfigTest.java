@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.streamshub.console.config.security.Decision;
 import io.streamshub.console.config.security.GlobalSecurityConfigBuilder;
@@ -285,7 +286,39 @@ class ConsoleConfigTest {
 
         var violations = validator.validate(config);
 
-        assertEquals(1, violations.size());
+        // A blank entry fails both @NotBlank and the namespace-name pattern
+        assertEquals(2, violations.size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "prod*", " * ", "Prod", "ns_1", "ns.1" })
+    void testAutodiscoveryInvalidNamespaceNameFailsValidation(String namespace) {
+        config.getAutodiscovery().getNamespaces().add(namespace);
+
+        var violations = validator.validate(config);
+
+        assertEquals(1, violations.size(), () -> String.valueOf(violations));
+        assertEquals(AutodiscoveryConfig.INVALID_NAMESPACE_MESSAGE,
+                violations.iterator().next().getMessage());
+    }
+
+    @Test
+    void testAutodiscoveryOverlongNamespaceFailsValidation() {
+        config.getAutodiscovery().getNamespaces().add("a".repeat(64));
+
+        var violations = validator.validate(config);
+
+        assertEquals(1, violations.size(), () -> String.valueOf(violations));
+    }
+
+    @Test
+    void testAutodiscoveryValidNamespaceNamesPassValidation() {
+        // DNS-1123 labels, including the 63-character maximum
+        config.getAutodiscovery().getNamespaces().addAll(List.of("my-proxy-namespace", "a".repeat(63)));
+
+        var violations = validator.validate(config);
+
+        assertTrue(violations.isEmpty(), () -> String.valueOf(violations));
     }
 
     @Test

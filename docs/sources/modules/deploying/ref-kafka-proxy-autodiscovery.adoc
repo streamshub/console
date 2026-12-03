@@ -39,6 +39,7 @@ The following restrictions apply to the list:
 
 * The `*` wildcard must be the only entry if it is used.
 * Namespace names must be unique and must not be empty.
+* Namespace names must be valid Kubernetes namespace names.
 
 If the value is invalid, the console configuration is rejected and the console does not become ready.
 
@@ -81,7 +82,8 @@ Autodiscovery is a global option.
 Autodiscovery requires the console Kubernetes client, which is enabled by setting `kubernetes.enabled` to `true` in the console configuration file.
 This is the default.
 The `Console` custom resource has no equivalent property; for operator-managed consoles, the operator determines whether the Kubernetes client is enabled from the configured Kafka clusters.
-The console creates informers for discovered resources only when the Kubernetes client is enabled; if it is disabled, autodiscovery has no effect.
+The console watches for `KafkaProxy` resources only while the Kubernetes client is enabled.
+If the client is disabled, autodiscovery has no effect.
 
 The console reads its configuration at startup and does not reload it while it is running.
 
@@ -95,7 +97,10 @@ The console ServiceAccount must be allowed to get, list, and watch `kafkaproxies
 * For operator-managed consoles, the operator adds this permission to the generated `ClusterRole`. No additional configuration is required.
 * For consoles that are not managed by the operator, re-apply the updated `install/operatorless/020-ClusterRole-console-server.yaml` file when you upgrade to a release that supports autodiscovery.
 
-If the permission is missing, or the Kroxylicious operator and its `KafkaProxy` CRD are not installed, the console starts but does not discover any proxies.
+The permission is granted cluster-wide because autodiscovery can scan all namespaces with `*`.
+The `autodiscovery.namespaces` configuration, not the permission, limits which namespaces the console reads.
+
+If the permission is missing, or the `KafkaProxy` CRD is not installed (normally installed by the Kroxylicious operator), the console starts but does not discover any proxies.
 The proxy list is empty and the console log contains a warning similar to the following example:
 
 [source,text]
