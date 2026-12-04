@@ -78,6 +78,8 @@
     "authentication": "Authentication",
     "clusters": "Kafka Clusters",
     "selectCluster": "Kafka Clusters",
+    "kafkaCluster": "Kafka cluster",
+    "virtualCluster": "Virtual cluster",
     "noCluster": "No clusters available",
     "noClusterDescription": "No Kafka clusters are currently available.",
     "clusterList": "Kafka clusters",
@@ -148,7 +150,31 @@
       "noConfig": "No configuration found",
       "plugins": "Plugins",
       "noPlugins": "No plugins found"
+    },
+    "clusterType": "Cluster type",
+    "kroxyliciousProxy": "Kroxylicious proxy",
+    "kroxyliciousProxyTooltip": "Virtual clusters are managed by a kroxylicious deployment which is shown here, select the deployment link to view its configuration",
+    "clusterCardTitle": "Clusters",
+    "kafkaClusterCount": "{{count}} Connected Kafka cluster",
+    "virtualClusterCount": "{{count}} connected virtual cluster",
+    "kroxyliciousDeployment": "Kroxylicious deployment",
+    "filter": {
+      "type": "Type",
+      "project": "Project",
+      "all": "All"
     }
+  },
+  "kroxyliciousProxy": {
+    "title": "Kroxylicious Proxies",
+    "connectedCount": "{{count}} Connected Kroxylicious deployments",
+    "filter" : {
+      "name": "Name",
+      "namePlaceholder": "Filter by name"
+    },
+    "tableLabel":"Kroxylicious deployments table",
+    "name": "Name",
+    "project": "Project",
+     "viewConfiguration": "View configuration"
   },
   "topics": {
     "title": "Topics",
@@ -846,13 +872,15 @@
       "overview": "Strimzi Overview",
       "gettingStarted": "Getting Started with StreamsHub",
       "connecting": "Connect to a Kafka cluster from an application",
-      "topicOperatorUse": "Using the Topic Operator to manage Kafka topics"
+      "topicOperatorUse": "Using the Topic Operator to manage Kafka topics",
+      "KroxyliciousCluster": "Kroxylicious and Virtual Clusters overview"
     },
     "links": {
       "overview": "https://strimzi.io/docs/operators/latest/overview",
       "gettingStarted": "",
       "connecting": "",
-      "topicOperatorUse": "https://strimzi.io/docs/operators/latest/overview#overview-concepts-topic-operator-str"
+      "topicOperatorUse": "https://strimzi.io/docs/operators/latest/overview#overview-concepts-topic-operator-str",
+      "kroxyliciousCluster": "https://Kroxylicious.io/documentation"
     }
   },
   "topicMetricsCard": {
