@@ -43,6 +43,7 @@ import io.streamshub.console.api.support.Holder;
 import io.streamshub.console.api.support.KafkaContext;
 import io.streamshub.console.api.support.ListRequestContext;
 import io.streamshub.console.api.support.MetadataQuorumSupport;
+import io.streamshub.console.config.ClusterKind;
 import io.streamshub.console.config.ConsoleConfig;
 import io.streamshub.console.config.security.Privilege;
 import io.streamshub.console.config.security.ResourceTypes;
@@ -94,6 +95,9 @@ public class KafkaClusterService {
 
     @Inject
     Holder<SharedIndexInformer<Kafka>> kafkaInformer;
+
+    @Inject
+    KroxyliciousResourceService kroxyliciousResourceService;
 
     @Inject
     ConsoleConfig consoleConfig;
@@ -254,6 +258,13 @@ public class KafkaClusterService {
         cluster.name(config.getName());
         cluster.namespace(config.getNamespace());
         cluster.kind(config.getKind());
+
+        // If kind isn't set - compares it's configured bootstrap with those from real VKC fetched by informer
+        // If one address matches, its kind is set to virtualkafkaclusters.kroxylicious.io
+        if (config.getKind() == null) {
+            kroxyliciousResourceService.resolveVirtualKafkaCluster(config)
+                    .ifPresent(vkc -> cluster.kind(ClusterKind.KROXYLICIOUS_VIRTUAL_KAFKA_CLUSTER));
+        }
 
         if (config.getId() != null) {
             // configuration has overridden the id
