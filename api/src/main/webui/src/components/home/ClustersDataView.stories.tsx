@@ -257,6 +257,6 @@ export const WithActiveFilters: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("searchbox")).toHaveValue("prod");
+    await expect(canvas.getByRole("textbox")).toHaveValue("prod");
   },
 };
