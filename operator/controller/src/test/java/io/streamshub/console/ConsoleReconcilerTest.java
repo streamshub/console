@@ -76,6 +76,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -970,6 +971,70 @@ class ConsoleReconcilerTest extends ConsoleReconcilerTestBase {
             assertEquals(ClusterKind.KROXYLICIOUS_VIRTUAL_KAFKA_CLUSTER, clusters.get(0).getKind());
             // ...while a cluster with no kind set remains null (and is omitted from the YAML).
             assertNull(clusters.get(1).getKind());
+        });
+    }
+
+    @Test
+    void testConsoleReconciliationEnablesKubernetesWhenAnyClusterHasNamespace() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                    .addNewKafkaCluster()
+                        .withName(kafkaCR.getMetadata().getName())
+                        .withNamespace(kafkaCR.getMetadata().getNamespace())
+                        .withListener(kafkaCR.getSpec().getKafka().getListeners().get(0).getName())
+                    .endKafkaCluster()
+                    // Last entry has no namespace, it must not disable the client for the first
+                    .addNewKafkaCluster()
+                        .withName("external-cluster")
+                        .withNewProperties()
+                            .addNewValue()
+                                .withName(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG)
+                                .withValue("external-bootstrap.example.com:9092")
+                            .endValue()
+                        .endProperties()
+                    .endKafkaCluster()
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertConsoleConfig(consoleConfig -> {
+            assertEquals(2, consoleConfig.getKafka().getClusters().size());
+            assertTrue(consoleConfig.getKubernetes().isEnabled());
+        });
+    }
+
+    @Test
+    void testConsoleReconciliationDisablesKubernetesWhenNoClusterHasNamespace() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                    .addNewKafkaCluster()
+                        .withName("external-cluster")
+                        .withNewProperties()
+                            .addNewValue()
+                                .withName(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG)
+                                .withValue("external-bootstrap.example.com:9092")
+                            .endValue()
+                        .endProperties()
+                    .endKafkaCluster()
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertConsoleConfig(consoleConfig -> {
+            assertEquals(1, consoleConfig.getKafka().getClusters().size());
+            assertFalse(consoleConfig.getKubernetes().isEnabled());
         });
     }
 

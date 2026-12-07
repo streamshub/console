@@ -659,6 +659,13 @@ public class ConfigurationProcessor extends BaseVirtualResource {
             }
         }
 
+        var kafkaClusters = config.getKafka().getClusters();
+
+        if (!kafkaClusters.isEmpty()) {
+            // Enable the Kubernetes client when any added cluster is in a namespace, regardless of list order
+            config.getKubernetes().setEnabled(kafkaClusters.stream().anyMatch(c -> c.getNamespace() != null));
+        }
+
         return config;
     }
 
@@ -1044,7 +1051,6 @@ public class ConfigurationProcessor extends BaseVirtualResource {
             kcConfig.setMetricsSource(kafkaRef.getMetricsSource());
         }
 
-        config.getKubernetes().setEnabled(Objects.nonNull(namespace));
         config.getKafka().getClusters().add(kcConfig);
 
         setConfigVars(primary, context, kcConfig.getProperties(), kafkaRef.getProperties());
