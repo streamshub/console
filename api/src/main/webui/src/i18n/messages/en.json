@@ -148,7 +148,46 @@
       "noConfig": "No configuration found",
       "plugins": "Plugins",
       "noPlugins": "No plugins found"
-    }
+    },
+    "clusterType": "Cluster type",
+    "kroxyliciousProxy": "Kroxylicious proxy",
+    "kroxyliciousProxyTooltip": "Virtual clusters are managed by a kroxylicious deployment which is shown here, select the deployment link to view its configuration",
+    "clusterCardTitle": "Clusters",
+    "kafkaClusterCount": "{{count}} Connected Kafka cluster",
+    "virtualClusterCount": "{{count}} connected virtual cluster",
+    "kroxyliciousDeployment": "Kroxylicious deployment",
+    "filter": {
+      "type": "Type",
+      "project": "Project",
+      "all": "All"
+    },
+    "upstreamKafkaDetailsTooltip": "A virtual cluster is a proxy for a kafka cluster, if the target cluster for this proxy is connected to the console you can navigate to it here",
+    "upstreamKafkaDetails": "Upstream Kafka details",
+    "clusterName": "Cluster name"
+
+  },
+  "kroxyliciousProxy": {
+    "title": "Kroxylicious Proxies",
+    "connectedCount": "{{count}} Connected Kroxylicious deployments",
+    "filter" : {
+      "name": "Name",
+      "namePlaceholder": "Filter by name"
+    },
+    "tableLabel":"Kroxylicious deployments table",
+    "name": "Name",
+    "project": "Project",
+    "viewConfiguration": "View configuration",
+    "overview": "Overview",
+    "label": "Kroxylicious",
+    "header": "Proxy overview",
+    "description": "Key performance indicators and important information regarding the kroxylicious deployment.",
+    "deploymentDetails": "Deployment details",
+    "virtualClusters": "Virtual clusters",
+    "virtualClustersDescription": "Virtual clusters hosted by this kroxylicious deployment.",
+    "cpuLimit": "CPU limit",
+    "memoryLimit": "Memory limit",
+    "virtualClustersEmptyState": "No virtual clusters are managed by this proxy",
+    "learnMore": "Learn more about virtual clusters"
   },
   "topics": {
     "title": "Topics",
@@ -789,7 +828,8 @@
     "consumer_groups": "Groups",
     "kafka_version": "Kafka version",
     "cluster_errors_and_warnings": "Cluster errors and warnings",
-    "no_messages": "No errors or warnings"
+    "no_messages": "No errors or warnings",
+    "clusterName": "Cluster name"
   },
   "ClusterChartsCard": {
     "cluster_metrics": "Cluster metrics",
