@@ -1,14 +1,29 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import type { UseQueryResult } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
-import type { KafkaCluster, ListResponse } from "@/api/types";
+import type { KafkaCluster, KafkaProxy, ListResponse } from "@/api/types";
 import { ClustersDataView } from "./ClustersDataView";
 import { KafkaAuthProvider } from "../auth/KafkaAuthProvider";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, fn, within } from "storybook/test";
 import { VIRTUAL_CLUSTER_KIND } from "@/utils/virtualCluster";
 
 const queryClient = new QueryClient();
+
+const proxies: KafkaProxy[] = [
+  {
+    id: "a3JveHlsaWNpb3VzLG15LXByb3h5",
+    type: "kafkaproxies",
+    attributes: {
+      name: "my-proxy",
+      namespace: "kroxylicious",
+      virtualClusters: [{ name: "virtual-connected", ready: true }],
+    },
+  },
+];
 
 const clusters = [
   {
@@ -83,6 +98,7 @@ const meta = {
     onSearch: fn(),
     filters: {},
     platform: "OpenShift 4.18.28",
+    proxies,
   },
 } satisfies Meta<typeof ClustersDataView>;
 
@@ -178,20 +194,21 @@ export const WithVirtualClusters: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // The Kroxylicious column appears because virtual clusters are present
     await expect(
       await canvas.findByRole("columnheader", { name: /kroxylicious/i }),
     ).toBeInTheDocument();
 
-    // Both virtual clusters are linked to a proxy by the mock hook
-    const myProxy = await canvas.findByRole("link", { name: "my-proxy" });
-    await expect(myProxy).toHaveAttribute("href", "/kroxylicious/proxy-1");
+    const link = await canvas.findByRole("link", { name: "my-proxy" });
+    await expect(link).toHaveAttribute(
+      "href",
+      `/kroxylicious/${proxies[0].id}/overview`,
+    );
 
-    const edgeProxy = await canvas.findByRole("link", { name: "edge-proxy" });
-    await expect(edgeProxy).toHaveAttribute("href", "/kroxylicious/proxy-2");
+    await expect(
+      canvas.getAllByRole("link", { name: "my-proxy" }),
+    ).toHaveLength(1);
   },
 };
-
 export const OnlyVirtualClusters: Story = {
   args: {
     clusterResult: makeResult({
@@ -200,5 +217,46 @@ export const OnlyVirtualClusters: Story = {
         meta: { page: { total: virtualClusters.length } },
       },
     }),
+  },
+};
+
+export const NoVirtualClusters: Story = {
+  // Default data has only Kafka clusters, so there is no Kroxylicious column
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText("production-kafka");
+    await expect(
+      canvas.queryByRole("columnheader", { name: /kroxylicious/i }),
+    ).not.toBeInTheDocument();
+  },
+};
+
+// Virtual clusters exist but no proxy is connected to the console
+export const VirtualClustersWithoutProxies: Story = {
+  args: {
+    proxies: [],
+    clusterResult: makeResult({
+      data: {
+        data: virtualClusters,
+        meta: { page: { total: virtualClusters.length } },
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText("virtual-connected");
+    await expect(
+      canvas.queryByRole("link", { name: "my-proxy" }),
+    ).not.toBeInTheDocument();
+  },
+};
+
+export const WithActiveFilters: Story = {
+  args: {
+    filters: { name: "prod", type: "kafka", project: "kafka-prod" },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("searchbox")).toHaveValue("prod");
   },
 };

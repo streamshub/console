@@ -837,14 +837,34 @@ export type ClusterSearchParams = {
   proxy?: string;
 };
 
+export interface ProxyResourceQuantities {
+  cpu?: string | null;
+  memory?: string | null;
+}
+
+export interface ProxyResources {
+  limits?: ProxyResourceQuantities | null;
+  requests?: ProxyResourceQuantities | null;
+}
+
+export interface ProxyVirtualCluster {
+  name: string;
+  ready?: boolean | null;
+}
+
 export interface KafkaProxy extends Resource {
   id: string;
-  type: 'kafkaproxies';
+  type: 'kafkaproxies'; 
   attributes: {
     name: string;
-    namespace?: string;
+    namespace: string;
+    creationTimestamp?: string;
+    conditions?: KafkaClusterCondition[] | null; 
+    replicas?: number | null;
+    virtualClusters?: ProxyVirtualCluster[] | null;
+    serviceAccountName?: string | null;
+    resources?: ProxyResources | null;
+    manifest?: string;
   };
-  meta?: AbstractMeta & MetaWithPrivileges & {
-    managed?: boolean;
-  };
+  meta?: AbstractMeta & MetaWithPrivileges;
 }

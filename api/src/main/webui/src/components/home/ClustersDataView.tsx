@@ -13,7 +13,12 @@ import {
   Truncate,
 } from "@patternfly/react-core";
 import { ThProps } from "@patternfly/react-table";
-import { ClusterSearchParams, KafkaCluster, ListResponse } from "@/api/types";
+import {
+  ClusterSearchParams,
+  KafkaCluster,
+  KafkaProxy,
+  ListResponse,
+} from "@/api/types";
 import { ResourceListParams } from "@/api/hooks/useResourceList";
 import {
   ResourceListDataView,
@@ -27,18 +32,18 @@ import {
 } from "@/components/auth/KafkaAuthProvider";
 import { apiClient, ApiError } from "@/api/client";
 import { HelpIcon } from "@patternfly/react-icons";
-import { useKafkaProxies, useProxyLinks } from "@/api/hooks/useKafkaProxies";
 import { CLUSTER_TYPE_COLOR, isVirtualCluster } from "@/utils/virtualCluster";
 import { ClustersAdvancedSearch } from "./ClustersAdvanceSearch";
+import { matchProxyForCluster } from "@/utils/proxy";
 
 const columnNames = ["name", "namespace", "version", "status"];
-
 interface ClustersDataViewProps {
   clusterResult: UseQueryResult<ListResponse<KafkaCluster>, Error>;
   onDataViewChange: (params: ResourceListParams) => void;
   platform?: string;
   filters: ClusterSearchParams;
   onSearch: (filters: ClusterSearchParams) => void;
+  proxies: KafkaProxy[];
 }
 
 async function handleViewCluster(
@@ -77,6 +82,7 @@ export function ClustersDataView({
   platform,
   filters,
   onSearch,
+  proxies,
 }: ClustersDataViewProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -88,7 +94,6 @@ export function ClustersDataView({
   const virtualCount = clusters?.filter(isVirtualCluster).length ?? 0;
   const kafkaCount =
     totalCount !== undefined ? totalCount - virtualCount : undefined;
-  const { data: proxies } = useKafkaProxies();
 
   const proxyOptions = useMemo(
     () => proxies.map((p) => ({ id: p.id, name: p.attributes.name })),
@@ -105,9 +110,6 @@ export function ClustersDataView({
     [clusters],
   );
 
-  const proxyLinks = useProxyLinks(clusters);
-
-  // The Kroxylicious deployment column only exists when a virtual cluster is connected
   const showKroxyColumn = useMemo(
     () => clusters?.some(isVirtualCluster) ?? false,
     [clusters],
@@ -184,7 +186,9 @@ export function ClustersDataView({
   const rowMapper: ResourceListDataViewRowMapper<KafkaCluster> = useCallback(
     (cluster) => {
       const virtual = isVirtualCluster(cluster);
-      const proxy = proxies.find((p) => p.id === proxyLinks[cluster.id]);
+      const proxy = virtual
+        ? matchProxyForCluster(cluster, proxies)
+        : undefined;
 
       return {
         id: cluster.id,
@@ -237,8 +241,7 @@ export function ClustersDataView({
             ? [
                 {
                   cell: proxy ? (
-                    // placeholder route until the proxy overview page exists
-                    <Link to={`/kroxylicious/${proxy.id}`}>
+                    <Link to={`/kroxylicious/${proxy.id}/overview`}>
                       {proxy.attributes.name}
                     </Link>
                   ) : (
@@ -281,15 +284,15 @@ export function ClustersDataView({
         ],
       };
     },
-    [t, showLoginModal, navigate, proxies, proxyLinks, showKroxyColumn],
+    [t, showLoginModal, navigate, proxies, showKroxyColumn],
   );
 
   const rowProvider = useMemo(
     () => ({
-      dependencies: [navigate, t, proxies, proxyLinks, showKroxyColumn],
+      dependencies: [navigate, t, proxies, showKroxyColumn],
       callback: rowMapper,
     }),
-    [rowMapper, navigate, t, proxies, proxyLinks, showKroxyColumn],
+    [rowMapper, navigate, t, proxies, showKroxyColumn],
   );
 
   return (

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -20,36 +20,22 @@ import {
 } from "../common/ResourceListDataView";
 
 interface KroxyliciousDataViewProps {
-  proxies: KafkaProxy[];
-  isLoading?: boolean;
+  /** Result of the (filtered, paged) table query */
+  proxyResult: UseQueryResult<ListResponse<KafkaProxy>, Error>;
+  onDataViewChange: (params: ResourceListParams) => void;
+  /** Unfiltered number of connected proxies. undefined while loading. */
+  totalCount?: number;
   platform?: string;
 }
 
 export function KroxyliciousDataView({
+  proxyResult,
+  onDataViewChange,
+  totalCount,
   platform,
-  proxies,
-  isLoading,
 }: KroxyliciousDataViewProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const proxyCount = proxies.length;
-  const [nameFilter, setNameFilter] = useState<string>("");
-
-  const proxyResult = useMemo(() => {
-    const filtered = proxies.filter((p) =>
-      p.attributes.name.toLowerCase().includes(nameFilter.toLowerCase()),
-    );
-    return {
-      data: { data: filtered, meta: { page: { total: filtered.length } } },
-      isLoading,
-      isError: false,
-      error: null,
-    } as unknown as UseQueryResult<ListResponse<KafkaProxy>, Error>;
-  }, [proxies, nameFilter, isLoading]);
-
-  const handleDataViewChange = useCallback((params: ResourceListParams) => {
-    setNameFilter((params.filters?.name as string | undefined) ?? "");
-  }, []);
 
   const colMapper: ResourceListDataViewColumnMapper = useCallback(
     () => [
@@ -81,7 +67,7 @@ export function KroxyliciousDataView({
           cell: (
             <Button
               variant="primary"
-              onClick={() => navigate(`/kroxylicious/${proxy.id}`)} // overview page route
+              onClick={() => navigate(`/kroxylicious/${proxy.id}/overview`)}
             >
               {t("kroxyliciousProxy.viewConfiguration")}
             </Button>
@@ -98,8 +84,9 @@ export function KroxyliciousDataView({
     [rowMapper, t, navigate],
   );
 
-  // No connected Kroxylicious CRs -> don't render the table at all
-  if (!isLoading && proxies.length === 0) {
+  // Hide only when the UNFILTERED total is 0. A filter with no matches
+  // must still show the table so the user can clear the filter.
+  if (totalCount === 0) {
     return null;
   }
 
@@ -115,17 +102,17 @@ export function KroxyliciousDataView({
           </p>
         )}
         <p>
-          {isLoading ? (
+          {totalCount === undefined ? (
             <Skeleton width="5px" style={{ display: "inline" }} />
           ) : (
-            t("kroxyliciousProxy.connectedCount", { count: proxyCount })
+            t("kroxyliciousProxy.connectedCount", { count: totalCount })
           )}
         </p>
       </CardHeader>
       <CardBody>
         <ResourceListDataView
           resourceResult={proxyResult}
-          onDataViewChange={handleDataViewChange}
+          onDataViewChange={onDataViewChange}
           ariaLabel={t("kroxyliciousProxy.tableLabel")}
           ouiaIdPrefix="kroxylicious-proxies"
           dataFilters={{

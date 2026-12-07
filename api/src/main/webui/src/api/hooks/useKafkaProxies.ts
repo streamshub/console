@@ -1,31 +1,18 @@
-import { useMemo } from 'react';
-import { KafkaCluster, KafkaProxy } from '@/api/types';
-import { isVirtualCluster } from '@/utils/virtualCluster';
+import { KafkaProxy } from '@/api/types';
+import { ResourceListParams, useResourceList } from './useResourceList';
+import { useQuery } from '@tanstack/react-query';
+import { apiClient, ApiError } from '../client';
 
-
-// --- Static mock data: replace with real API calls ---------------------------
-const mockProxies: KafkaProxy[] = [
-  { id: 'proxy-1', type: 'kafkaproxies', attributes: { name: 'my-proxy', namespace: 'kroxylicious' } },
-  { id: 'proxy-2', type: 'kafkaproxies', attributes: { name: 'edge-proxy', namespace: 'messaging' } },
-];
-// -----------------------------------------------------------------------------
-
-/** TODO: replace with GET /api/kafkaproxies */
-export function useKafkaProxies() {
-    return { data: mockProxies, isLoading: false };
+export function useKafkaProxies(params?: ResourceListParams) {
+  return useResourceList<KafkaProxy>('kafkaproxies', '/api/kafkaproxies', params);
 }
 
-/**
- * Which proxy manages which virtual cluster (cluster id -> proxy id).
- * TODO: comes from the backend once the proxy linkage exists; the clusters
- * parameter is only needed by this mock, so the real hook won't take it.
- */
-export function useProxyLinks(clusters: KafkaCluster[] | undefined) {
-    return useMemo(() => {
-        const links: Record<string, string> = {};
-        (clusters ?? []).filter(isVirtualCluster).forEach((c, i) => {
-            links[c.id] = mockProxies[i % mockProxies.length].id;
-        });
-        return links;
-    }, [clusters]);
+export function useKafkaProxy(proxyId: string | undefined) {
+  return useQuery({
+    queryKey: ['kafka-proxy', proxyId],
+    queryFn: () => apiClient.get<{ data: KafkaProxy }>(`/api/kafkaproxies/${proxyId}`),
+    enabled: !!proxyId,
+    retry: (count, error) =>
+      !(error instanceof ApiError && [400, 404].includes(error.status)) && count < 3,
+  });
 }
