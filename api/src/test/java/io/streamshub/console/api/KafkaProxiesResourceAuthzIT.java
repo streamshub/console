@@ -305,6 +305,40 @@ class KafkaProxiesResourceAuthzIT {
                         containsString("console:kafkaproxies:[%s]:[GET]".formatted(encodedId))))));
     }
 
+    @Test
+    void testAuditLogRecordsProxyWhenRuleAlsoNamesKafkas() {
+        // `kafkas` is listed first so its resource names are mapped to Kafka cluster IDs before
+        // `kafkaproxies` is processed. The proxy audit rule must still use the configured names.
+        consoleConfig.setSecurity(new GlobalSecurityConfigBuilder()
+                .addNewRole()
+                    .withName("proxy-viewer")
+                    .addNewRule()
+                        .withResources(ResourceTypes.Global.PROXIES.value())
+                        .withPrivileges(Privilege.LIST, Privilege.GET)
+                        .withResourceNames(PROD + "/*")
+                    .endRule()
+                .endRole()
+                .addNewSubject()
+                    .withInclude("ANONYMOUS")
+                    .withRoleNames("proxy-viewer")
+                .endSubject()
+                .addNewAudit()
+                    .withDecision(Decision.ALLOWED)
+                    .withResources(ResourceTypes.Global.KAFKAS.value(), ResourceTypes.Global.PROXIES.value())
+                    .withResourceNames(PROD + "/*")
+                    .withPrivileges(Privilege.ALL)
+                .endAudit()
+            .build());
+
+        describe(PROD, PROXY_A, Status.OK);
+
+        String expected = "ANONYMOUS allowed console:kafkaproxies:[%s]:[GET]"
+                .formatted(PROD + "/" + PROXY_A);
+
+        assertThat(auditLogCapture.records(),
+                hasItem(hasProperty("message", containsString(expected))));
+    }
+
     private void listExpectingStatus(Status status) {
         whenRequesting(req -> req.get())
             .assertThat()
