@@ -85,6 +85,9 @@ The `Console` custom resource has no equivalent property; for operator-managed c
 The console watches for `KafkaProxy` resources only while the Kubernetes client is enabled.
 If the client is disabled, autodiscovery has no effect.
 
+Discovery starts in the background when the console starts.
+Until the initial synchronization with the Kubernetes API completes, the proxy list can be empty or incomplete, and describing a proxy that exists can return `404`.
+
 The console reads its configuration at startup and does not reload it while it is running.
 
 * When the operator manages the console, changes to `spec.autodiscovery` are applied when the operator reconciles the `Console` resource, which redeploys the console pods.
@@ -105,16 +108,20 @@ The proxy list is empty and the console log contains a warning similar to the fo
 
 [source,text]
 ----
-WARN ... Failed to create KafkaProxy informer for namespace '<namespace>'
+WARN ... KafkaProxy informer for namespace '<namespace>' failed, retrying in the background
 ----
 
-For a missing permission, the underlying log entry reports a 403 error for `kafkaproxies.kroxylicious.io`.
+For a missing permission, the log entry reports a 403 error for `kafkaproxies.kroxylicious.io`.
 If the CRD is missing, the entry reports a 404 error instead.
 Verify that the CRD is installed with `kubectl get crd kafkaproxies.kroxylicious.io`.
 
-Restart the console after changing Kubernetes permissions.
-If the permission is missing when the console starts, the informer is not created and discovery remains disabled until the console is restarted.
-If the permission is revoked while the console is running, the console can continue to serve the proxies it already cached until it is restarted.
+The console keeps retrying in the background, so you do not need to restart it after installing the CRD or granting the permission.
+Discovered proxies appear after the next successful retry.
+If the permission is revoked while the console is running, the console logs a warning, keeps retrying, and continues to serve the proxies it already cached until access is restored.
+
+If the console cannot deserialize a `KafkaProxy` resource, for example because its status contains a condition type that this console version does not recognize, discovery stops for that namespace, or for all namespaces when `*` is configured, and the console logs an error.
+The console continues to serve any proxies it had already cached.
+Restart the console after resolving the problem.
 
 == Authorizing access to proxies
 
