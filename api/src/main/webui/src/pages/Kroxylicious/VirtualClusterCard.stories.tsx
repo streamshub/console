@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { MemoryRouter } from "react-router";
 import { expect, userEvent, within } from "storybook/test";
 import type { KafkaCluster } from "@/api/types";
-import { VIRTUAL_CLUSTER_KIND } from "@/utils/virtualCluster";
 import { VirtualClustersCard } from "./VirtualClustersCard";
+import { VIRTUAL_CLUSTER_KIND } from "@/utils/virtualCluster";
 
 const makeCluster = (id: string, name: string): KafkaCluster =>
   ({

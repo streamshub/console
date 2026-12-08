@@ -9,9 +9,9 @@
  * - Errors and warnings
  */
 
-import * as React from 'react';
-import { Link } from 'react-router';
-import { useTranslation } from 'react-i18next';
+import * as React from "react";
+import { Link } from "react-router";
+import { useTranslation } from "react-i18next";
 import {
   Card,
   CardBody,
@@ -32,7 +32,7 @@ import {
   DataListItemCells,
   DataListCell,
   Truncate,
-} from '@patternfly/react-core';
+} from "@patternfly/react-core";
 import {
   CheckCircleIcon,
   HelpIcon,
@@ -40,13 +40,14 @@ import {
   PlayIcon,
   ExclamationCircleIcon,
   ExclamationTriangleIcon,
-} from '@patternfly/react-icons';
-import { KafkaCluster } from '@/api/types';
-import { usePatchKafkaCluster } from '@/api/hooks/useKafkaClusters';
-import { hasPrivilege } from '@/utils/privileges';
-import { ReconciliationModal } from './ReconciliationModal';
-import { ErrorsAndWarnings } from './ErrorsAndWarnings';
-import { formatDistanceToNow } from 'date-fns';
+} from "@patternfly/react-icons";
+import { KafkaCluster } from "@/api/types";
+import { usePatchKafkaCluster } from "@/api/hooks/useKafkaClusters";
+import { hasPrivilege } from "@/utils/privileges";
+import { ReconciliationModal } from "./ReconciliationModal";
+import { ErrorsAndWarnings } from "./ErrorsAndWarnings";
+import { formatDistanceToNow } from "date-fns";
+import { isVirtualCluster } from "@/utils/virtualCluster";
 
 export interface ClusterCardProps {
   cluster: KafkaCluster | undefined;
@@ -54,9 +55,10 @@ export interface ClusterCardProps {
   brokersOnline: number;
   brokersTotal: number;
   isLoading: boolean;
+  targetCluster?: { id: string; name: string };
 }
 
-const OUIA_ID = 'cluster-card';
+const OUIA_ID = "cluster-card";
 
 export function ClusterCard({
   cluster,
@@ -64,19 +66,22 @@ export function ClusterCard({
   brokersOnline,
   brokersTotal,
   isLoading,
+  targetCluster,
 }: ClusterCardProps) {
   const { t } = useTranslation();
   const [isModalOpen, setIsModalOpen] = React.useState(false);
 
   const status =
     cluster?.attributes.status ??
-    (brokersOnline === brokersTotal ? 'Ready' : 'Not Available');
+    (brokersOnline === brokersTotal ? "Ready" : "Not Available");
+
+  const isVirtual = cluster ? isVirtualCluster(cluster) : false;
 
   const isManaged = cluster?.meta?.managed;
   const isReconciliationPaused = cluster?.meta?.reconciliationPaused ?? false;
-  const canUpdate = hasPrivilege('UPDATE', cluster);
+  const canUpdate = hasPrivilege("UPDATE", cluster);
   const { mutate: patchKafkaCluster, isPending } = usePatchKafkaCluster(
-    cluster?.id
+    cluster?.id,
   );
 
   const onConfirmReconciliation = () => {
@@ -92,36 +97,38 @@ export function ClusterCard({
   const messages = React.useMemo(() => {
     const conditions = cluster?.attributes.conditions || [];
     return conditions
-      .filter((c) => c.type !== 'Ready')
+      .filter((c) => c.type !== "Ready")
       .map((c) => ({
         variant:
-          c.type === 'Error' ? ('danger' as const) : ('warning' as const),
+          c.type === "Error" ? ("danger" as const) : ("warning" as const),
         subject: {
-          type: c.type || '',
-          name: cluster?.attributes.name || '',
-          id: cluster?.id || '',
+          type: c.type || "",
+          name: cluster?.attributes.name || "",
+          id: cluster?.id || "",
         },
-        message: c.message || '',
-        date: c.lastTransitionTime || '',
+        message: c.message || "",
+        date: c.lastTransitionTime || "",
       }));
   }, [cluster?.attributes, cluster?.id]);
 
   // Calculate warning and danger counts
-  const warnings = messages.filter((m) => m.variant === 'warning').length;
-  const dangers = messages.filter((m) => m.variant === 'danger').length;
+  const warnings = messages.filter((m) => m.variant === "warning").length;
+  const dangers = messages.filter((m) => m.variant === "danger").length;
 
   return (
     <Card component="div" ouiaId={OUIA_ID}>
       <CardBody>
         <Flex
-          justifyContent={{ default: 'justifyContentSpaceBetween' }}
-          alignItems={{ default: 'alignItemsCenter' }}
-          flexWrap={{ default: 'wrap' }}
-          spaceItems={{ default: 'spaceItemsMd' }}
+          justifyContent={{ default: "justifyContentSpaceBetween" }}
+          alignItems={{ default: "alignItemsCenter" }}
+          flexWrap={{ default: "wrap" }}
+          spaceItems={{ default: "spaceItemsMd" }}
         >
           <FlexItem>
             <Title headingLevel="h2">
-              {t('ClusterCard.Kafka_cluster_details')}
+              {isVirtual
+                ? t("ClusterCard.virtual_cluster_details")
+                : t("ClusterCard.Kafka_cluster_details")}
             </Title>
           </FlexItem>
           {isManaged && canUpdate && (
@@ -136,28 +143,28 @@ export function ClusterCard({
                 isDisabled={isPending}
               >
                 {isReconciliationPaused
-                  ? t('reconciliation.resume_reconciliation')
-                  : t('reconciliation.pause_reconciliation_button')}
+                  ? t("reconciliation.resume_reconciliation")
+                  : t("reconciliation.pause_reconciliation_button")}
               </Button>
             </FlexItem>
           )}
         </Flex>
 
         <Flex
-          direction={{ default: 'column' }}
-          spaceItems={{ default: 'spaceItemsMd' }}
+          direction={{ default: "column" }}
+          spaceItems={{ default: "spaceItemsMd" }}
         >
           <Flex
-            flexWrap={{ default: 'wrap', sm: 'nowrap' }}
-            spaceItems={{ default: 'spaceItemsMd' }}
-            justifyContent={{ default: 'justifyContentCenter' }}
-            style={{ textAlign: 'center' }}
+            flexWrap={{ default: "wrap", sm: "nowrap" }}
+            spaceItems={{ default: "spaceItemsMd" }}
+            justifyContent={{ default: "justifyContentCenter" }}
+            style={{ textAlign: "center" }}
           >
             {/* Cluster Status Section */}
             <Flex
-              direction={{ default: 'column' }}
-              alignSelf={{ default: 'alignSelfCenter' }}
-              style={{ minWidth: '200px' }}
+              direction={{ default: "column" }}
+              alignSelf={{ default: "alignSelfCenter" }}
+              style={{ minWidth: "200px" }}
             >
               <FlexItem className="pf-v6-u-py-md">
                 {isLoading ? (
@@ -169,7 +176,7 @@ export function ClusterCard({
                     <Skeleton
                       width="50%"
                       height="0.7rem"
-                      style={{ display: 'inline-block' }}
+                      style={{ display: "inline-block" }}
                     />
                   </>
                 ) : (
@@ -178,7 +185,7 @@ export function ClusterCard({
                       <CheckCircleIcon />
                     </Icon>
                     <Title headingLevel="h2">
-                      {cluster?.attributes.name ?? 'n/a'}
+                      {cluster?.attributes.name ?? "n/a"}
                     </Title>
                     <Content>
                       <Content component="small">{status}</Content>
@@ -188,110 +195,134 @@ export function ClusterCard({
               </FlexItem>
             </Flex>
 
-            <Divider orientation={{ default: 'horizontal', sm: 'vertical' }} />
+            <Divider orientation={{ default: "horizontal", sm: "vertical" }} />
 
             {/* Metrics Section */}
             <Flex
-              direction={{ default: 'column' }}
-              alignSelf={{ default: 'alignSelfCenter' }}
-              flex={{ default: 'flex_1' }}
-              style={{ minWidth: '200px', textAlign: 'center' }}
+              direction={{ default: "column" }}
+              alignSelf={{ default: "alignSelfCenter" }}
+              flex={{ default: "flex_1" }}
+              style={{ minWidth: "200px", textAlign: "center" }}
             >
-              <Grid>
-                {/* Online Brokers */}
-                <GridItem span={12} xl={4}>
-                  <Link
-                    to="../nodes"
-                    className="pf-v6-u-font-size-xl"
-                    style={{ textDecoration: 'none' }}
-                  >
-                    {isLoading ? (
-                      <Skeleton
-                        shape="circle"
-                        width="1.5rem"
-                        style={{ display: 'inline-block' }}
-                      />
-                    ) : (
-                      <>
-                        {brokersOnline}/{brokersTotal}
-                      </>
-                    )}
-                  </Link>
-                  <Content>
-                    <Content component="small">
-                      {t('ClusterCard.online_brokers')}
-                    </Content>
-                  </Content>
-                </GridItem>
-
-                {/* Consumer Groups */}
-                <GridItem span={12} xl={4}>
-                  <Link
-                    to="../groups"
-                    className="pf-v6-u-font-size-xl"
-                    style={{ textDecoration: 'none' }}
-                  >
-                    {isLoading ? (
-                      <Skeleton
-                        shape="circle"
-                        width="1.5rem"
-                        style={{ display: 'inline-block' }}
-                      />
-                    ) : (
-                      groupsCount ?? 0
-                    )}
-                  </Link>
-                  <Content>
-                    <Content component="small">
-                      {t('ClusterCard.consumer_groups')}
-                    </Content>
-                  </Content>
-                </GridItem>
-
-                {/* Kafka Version */}
-                <GridItem span={12} xl={4}>
+              {isVirtual ? (
+                <GridItem span={12} xl={2}>
                   <div className="pf-v6-u-font-size-xl">
                     {isLoading ? (
                       <Skeleton />
+                    ) : targetCluster ? (
+                      <Link
+                        to={`/kafka/${targetCluster.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {targetCluster.name}
+                      </Link>
                     ) : (
-                      <>
-                        {cluster?.attributes.kafkaVersion ? (
-                          <>
-                            {cluster.attributes.kafkaVersion}
-                            {!isManaged && (
-                              <>
-                                {' '}
-                                <Tooltip
-                                  content={t('ClustersTable.version_derived')}
-                                >
-                                  <HelpIcon />
-                                </Tooltip>
-                              </>
-                            )}
-                          </>
-                        ) : (
-                          t('ClustersTable.not_available')
-                        )}
-                      </>
+                      t("ClustersTable.not_available")
                     )}
                   </div>
                   <Content>
                     <Content component="small">
-                      {t('ClusterCard.kafka_version')}
+                      {t("ClusterCard.targetCluster")}
                     </Content>
                   </Content>
                 </GridItem>
-              </Grid>
+              ) : (
+                <Grid>
+                  {/* Online Brokers */}
+                  <GridItem span={12} xl={4}>
+                    <Link
+                      to="../nodes"
+                      className="pf-v6-u-font-size-xl"
+                      style={{ textDecoration: "none" }}
+                    >
+                      {isLoading ? (
+                        <Skeleton
+                          shape="circle"
+                          width="1.5rem"
+                          style={{ display: "inline-block" }}
+                        />
+                      ) : (
+                        <>
+                          {brokersOnline}/{brokersTotal}
+                        </>
+                      )}
+                    </Link>
+                    <Content>
+                      <Content component="small">
+                        {t("ClusterCard.online_brokers")}
+                      </Content>
+                    </Content>
+                  </GridItem>
+
+                  {/* Consumer Groups */}
+                  <GridItem span={12} xl={4}>
+                    <Link
+                      to="../groups"
+                      className="pf-v6-u-font-size-xl"
+                      style={{ textDecoration: "none" }}
+                    >
+                      {isLoading ? (
+                        <Skeleton
+                          shape="circle"
+                          width="1.5rem"
+                          style={{ display: "inline-block" }}
+                        />
+                      ) : (
+                        (groupsCount ?? 0)
+                      )}
+                    </Link>
+                    <Content>
+                      <Content component="small">
+                        {t("ClusterCard.consumer_groups")}
+                      </Content>
+                    </Content>
+                  </GridItem>
+
+                  {/* Kafka Version */}
+                  <GridItem span={12} xl={4}>
+                    <div className="pf-v6-u-font-size-xl">
+                      {isLoading ? (
+                        <Skeleton />
+                      ) : (
+                        <>
+                          {cluster?.attributes.kafkaVersion ? (
+                            <>
+                              {cluster.attributes.kafkaVersion}
+                              {!isManaged && (
+                                <>
+                                  {" "}
+                                  <Tooltip
+                                    content={t("ClustersTable.version_derived")}
+                                  >
+                                    <HelpIcon />
+                                  </Tooltip>
+                                </>
+                              )}
+                            </>
+                          ) : (
+                            t("ClustersTable.not_available")
+                          )}
+                        </>
+                      )}
+                    </div>
+                    <Content>
+                      <Content component="small">
+                        {t("ClusterCard.kafka_version")}
+                      </Content>
+                    </Content>
+                  </GridItem>
+                </Grid>
+              )}
             </Flex>
           </Flex>
-
           {/* Errors and Warnings Section */}
           <Divider />
           <FlexItem>
             <ErrorsAndWarnings warnings={warnings} dangers={dangers}>
               <DataList
                 data-ouia-component-id={`${OUIA_ID}-conditions`}
-                aria-label={t('ClusterCard.cluster_errors_and_warnings')}
+                aria-label={t("ClusterCard.cluster_errors_and_warnings")}
                 isCompact
               >
                 {isLoading ? (
@@ -323,7 +354,7 @@ export function ClusterCard({
                             dataListCells={[
                               <DataListCell key="name">
                                 <span id="no-messages">
-                                  {t('ClusterCard.no_messages')}
+                                  {t("ClusterCard.no_messages")}
                                 </span>
                               </DataListCell>,
                             ]}
@@ -344,10 +375,10 @@ export function ClusterCard({
                                   width={1}
                                 >
                                   <Icon status={m.variant}>
-                                    {m.variant === 'danger' && (
+                                    {m.variant === "danger" && (
                                       <ExclamationCircleIcon />
                                     )}
-                                    {m.variant === 'warning' && (
+                                    {m.variant === "warning" && (
                                       <ExclamationTriangleIcon />
                                     )}
                                   </Icon>
@@ -359,9 +390,9 @@ export function ClusterCard({
                                     <Truncate
                                       content={
                                         m.subject.type ===
-                                        'ReconciliationPaused'
+                                        "ReconciliationPaused"
                                           ? t(
-                                              'reconciliation.reconciliation_paused_warning'
+                                              "reconciliation.reconciliation_paused_warning",
                                             )
                                           : m.message
                                       }
@@ -369,7 +400,7 @@ export function ClusterCard({
                                     {isReconciliationPaused &&
                                       canUpdate &&
                                       m.subject.type ===
-                                        'ReconciliationPaused' && (
+                                        "ReconciliationPaused" && (
                                         <>
                                           &nbsp;
                                           <Button
@@ -378,7 +409,7 @@ export function ClusterCard({
                                             isInline
                                             onClick={() => setIsModalOpen(true)}
                                           >
-                                            {t('reconciliation.resume')}
+                                            {t("reconciliation.resume")}
                                           </Button>
                                         </>
                                       )}
@@ -396,7 +427,7 @@ export function ClusterCard({
                                     ? formatDistanceToNow(new Date(m.date), {
                                         addSuffix: true,
                                       })
-                                    : ''}
+                                    : ""}
                                 </DataListCell>,
                               ]}
                             />

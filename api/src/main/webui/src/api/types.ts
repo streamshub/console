@@ -106,6 +106,7 @@ export interface KafkaCluster extends Resource {
     cruiseControlEnabled?: boolean;
     listeners?: KafkaClusterListener[];
     conditions?: KafkaClusterCondition[];
+    gateways?: VirtualClusterGateway[] | null;
   };
   meta?: AbstractMeta & MetaWithPrivileges & {
     authentication?: {
@@ -818,4 +819,50 @@ export interface OffsetResetResult {
   partition: number;
   offset: number | null;
   metadata?: string;
+}
+
+export type ClusterSearchParams = {
+  name?: string;
+  type?: 'kafka' | 'virtual';
+  project?: string;
+  proxy?: string;
+};
+
+export interface ProxyResourceQuantities {
+  cpu?: string | null;
+  memory?: string | null;
+}
+
+export interface ProxyResources {
+  limits?: ProxyResourceQuantities | null;
+  requests?: ProxyResourceQuantities | null;
+}
+
+export interface ProxyVirtualCluster {
+  name: string;
+  ready?: boolean | null;
+}
+
+export interface KafkaProxy extends Resource {
+  id: string;
+  type: 'kafkaproxies'; 
+  attributes: {
+    name: string;
+    namespace: string;
+    creationTimestamp?: string;
+    conditions?: KafkaClusterCondition[] | null; 
+    replicas?: number | null;
+    virtualClusters?: ProxyVirtualCluster[] | null;
+    serviceAccountName?: string | null;
+    resources?: ProxyResources | null;
+    manifest?: string;
+    gateways?: VirtualClusterGateway[] | null;
+  };
+  meta?: AbstractMeta & MetaWithPrivileges;
+}
+
+export interface VirtualClusterGateway {
+  name: string;
+  bootstrapServers?: string | null;
+  tls?: boolean | null; // null/undefined = unknown
 }

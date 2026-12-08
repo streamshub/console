@@ -187,7 +187,8 @@
     "cpuLimit": "CPU limit",
     "memoryLimit": "Memory limit",
     "virtualClustersEmptyState": "No virtual clusters are managed by this proxy",
-    "learnMore": "Learn more about virtual clusters"
+    "learnMore": "Learn more about virtual clusters",
+    "configurationTitle": "Configuration"
   },
   "topics": {
     "title": "Topics",
@@ -829,7 +830,9 @@
     "kafka_version": "Kafka version",
     "cluster_errors_and_warnings": "Cluster errors and warnings",
     "no_messages": "No errors or warnings",
-    "clusterName": "Cluster name"
+    "clusterName": "Cluster name",
+    "targetCluster": "Target",
+    "virtual_cluster_details": "Virtual cluster details"
   },
   "ClusterChartsCard": {
     "cluster_metrics": "Cluster metrics",
@@ -873,7 +876,16 @@
     "internalServersBootstrapsDescription": "Internal listeners provide client access to a Kafka cluster only from within the OpenShift cluster.",
     "whenYouHaveEstablishedConnection": "When you have established a connection, you can begin consuming messages from Kafka topics or producing messages to them.",
     "developingKafkaClientApplications": "Developing Kafka client applications",
-    "connectionDetails": "Connection details"
+    "connectionDetails": "Connection details",
+    "virtualDescription": "To connect to a virtual cluster,add a bootstrap address and the properties to establish a secure connection to the configuration of your client application.",
+    "endpoint": "Endpoint",
+    "tlsSecured": "Secured by TLS",
+    "notSecured": "Not secured (no TLS)",
+    "noGateways": "No gateways defined",
+    "noGatewaysDescription": "This virtual cluster has no gateways, so it cannot accept client connections.",
+    "gateway": "Name",
+    "tlsEnabled": "TLS enabled",
+    "tlsDisabled": "Non TLS"
   },
   "ConnectButton": {
     "cluster_connection_details": "Cluster connection details"
