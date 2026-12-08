@@ -164,9 +164,11 @@ class PermissionCache {
     private void buildGlobalAuditRules(Map<Permission, Decision> auditRules) {
         for (var auditRule : consoleConfig.getSecurity().getAudit()) {
             Set<Privilege> actions = auditActions(auditRule);
-            Collection<String> resourceNames = auditRule.getResourceNames();
 
             for (var resource : auditRule.getResources()) {
+                // Resolve names per resource so mapping for `kafkas` does not leak into other resource types
+                Collection<String> resourceNames = auditRule.getResourceNames();
+
                 if ("kafkas".equals(resource)) {
                     resourceNames = mapKafkaClusterIds(resourceNames);
                 }

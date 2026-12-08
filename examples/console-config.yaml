@@ -3,6 +3,14 @@ kubernetes:
   # Kafka and KafkaTopic custom resources. Enabled by default
   enabled: true
 
+# Opt-in discovery of Kubernetes custom resources (currently Kroxylicious
+# KafkaProxy). Disabled by default: uncomment and list namespaces to enable.
+# Use "*" to watch all namespaces, or list the namespaces to watch.
+# Requires kubernetes.enabled above.
+# autodiscovery:
+#   namespaces:
+#     - my-proxy-namespace
+
 metricsSources:
   # Array of Prometheus API servers that my be referenced by Kafka cluster configurations
   # for metrics retrieval to render graphs in the UI and provide other information based
@@ -84,7 +92,7 @@ security:
       roleNames:
         - administrators
 
-  # Roles and associated rules for accessing global resources (currently limited to Kafka clusters) are defined in `security.roles`.
+  # Roles and associated rules for accessing global resources (Kafka clusters and Kafka proxies) are defined in `security.roles`.
   # Rules for individual Kafka clusters are specified under `kafka.clusters[].security.rules[]`.
   roles:
     # developers may perform any operation with clusters 'a' and 'b'.
@@ -104,6 +112,15 @@ security:
             - kafkas
           privileges:
             - '*'
+        # administrators may view discovered Kafka proxies (read-only)
+        - resources:
+            - kafkaproxies
+          # Omit resourceNames to grant access to all proxies. To restrict access,
+          # use '<namespace>/<proxy-name>' or '<namespace>/*'. Do not use 'prod*':
+          # a trailing '*' is a plain prefix match and also matches 'prod-east/...'.
+          privileges:
+            - LIST
+            - GET
 
 kafka:
   clusters:

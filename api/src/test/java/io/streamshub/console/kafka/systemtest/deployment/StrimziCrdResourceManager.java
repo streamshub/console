@@ -1,26 +1,19 @@
 package io.streamshub.console.kafka.systemtest.deployment;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 
 import io.fabric8.kubernetes.api.model.apiextensions.v1.CustomResourceDefinition;
 import io.fabric8.kubernetes.api.model.apiextensions.v1.CustomResourceDefinitionBuilder;
 import io.fabric8.kubernetes.api.model.apiextensions.v1.CustomResourceDefinitionVersion;
 import io.fabric8.kubernetes.api.model.apiextensions.v1.CustomResourceDefinitionVersionBuilder;
 import io.fabric8.kubernetes.api.model.apiextensions.v1.CustomResourceSubresourceStatus;
-import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.CustomResource;
 import io.fabric8.kubernetes.client.KubernetesClient;
-import io.fabric8.kubernetes.client.KubernetesClientBuilder;
-import io.quarkus.test.common.DevServicesContext;
-import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import io.strimzi.api.kafka.model.common.Constants;
 import io.strimzi.api.kafka.model.connect.KafkaConnect;
 import io.strimzi.api.kafka.model.connector.KafkaConnector;
@@ -37,79 +30,11 @@ import io.strimzi.crdgenerator.annotations.Crd;
  * instance of the application being started. It is provided with the Kubernetes API
  * connection properties for the Quarkus devservices instance of the K8s API.
  */
-public class StrimziCrdResourceManager implements QuarkusTestResourceLifecycleManager, DevServicesContext.ContextAware {
-
-    private static final String PREFIX = "quarkus.kubernetes-client.";
-
-    DevServicesContext context;
-    Map<String, String> devConfig;
-
-    @Override
-    public void setIntegrationTestContext(DevServicesContext context) {
-        this.context = context;
-        devConfig = context.devServicesProperties();
-    }
-
-    <T> Optional<T> get(String key, Function<String, T> mapper) {
-        return Optional.ofNullable(devConfig.get(PREFIX + key))
-            .map(mapper);
-    }
-
-    Optional<String> get(String key) {
-        return get(key, Function.identity());
-    }
-
-    <T> T get(String key, Function<String, T> mapper, Supplier<T> defaultValue) {
-        return get(key, mapper).orElseGet(defaultValue);
-    }
-
-    String get(String key, Supplier<String> defaultValue) {
-        return get(key, Function.identity())
-                .orElseGet(defaultValue);
-    }
-
-    Integer durationMs(String key, Supplier<Integer> defaultValue) {
-        return get(key, Duration::parse)
-                .map(Duration::toMillis)
-                .map(Integer.class::cast)
-                .orElseGet(defaultValue);
-    }
-
-    @Override
-    public void stop() {
-        // No-op
-    }
+public class StrimziCrdResourceManager extends CrdResourceManagerBase {
 
     @Override
     public Map<String, String> start() {
-        Config base = Config.autoConfigure(null);
-
-        var k8s = new KubernetesClientBuilder()
-            .editOrNewConfig()
-                .withTrustCerts(get("trust-certs", Boolean::parseBoolean, base::isTrustCerts))
-                .withWatchReconnectLimit(get("watch-reconnect-limit", Integer::parseInt, base::getWatchReconnectLimit))
-                .withWatchReconnectInterval(durationMs("watch-reconnect-interval", base::getWatchReconnectInterval))
-                .withConnectionTimeout(durationMs("connection-timeout", base::getConnectionTimeout))
-                .withRequestTimeout(durationMs("request-timeout", base::getRequestTimeout))
-                .withMasterUrl(get("api-server-url").or(() -> get("master-url")).orElseGet(base::getMasterUrl))
-                .withNamespace(get("namespace", base::getNamespace))
-                .withUsername(get("username", base::getUsername))
-                .withPassword(get("password", base::getPassword))
-                .withCaCertFile(get("ca-cert-file", base::getCaCertFile))
-                .withCaCertData(get("ca-cert-data", base::getCaCertData))
-                .withClientCertFile(get("client-cert-file", base::getClientCertFile))
-                .withClientCertData(get("client-cert-data", base::getClientCertData))
-                .withClientKeyFile(get("client-key-file", base::getClientKeyFile))
-                .withClientKeyData(get("client-key-data", base::getClientKeyData))
-                .withClientKeyPassphrase(get("client-key-passphrase", base::getClientKeyPassphrase))
-                .withClientKeyAlgo(get("client-key-algo", base::getClientKeyAlgo))
-                .withHttpProxy(get("http-proxy", base::getHttpProxy))
-                .withHttpsProxy(get("https-proxy", base::getHttpsProxy))
-                .withProxyUsername(get("proxy-username", base::getProxyUsername))
-                .withProxyPassword(get("proxy-password", base::getProxyPassword))
-                .withNoProxy(get("no-proxy", s -> s.split(",")).orElseGet(base::getNoProxy))
-            .endConfig()
-            .build();
+        KubernetesClient k8s = buildClient();
 
         apply(k8s, crd(Kafka.class));
         apply(k8s, crd(KafkaNodePool.class));

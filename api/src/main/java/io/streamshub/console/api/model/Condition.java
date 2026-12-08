@@ -19,4 +19,12 @@ public record Condition(
             condition.getLastTransitionTime());
     }
 
+    public Condition(io.kroxylicious.kubernetes.api.common.Condition condition) {
+        this(condition.getStatus() == null ? null : condition.getStatus().getValue(),
+            condition.getReason(),
+            condition.getMessage(),
+            condition.getType() == null ? null : condition.getType().getValue(),
+            condition.getLastTransitionTime() == null ? null : condition.getLastTransitionTime().toString());
+    }
+
 }

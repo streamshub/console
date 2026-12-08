@@ -23,10 +23,10 @@
         <kiota-http-jdk.version>0.0.39</kiota-http-jdk.version>
         <kafka.version>4.4.0</kafka.version>
         <sundr.version>0.400.1</sundr.version>
+        <kroxy-api.version>0.26.0</kroxy-api.version>
 
         <!-- Test Dependencies -->
         <strimzi-test-container.version>0.118.0</strimzi-test-container.version>
-        <kroxy-api.version>0.26.0</kroxy-api.version>
 
         <!-- Plugin Versions -->
         <maven.compiler.version>3.16.0</maven.compiler.version>
@@ -180,6 +180,11 @@
                 <groupId>io.strimzi</groupId>
                 <artifactId>crd-generator</artifactId>
                 <version>${strimzi-api.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.kroxylicious</groupId>
+                <artifactId>kroxylicious-kubernetes-api</artifactId>
+                <version>${kroxy-api.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.strimzi</groupId>

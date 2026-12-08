@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.streamshub.console.config.security.Decision;
 import io.streamshub.console.config.security.GlobalSecurityConfigBuilder;
@@ -25,6 +26,7 @@ import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasProperty;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConsoleConfigTest {
@@ -237,6 +239,102 @@ class ConsoleConfigTest {
     }
 
     @Test
+    void testAutodiscoveryAbsentIsDisabledAndValid() {
+        var violations = validator.validate(config);
+
+        assertTrue(violations.isEmpty());
+        assertTrue(config.getAutodiscovery().getNamespaces().isEmpty());
+        assertFalse(config.getAutodiscovery().isEnabled());
+    }
+
+    @Test
+    void testAutodiscoveryWildcardPassesValidation() {
+        config.getAutodiscovery().getNamespaces().add(AutodiscoveryConfig.ALL_NAMESPACES);
+
+        var violations = validator.validate(config);
+
+        assertTrue(violations.isEmpty());
+        assertTrue(config.getAutodiscovery().isEnabled());
+    }
+
+    @Test
+    void testAutodiscoveryNamespaceListPassesValidation() {
+        config.getAutodiscovery().getNamespaces().addAll(List.of("ns1", "ns2"));
+
+        var violations = validator.validate(config);
+
+        assertTrue(violations.isEmpty());
+        assertTrue(config.getAutodiscovery().isEnabled());
+    }
+
+    @Test
+    void testAutodiscoveryWildcardMixedWithNamespaceFailsValidation() {
+        config.getAutodiscovery().getNamespaces().addAll(List.of(AutodiscoveryConfig.ALL_NAMESPACES, "ns1"));
+
+        var violations = validator.validate(config);
+
+        assertEquals(1, violations.size());
+        assertEquals(
+            "Autodiscovery `namespaces` must specify either the `*` wildcard alone or a list of specific namespaces",
+            violations.iterator().next().getMessage()
+        );
+    }
+
+    @Test
+    void testAutodiscoveryBlankNamespaceEntryFailsValidation() {
+        config.getAutodiscovery().getNamespaces().add(" ");
+
+        var violations = validator.validate(config);
+
+        // A blank entry fails both @NotBlank and the namespace-name pattern
+        assertEquals(2, violations.size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "prod*", " * ", "Prod", "ns_1", "ns.1" })
+    void testAutodiscoveryInvalidNamespaceNameFailsValidation(String namespace) {
+        config.getAutodiscovery().getNamespaces().add(namespace);
+
+        var violations = validator.validate(config);
+
+        assertEquals(1, violations.size(), () -> String.valueOf(violations));
+        assertEquals(AutodiscoveryConfig.INVALID_NAMESPACE_MESSAGE,
+                violations.iterator().next().getMessage());
+    }
+
+    @Test
+    void testAutodiscoveryOverlongNamespaceFailsValidation() {
+        config.getAutodiscovery().getNamespaces().add("a".repeat(64));
+
+        var violations = validator.validate(config);
+
+        assertEquals(1, violations.size(), () -> String.valueOf(violations));
+    }
+
+    @Test
+    void testAutodiscoveryValidNamespaceNamesPassValidation() {
+        // DNS-1123 labels, including the 63-character maximum
+        config.getAutodiscovery().getNamespaces().addAll(List.of("my-proxy-namespace", "a".repeat(63)));
+
+        var violations = validator.validate(config);
+
+        assertTrue(violations.isEmpty(), () -> String.valueOf(violations));
+    }
+
+    @Test
+    void testAutodiscoveryDuplicateNamespacesFailsValidation() {
+        config.getAutodiscovery().getNamespaces().addAll(List.of("ns1", "ns1"));
+
+        var violations = validator.validate(config);
+
+        assertEquals(1, violations.size());
+        assertEquals(
+            "Autodiscovery `namespaces` entries must be unique",
+            violations.iterator().next().getMessage()
+        );
+    }
+
+    @Test
     void testKnownResourceTypesPassValidation() {
         config.setSecurity(new GlobalSecurityConfigBuilder()
                 .addNewAudit()
@@ -352,5 +450,45 @@ class ConsoleConfigTest {
         assertThat(propertyPaths, hasItem(equalTo("kafka.clusters[0].security.audit[2].resources[1]")));
         assertThat(propertyPaths, hasItem(equalTo("kafka.clusters[0].security.roles[0].rules[1].resources[0]")));
         assertThat(propertyPaths, hasItem(equalTo("kafka.clusters[0].security.roles[1].rules[0].resources[1]")));
+    }
+
+    @Test
+    void testGlobalProxyResourceTypePassesValidation() {
+        config.setSecurity(new GlobalSecurityConfigBuilder()
+                .addNewRole()
+                    .withName("proxy-viewer")
+                    .addNewRule()
+                        .withResources(ResourceTypes.Global.PROXIES.value())
+                        .withPrivileges(Privilege.LIST, Privilege.GET)
+                    .endRule()
+                .endRole()
+            .build());
+
+        var violations = validator.validate(config);
+        assertTrue(violations.isEmpty(), () -> String.valueOf(violations));
+    }
+
+    @Test
+    void testProxyResourceTypeAtKafkaLevelFailsValidation() {
+        config.getKafka().getClusters().add(new KafkaClusterConfigBuilder()
+                .withName("kafka1")
+                .withNewSecurity()
+                    .addNewRole()
+                        .withName("proxy-viewer")
+                        .addNewRule()
+                            .withResources(ResourceTypes.Global.PROXIES.value())
+                            .withPrivileges(Privilege.LIST)
+                        .endRule()
+                    .endRole()
+                .endSecurity()
+            .build());
+
+        var violations = validator.validate(config);
+        assertEquals(1, violations.size(), () -> String.valueOf(violations));
+
+        var violation = violations.iterator().next();
+        assertEquals("Invalid resource", violation.getMessage());
+        assertEquals("kafka.clusters[0].security.roles[0].rules[0].resources[0]",
+                violation.getPropertyPath().toString());
     }
 }

@@ -43,3 +43,6 @@ spec:
 * `kafkaClusters.kind` specifies that the cluster is a Kroxylicious virtual Kafka cluster.
 * `kafkaClusters.namespace` specifies the namespace where the `VirtualKafkaCluster` resource is deployed.
 * `kafkaClusters.properties.values` specifies Kafka client connection properties, such as the bootstrap server address.
+
+The console can also discover the `KafkaProxy` resources that serve virtual clusters.
+See xref:ref-kafka-proxy-autodiscovery-{context}[Discovering Kafka proxies].

@@ -60,6 +60,7 @@ import io.streamshub.console.api.v1alpha1.status.Condition.Reasons;
 import io.streamshub.console.api.v1alpha1.status.Condition.Types;
 import io.streamshub.console.api.v1alpha1.status.ConditionBuilder;
 import io.streamshub.console.api.v1alpha1.status.ConsoleStatus;
+import io.streamshub.console.config.AutodiscoveryConfigBuilder;
 import io.streamshub.console.config.ClusterKind;
 import io.streamshub.console.config.ConsoleConfig;
 import io.streamshub.console.config.KafkaClusterConfig;
@@ -643,6 +644,7 @@ public class ConfigurationProcessor extends BaseVirtualResource {
         addMetricsSources(primary, config, context);
         addSchemaRegistries(primary, config);
         addKafkaConnectClusters(primary, config);
+        addAutodiscovery(primary, config);
 
         for (var kafkaRef : primary.getSpec().getKafkaClusters()) {
             if (kafkaUserAccessDenied(context, kafkaRef)) {
@@ -662,9 +664,11 @@ public class ConfigurationProcessor extends BaseVirtualResource {
         var kafkaClusters = config.getKafka().getClusters();
 
         if (!kafkaClusters.isEmpty()) {
-            // Enable the Kubernetes client when any added Kafka or Connect cluster is in a namespace, regardless of list order
+            // Enable the Kubernetes client when any added Kafka or Connect cluster is in a namespace,
+            // or when autodiscovery needs it, regardless of list order
             config.getKubernetes().setEnabled(
-                    kafkaClusters.stream().anyMatch(KafkaClusterConfig::hasNamespace)
+                    config.getAutodiscovery().isEnabled()
+                    || kafkaClusters.stream().anyMatch(KafkaClusterConfig::hasNamespace)
                     || config.getKafkaConnectClusters().stream().anyMatch(KafkaConnectConfig::hasNamespace));
         }
 
@@ -964,6 +968,18 @@ public class ConfigurationProcessor extends BaseVirtualResource {
 
             config.getSchemaRegistries().add(registryConfig);
         }
+    }
+
+    private void addAutodiscovery(Console primary, ConsoleConfig config) {
+        var autodiscovery = primary.getSpec().getAutodiscovery();
+
+        if (autodiscovery == null) {
+            return;
+        }
+
+        config.setAutodiscovery(new AutodiscoveryConfigBuilder()
+                .withNamespaces(coalesce(autodiscovery.getNamespaces(), Collections::emptyList))
+                .build());
     }
 
     private boolean addAuthentication(Authentication authn, Authenticated authenticated, String name) {
