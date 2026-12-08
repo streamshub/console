@@ -137,9 +137,9 @@ class KroxyliciousResourceServiceTest {
     void testDeserializationErrorsAreNotRetried() {
         var cause = InvalidFormatException.from(null, "unknown enum value", "Unknown", Object.class);
 
-        assertFalse(service.retryAfterException("ns1", new AtomicBoolean(), new RuntimeException(cause)));
+        assertFalse(service.retryAfterException("ns1", false, new AtomicBoolean(), new RuntimeException(cause)));
         // fabric8 surfaces watch parse failures as a WatcherException; the cause must still be treated as terminal
-        assertFalse(service.retryAfterException("ns1", new AtomicBoolean(),
+        assertFalse(service.retryAfterException("ns1", false, new AtomicBoolean(),
                 new WatcherException("watch failed", cause)));
     }
 
@@ -147,11 +147,22 @@ class KroxyliciousResourceServiceTest {
     void testRepeatedFailuresWarnOnlyOnce() {
         AtomicBoolean failureLogged = new AtomicBoolean();
 
-        service.retryAfterException("ns1", failureLogged, new KubernetesClientException("forbidden"));
-        service.retryAfterException("ns1", failureLogged, new KubernetesClientException("forbidden"));
-        service.retryAfterException("ns1", failureLogged, new KubernetesClientException("forbidden"));
+        service.retryAfterException("ns1", false, failureLogged, new KubernetesClientException("forbidden"));
+        service.retryAfterException("ns1", false, failureLogged, new KubernetesClientException("forbidden"));
+        service.retryAfterException("ns1", false, failureLogged, new KubernetesClientException("forbidden"));
 
         verify(logger, times(1)).warnf(anyString(), eq("ns1"), eq("forbidden"));
+        verify(logger, times(2)).debugf(anyString(), eq("ns1"), eq("forbidden"));
+    }
+
+    @Test
+    void testPostStartFailuresAreLoggedAtDebugNotWarn() {
+        AtomicBoolean failureLogged = new AtomicBoolean();
+
+        service.retryAfterException("ns1", true, failureLogged, new KubernetesClientException("forbidden"));
+        service.retryAfterException("ns1", true, failureLogged, new KubernetesClientException("forbidden"));
+
+        verify(logger, never()).warnf(anyString(), any(), any());
         verify(logger, times(2)).debugf(anyString(), eq("ns1"), eq("forbidden"));
     }
 

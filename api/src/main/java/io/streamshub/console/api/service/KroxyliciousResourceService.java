@@ -71,13 +71,13 @@ public class KroxyliciousResourceService {
         }
 
         SharedIndexInformer<KafkaProxy> informer = resources.runnableInformer(0);
-        // Log our first failure at WARN and later retries at debug. fabric8's Reflector also
-        // logs a WARN on every retry, so this only avoids duplicating our namespace-specific
-        // message, not all retry noise.
-        // The flag is reset when a startup that had failed finally succeeds.
+        // Warn once for a startup failure (for example, a missing CRD or RBAC), then log
+        // subsequent startup retries at debug. Post-start failures are logged at debug only;
+        // fabric8's Reflector already logs a WARN on every retry. The flag is reset when a
+        // startup that had failed finally succeeds.
         AtomicBoolean failureLogged = new AtomicBoolean(false);
 
-        informer.exceptionHandler((isStarted, t) -> retryAfterException(ns, failureLogged, t));
+        informer.exceptionHandler((isStarted, t) -> retryAfterException(ns, isStarted, failureLogged, t));
 
         informer.stopped().whenComplete((v, t) -> {
             if (t != null) {
@@ -94,18 +94,18 @@ public class KroxyliciousResourceService {
         return informer;
     }
 
-    boolean retryAfterException(String ns, AtomicBoolean failureLogged, Throwable t) {
+    boolean retryAfterException(String ns, boolean isStarted, AtomicBoolean failureLogged, Throwable t) {
         if (ExceptionHandler.isDeserializationException(t)) {
             return false;
         }
 
         String message = RootCause.of(t).orElse(t).getMessage();
 
-        if (failureLogged.compareAndSet(false, true)) {
+        if (!isStarted && failureLogged.compareAndSet(false, true)) {
             logger.warnf("KafkaProxy informer for namespace '%s' failed, retrying in the background: %s",
                     ns, message);
         } else {
-            logger.debugf("KafkaProxy informer for namespace '%s' failed again, retrying: %s", ns, message);
+            logger.debugf("KafkaProxy informer for namespace '%s' failed, retrying: %s", ns, message);
         }
 
         return true;
