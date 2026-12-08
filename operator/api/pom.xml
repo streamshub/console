@@ -6,7 +6,7 @@
     <parent>
         <groupId>io.streamshub</groupId>
         <artifactId>console-operator-parent</artifactId>
-        <version>0.15.0</version>
+        <version>0.15.1-SNAPSHOT</version>
     </parent>
 
     <artifactId>console-operator-api</artifactId>
@@ -37,7 +37,7 @@
         <connection>${scm.connection}</connection>
         <developerConnection>${scm.developerConnection}</developerConnection>
         <url>${scm.url}</url>
-        <tag>0.15.0</tag>
+        <tag>HEAD</tag>
     </scm>
 
     <distributionManagement>
