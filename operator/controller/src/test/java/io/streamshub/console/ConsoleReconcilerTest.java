@@ -1039,6 +1039,63 @@ class ConsoleReconcilerTest extends ConsoleReconcilerTestBase {
     }
 
     @Test
+    void testConsoleReconciliationEnablesKubernetesWhenConnectClusterHasNamespace() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                    // Strimzi-managed Connect cluster running against an externally hosted Kafka cluster
+                    .addNewKafkaConnectCluster()
+                        .withName("example-connect-cluster")
+                        .withNamespace("ns1")
+                        .withUrl("http://example-connect-cluster.example.com")
+                        .withMirrorMaker(false)
+                        .withKafkaClusters("external-cluster")
+                    .endKafkaConnectCluster()
+                    .addNewKafkaCluster()
+                        .withName("external-cluster")
+                        .withNewProperties()
+                            .addNewValue()
+                                .withName(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG)
+                                .withValue("external-bootstrap.example.com:9092")
+                            .endValue()
+                        .endProperties()
+                    .endKafkaCluster()
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertConsoleConfig(consoleConfig -> {
+            assertEquals(1, consoleConfig.getKafkaConnectClusters().size());
+            assertTrue(consoleConfig.getKubernetes().isEnabled());
+        });
+    }
+
+    @Test
+    void testConsoleReconciliationKeepsKubernetesDefaultWithNoKafkaClusters() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertConsoleConfig(consoleConfig -> {
+            assertEquals(0, consoleConfig.getKafka().getClusters().size());
+            assertTrue(consoleConfig.getKubernetes().isEnabled());
+        });
+    }
+
+    @Test
     void testConsoleReconciliationWithSchemaRegistryUrl() {
         Console consoleCR = new ConsoleBuilder()
                 .withMetadata(new ObjectMetaBuilder()
