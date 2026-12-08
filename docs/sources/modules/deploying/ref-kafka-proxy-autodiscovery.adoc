@@ -126,12 +126,11 @@ Restart the console after resolving the problem.
 
 == Authorizing access to proxies
 
-Discovered proxies are protected by the global `kafkaproxies` resource type.
-Define `kafkaproxies` rules in `security.roles`, not in `kafkaClusters[].security.roles`, and map users to the role in `security.subjects`.
+Discovered proxies use the global `kafkaproxies` resource type.
+Add a `kafkaproxies` rule to `security.roles` and map users to the role in `security.subjects`.
+The example keeps a `kafkas` rule so the home page and cluster views remain available once roles are configured.
 
-Authorization is default-deny when any role is defined.
-Until a rule grants `LIST` or `GET`, the corresponding operation returns 403.
-Keep a `kafkas` rule as well if users also need the home page and cluster views.
+For the resource-name forms, default-deny behaviour and the `resources: ["*"]` trap, see xref:ref-authentication-options-{context}[Securing access to the console and Kafka clusters].
 
 .Example Console configuration with autodiscovery and read-only proxy access
 [source,yaml]
@@ -174,8 +173,6 @@ spec:
 
 * `spec.autodiscovery.namespaces` enables discovery for the proxy namespace.
 * `security.subjects` maps users to the role.
-
-For the `<namespace>/<proxy-name>` resource-name forms and the namespace prefix warning, see xref:ref-authentication-options-{context}[Securing access to the console and Kafka clusters].
 
 == Verifying discovery
 
