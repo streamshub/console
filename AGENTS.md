@@ -72,7 +72,7 @@ Project policy disallows `@author` in Javadoc (hard to maintain).
 
 **Multi-module Maven project:**
 - `common/` - Shared config models
-- `api/` - Quarkus REST API (Java 21) with integrated React UI via Quinoa
+- `api/` - Quarkus REST API (Java 25) with integrated React UI via Quinoa
 - `api/src/main/webui/` - React + Vite frontend (PatternFly React components)
 - `operator/` - Kubernetes operator (Quarkus Operator SDK)
 - `systemtests/` - Integration tests
