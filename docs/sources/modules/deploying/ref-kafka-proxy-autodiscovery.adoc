@@ -81,7 +81,8 @@ Autodiscovery is a global option.
 
 Autodiscovery requires the console Kubernetes client, which is enabled by setting `kubernetes.enabled` to `true` in the console configuration file.
 This is the default.
-The `Console` custom resource has no equivalent property; for operator-managed consoles, the operator determines whether the Kubernetes client is enabled from the configured Kafka clusters.
+The `Console` custom resource has no equivalent property.
+For operator-managed consoles, the operator enables the Kubernetes client when a configured Kafka or Connect cluster has a namespace, or when autodiscovery is enabled.
 The console watches for `KafkaProxy` resources only while the Kubernetes client is enabled.
 If the client is disabled, autodiscovery has no effect.
 

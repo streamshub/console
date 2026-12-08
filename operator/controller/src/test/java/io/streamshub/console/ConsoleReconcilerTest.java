@@ -1039,6 +1039,40 @@ class ConsoleReconcilerTest extends ConsoleReconcilerTestBase {
     }
 
     @Test
+    void testConsoleReconciliationEnablesKubernetesForAutodiscoveryWithExternalCluster() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                    .withNewAutodiscovery()
+                        .withNamespaces("ns1")
+                    .endAutodiscovery()
+                    // No Kafka cluster has a namespace, so autodiscovery alone must keep the client enabled
+                    .addNewKafkaCluster()
+                        .withName("external-cluster")
+                        .withNewProperties()
+                            .addNewValue()
+                                .withName(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG)
+                                .withValue("external-bootstrap.example.com:9092")
+                            .endValue()
+                        .endProperties()
+                    .endKafkaCluster()
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        assertConsoleConfig(consoleConfig -> {
+            assertTrue(consoleConfig.getAutodiscovery().isEnabled());
+            assertEquals(List.of("ns1"), consoleConfig.getAutodiscovery().getNamespaces());
+            assertTrue(consoleConfig.getKubernetes().isEnabled());
+        });
+    }
+
+    @Test
     void testConsoleReconciliationEnablesKubernetesWhenConnectClusterHasNamespace() {
         Console consoleCR = new ConsoleBuilder()
                 .withMetadata(new ObjectMetaBuilder()

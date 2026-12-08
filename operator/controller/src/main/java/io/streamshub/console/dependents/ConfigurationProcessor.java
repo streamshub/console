@@ -664,9 +664,11 @@ public class ConfigurationProcessor extends BaseVirtualResource {
         var kafkaClusters = config.getKafka().getClusters();
 
         if (!kafkaClusters.isEmpty()) {
-            // Enable the Kubernetes client when any added Kafka or Connect cluster is in a namespace, regardless of list order
+            // Enable the Kubernetes client when any added Kafka or Connect cluster is in a namespace,
+            // or when autodiscovery needs it, regardless of list order
             config.getKubernetes().setEnabled(
-                    kafkaClusters.stream().anyMatch(KafkaClusterConfig::hasNamespace)
+                    config.getAutodiscovery().isEnabled()
+                    || kafkaClusters.stream().anyMatch(KafkaClusterConfig::hasNamespace)
                     || config.getKafkaConnectClusters().stream().anyMatch(KafkaConnectConfig::hasNamespace));
         }
 
