@@ -5,4 +5,4 @@ package: streamshub-console-operator
 properties: []
 entries:
   - name: streamshub-console-operator.v0.15.0-snapshot
-    replaces: streamshub-console-operator.v0.14.2
+    replaces: streamshub-console-operator.v0.14.3
