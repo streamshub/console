@@ -17,6 +17,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusTest
 @TestProfile(KafkaUserSecretAccessReviewRemovedTest.Profile.class)
@@ -52,6 +53,7 @@ class KafkaUserSecretAccessReviewRemovedTest extends KafkaUserSecretAccessReview
 
         assertConsoleConfig(consoleConfig -> {
             assertEquals(0, consoleConfig.getKafka().getClusters().size(), () -> "Cluster list should be empty when SAR is denied");
+            assertTrue(consoleConfig.getKubernetes().isEnabled(), () -> "Kubernetes client should keep its default when all clusters are denied");
         });
     }
 }
