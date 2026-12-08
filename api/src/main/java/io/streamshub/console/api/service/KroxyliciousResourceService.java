@@ -71,7 +71,9 @@ public class KroxyliciousResourceService {
         }
 
         SharedIndexInformer<KafkaProxy> informer = resources.runnableInformer(0);
-        // Warn on the first failure and log later retries at debug, so a long outage does not flood the log.
+        // Log our first failure at WARN and later retries at debug. fabric8's Reflector also
+        // logs a WARN on every retry, so this only avoids duplicating our namespace-specific
+        // message, not all retry noise.
         // The flag is reset when a startup that had failed finally succeeds.
         AtomicBoolean failureLogged = new AtomicBoolean(false);
 
