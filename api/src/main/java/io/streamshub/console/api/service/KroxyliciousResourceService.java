@@ -81,7 +81,7 @@ public class KroxyliciousResourceService {
 
         informer.stopped().whenComplete((v, t) -> {
             if (t != null) {
-                logger.errorf(t, "KafkaProxy informer for namespace '%s' stopped, proxy data will be stale", ns);
+                logger.errorf(t, "KafkaProxy informer for namespace '%s' stopped, proxy data may be stale or empty", ns);
             }
         });
 
