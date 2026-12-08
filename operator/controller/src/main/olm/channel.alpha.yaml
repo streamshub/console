@@ -67,13 +67,23 @@ entries:
     replaces: streamshub-console-operator.v0.12.4
   - name: streamshub-console-operator.v0.12.6
     replaces: streamshub-console-operator.v0.12.5
-  - name: streamshub-console-operator.v0.13.0
+  - name: streamshub-console-operator.v0.12.7
     replaces: streamshub-console-operator.v0.12.6
+  - name: streamshub-console-operator.v0.12.8
+    replaces: streamshub-console-operator.v0.12.7
+  - name: streamshub-console-operator.v0.12.9
+    replaces: streamshub-console-operator.v0.12.8
+  - name: streamshub-console-operator.v0.12.10
+    replaces: streamshub-console-operator.v0.12.9
+  - name: streamshub-console-operator.v0.13.0
+    replaces: streamshub-console-operator.v0.12.10
   - name: streamshub-console-operator.v0.14.0
     replaces: streamshub-console-operator.v0.13.0
   - name: streamshub-console-operator.v0.14.1
     replaces: streamshub-console-operator.v0.14.0
   - name: streamshub-console-operator.v0.14.2
     replaces: streamshub-console-operator.v0.14.1
-  - name: streamshub-console-operator.v0.15.0-snapshot
+  - name: streamshub-console-operator.v0.14.3
     replaces: streamshub-console-operator.v0.14.2
+  - name: streamshub-console-operator.v0.15.0-snapshot
+    replaces: streamshub-console-operator.v0.14.3
