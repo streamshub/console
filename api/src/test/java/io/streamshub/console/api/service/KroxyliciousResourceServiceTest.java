@@ -14,6 +14,7 @@ import io.streamshub.console.config.ConsoleConfig;
 import io.fabric8.kubernetes.api.model.KubernetesResourceList;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientException;
+import io.fabric8.kubernetes.client.WatcherException;
 import io.fabric8.kubernetes.client.dsl.MixedOperation;
 import io.fabric8.kubernetes.client.dsl.Resource;
 import io.fabric8.kubernetes.client.informers.ExceptionHandler;
@@ -128,6 +129,8 @@ class KroxyliciousResourceServiceTest {
         assertTrue(handler.getValue().retryAfterException(false, new KubernetesClientException("not found")));
         // Post-start failures other than deserialization errors are retried too
         assertTrue(handler.getValue().retryAfterException(true, new KubernetesClientException("forbidden")));
+        // fabric8's default handler does not retry WatcherException; ours must, so a watch/RBAC failure recovers
+        assertTrue(handler.getValue().retryAfterException(true, new WatcherException("watch failed")));
     }
 
     @Test
@@ -135,6 +138,9 @@ class KroxyliciousResourceServiceTest {
         var cause = InvalidFormatException.from(null, "unknown enum value", "Unknown", Object.class);
 
         assertFalse(service.retryAfterException("ns1", new AtomicBoolean(), new RuntimeException(cause)));
+        // fabric8 surfaces watch parse failures as a WatcherException; the cause must still be treated as terminal
+        assertFalse(service.retryAfterException("ns1", new AtomicBoolean(),
+                new WatcherException("watch failed", cause)));
     }
 
     @Test
