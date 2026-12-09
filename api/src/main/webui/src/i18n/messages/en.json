@@ -152,8 +152,9 @@
       "noPlugins": "No plugins found"
     },
     "clusterType": "Cluster type",
+    "clusterTypeTooltip": "Cluster can either be a standard kafka cluster, or a virtual cluster maanged by a proxy.",
     "kroxyliciousProxy": "Kroxylicious proxy",
-    "kroxyliciousProxyTooltip": "Virtual clusters are managed by a kroxylicious deployment which is shown here, select the deployment link to view its configuration",
+    "kroxyliciousProxyTooltip": "Virtual clusters are managed by a kroxylicious proxy, which is shown here, select the deployment link to view its configuration",
     "clusterCardTitle": "Clusters",
     "kafkaClusterCount": "{{count}} Connected Kafka cluster",
     "virtualClusterCount": "{{count}} connected virtual cluster",

@@ -151,7 +151,16 @@ export function ClustersDataView({
         },
       },
       { cell: t("kafka.version"), props: { width: 10 } },
-      { cell: t("kafka.clusterType") },
+      {
+        cell: (
+          <>
+            {t("kafka.clusterType")}{" "}
+            <Tooltip content={t("kafka.clusterTypeTooltip")}>
+              <HelpIcon />
+            </Tooltip>
+          </>
+        ),
+      },
       ...(showKroxyColumn
         ? [
             {
