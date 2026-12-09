@@ -823,6 +823,14 @@
     "reconciliation_paused": "Reconciliation paused",
     "resume_reconciliation": "Resume Reconciliation"
   },
+  "filterCard": {
+    "activeFilters": "Active filters",
+    "activeFiltersTooltip": "Virtual clusters can have filters which apply some logic or transformation to kafka protocol messages. Filters running in this virtual cluster are listed here.",
+    "activeFiltersdescription": "filters running in this virtual clusters are listed here in the order they are applied",
+    "noFilters": "There are no filters running in this Virtual cluster",
+    "learnMore": "Learn more about filters",
+    "learnMoreLink": "https://kroxylicious.io/documentation/0.25.1/html/kroxylicious-proxy/#assembly-built-in-filters-proxy"
+  },
   "ClusterCard": {
     "Kafka_cluster_details": "Kafka cluster details",
     "online_brokers": "Online brokers",
