@@ -53,6 +53,11 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
+          mvn-repositories: |
+            gcs:https://maven-central.storage-download.googleapis.com/maven2/:false
+          mvn-plugin-repositories: |
+            gcs:https://maven-central.storage-download.googleapis.com/maven2/:false
+          mvn-repositories-prioritize-central: false
           server-id: central # Value of the <publishingServerId> in operator/api/pom.xml
           server-username: MAVEN_CENTRAL_USERNAME # env variable for username in deploy
           server-password: MAVEN_CENTRAL_PASSWORD # env variable for token in deploy
