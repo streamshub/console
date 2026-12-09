@@ -25,6 +25,7 @@ import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.fabric8.kubernetes.client.informers.ResourceEventHandler;
 import io.fabric8.kubernetes.client.informers.SharedIndexInformer;
 import io.kroxylicious.kubernetes.api.v1alpha1.KafkaProxy;
+import io.kroxylicious.kubernetes.api.v1alpha1.VirtualKafkaCluster;
 import io.strimzi.api.kafka.model.kafka.Kafka;
 import io.strimzi.api.kafka.model.nodepool.KafkaNodePool;
 import io.strimzi.api.kafka.model.topic.KafkaTopic;
@@ -55,6 +56,17 @@ public class InformerFactory {
     @Named("KafkaProxyInformers")
     List<SharedIndexInformer<KafkaProxy>> kafkaProxyInformers = List.of();
 
+    /**
+     * Like the Kafka informer producer above, this field is reassigned during startup and
+     * the produced Holder is created by CDI lazily on first access, which happens after
+     * startup for the request-time consumers, so they observe the informer assigned in
+     * onStartup.
+     */
+    @Produces
+    @ApplicationScoped
+    @Named("VirtualKafkaClusterInformer")
+    Holder<SharedIndexInformer<VirtualKafkaCluster>> virtualKafkaClusterInformer = Holder.empty();
+
     @Produces
     @ApplicationScoped
     @Named("KafkaNodePools")
@@ -81,6 +93,14 @@ public class InformerFactory {
                 kafkaInformer = Holder.of(strimziService.informKafkas());
             } catch (KubernetesClientException e) {
                 LOGGER.warnf("Failed to create Strimzi Kafka informer: %s", e.getMessage());
+            }
+
+            try {
+                kroxyliciousService.informVirtualKafkaClusters()
+                        .ifPresent(informer -> virtualKafkaClusterInformer = Holder.of(informer));
+            } catch (KubernetesClientException e) {
+                LOGGER.warnf("Failed to create Kroxylicious VirtualKafkaCluster informer: %s",
+                        RootCause.of(e).orElse(e).getMessage());
             }
 
             try {
@@ -115,6 +135,11 @@ public class InformerFactory {
     void disposeKafkaProxyInformers(
             @Disposes @Named("KafkaProxyInformers") List<SharedIndexInformer<KafkaProxy>> informers) {
         informers.forEach(SharedIndexInformer::close);
+    }
+
+    void disposeVirtualKafkaClusterInformer(
+            @Disposes @Named("VirtualKafkaClusterInformer") Holder<SharedIndexInformer<VirtualKafkaCluster>> informer) {
+        informer.ifPresent(SharedIndexInformer::close);
     }
 
     /**
