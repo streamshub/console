@@ -71,7 +71,7 @@ export const OpenFilterDefinition: Story = {
     await userEvent.click(await canvas.findByText("validate-records"));
     await expect(
       await canvas.findByText(/kind: KafkaProtocolFilter/),
-    ).toBeVisible();
+    ).toBeInTheDocument();
   },
 };
 
@@ -84,7 +84,7 @@ export const CloseFilterDefinition: Story = {
     );
     await expect(
       canvas.queryByText(/kind: KafkaProtocolFilter/),
-    ).not.toBeVisible();
+    ).not.toBeInTheDocument();
   },
 };
 

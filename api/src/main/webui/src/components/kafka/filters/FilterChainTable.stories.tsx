@@ -55,17 +55,26 @@ export const Outbound: Story = {
 export const TypeLabels: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Matches the English text or the raw i18n key, so it works with or without i18n loaded
+
     await expect(
-      await canvas.findByText(/record ?validation/i),
+      await canvas.findByText("Record Validation", {
+        selector: ".pf-v6-c-label__text",
+      }),
     ).toBeInTheDocument();
+
     await expect(
-      canvas.getByText(/oauth ?bearer ?validation/i),
+      canvas.getByText("Oauth Bearer validation", {
+        selector: ".pf-v6-c-label__text",
+      }),
     ).toBeInTheDocument();
-    await expect(canvas.getByText(/record ?encryption/i)).toBeInTheDocument();
+
+    await expect(
+      canvas.getByText("Record Encryption", {
+        selector: ".pf-v6-c-label__text",
+      }),
+    ).toBeInTheDocument();
   },
 };
-
 export const SelectRow: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);

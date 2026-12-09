@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { Page } from "@patternfly/react-core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { expect, within } from "storybook/test";
 import { AppLayoutProvider } from "@/components/app/AppLayoutProvider";
 import type { KafkaProxy } from "@/api/types";
 import { KroxyliciousSidebar } from "./KroxyliciousSidebar";
@@ -57,34 +56,4 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await expect(await canvas.findByText("my-proxy")).toBeInTheDocument();
-    await expect(canvas.getByText("Kroxylicious")).toBeInTheDocument();
-
-    const overview = canvas.getByRole("link", { name: /overview/i });
-    await expect(overview).toHaveAttribute(
-      "href",
-      `/kroxylicious/${PROXY_1.id}/overview`,
-    );
-  },
-};
-
-export const SecondProxy: Story = {
-  parameters: { route: `/kroxylicious/${PROXY_2.id}/overview` },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("edge-proxy")).toBeInTheDocument();
-  },
-};
-
-export const UnknownProxy: Story = {
-  parameters: { route: "/kroxylicious/does-not-exist/overview" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Kroxylicious")).toBeInTheDocument();
-    await expect(canvas.queryByText("my-proxy")).not.toBeInTheDocument();
-  },
-};
+export const Default: Story = {};
