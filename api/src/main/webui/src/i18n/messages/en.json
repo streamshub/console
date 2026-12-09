@@ -953,5 +953,27 @@
   "user": {
     "logout": "Logout",
     "anonymous": "Anonymous"
+  },
+  "filters":{
+    "name": "Filters",
+    "description": "Active filters running in this virtual clusters are shown here, you can view the order of the filters in the chain for both inbound, and outbound, messages",
+    "inboundFilterChain": "Inbound filter chain",
+    "outboundFilterChain": "Outbound filter chain",
+    "columns": {
+      "name": "Name",
+      "description": "Description",
+      "type": "Type"
+    },
+    "type": {
+      "recordValidation": "Record Validation",
+      "oauthBearerValidation": "Oauth Bearer validation",
+      "recordEncryption": "Record Encryption"
+
+    },
+    "noFilters": "No filters",
+    "noFiltersDescription": "There are no filters running in this virtual cluster",
+    "learnMore": "Learn more about filters",
+    "learnMoreLink": "https://kroxylicious.io/documentation/0.25.1/html/kroxylicious-proxy/#assembly-built-in-filters-proxy",
+    "definitionUnavailable": "The definition of this filter could not be loaded."  
   }
 }

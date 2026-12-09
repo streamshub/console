@@ -866,3 +866,9 @@ export interface VirtualClusterGateway {
   bootstrapServers?: string | null;
   tls?: boolean | null; // null/undefined = unknown
 }
+
+export interface ProxyFilter {
+  name: string;   
+  type: string;   
+  manifest?: string
+}
