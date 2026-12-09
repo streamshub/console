@@ -10,7 +10,7 @@ import io.quarkus.test.junit.QuarkusTestProfile;
 /**
  * Minimal profile for tests that only need the Kroxylicious
  * {@code VirtualKafkaCluster} CRD installed in the devservices Kubernetes
- * API — unlike {@link TestPlainProfile}, this does not start Apicurio,
+ * API - unlike {@link TestPlainProfile}, this does not start Apicurio,
  * Keycloak, or a real Kafka broker.
  */
 public class KroxyliciousCrdTestProfile implements QuarkusTestProfile {

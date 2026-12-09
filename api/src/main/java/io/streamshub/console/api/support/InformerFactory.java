@@ -56,6 +56,10 @@ public class InformerFactory {
     @Named("KafkaProxyInformers")
     List<SharedIndexInformer<KafkaProxy>> kafkaProxyInformers = List.of();
 
+    // Like the Kafka informer producer above, this field is reassigned during startup and
+    // the produced Holder is created by CDI lazily on first access, which happens after
+    // startup for the request-time consumers, so they observe the informer assigned in
+    // onStartup
     @Produces
     @ApplicationScoped
     @Named("VirtualKafkaClusterInformer")
@@ -90,9 +94,11 @@ public class InformerFactory {
             }
 
             try {
-                virtualKafkaClusterInformer = Holder.of(kroxyliciousService.informVirtualKafkaClusters());
+                kroxyliciousService.informVirtualKafkaClusters()
+                        .ifPresent(informer -> virtualKafkaClusterInformer = Holder.of(informer));
             } catch (KubernetesClientException e) {
-                LOGGER.warnf("Failed to create Kroxylicious VirtualKafkaCluster informer: %s", e.getMessage());
+                LOGGER.warnf("Failed to create Kroxylicious VirtualKafkaCluster informer: %s",
+                        RootCause.of(e).orElse(e).getMessage());
             }
 
             try {
@@ -127,6 +133,11 @@ public class InformerFactory {
     void disposeKafkaProxyInformers(
             @Disposes @Named("KafkaProxyInformers") List<SharedIndexInformer<KafkaProxy>> informers) {
         informers.forEach(SharedIndexInformer::close);
+    }
+
+    void disposeVirtualKafkaClusterInformer(
+            @Disposes @Named("VirtualKafkaClusterInformer") Holder<SharedIndexInformer<VirtualKafkaCluster>> informer) {
+        informer.ifPresent(SharedIndexInformer::close);
     }
 
     /**

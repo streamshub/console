@@ -262,7 +262,7 @@ public class KafkaClusterService {
         // If kind isn't set - compares it's configured bootstrap with those from real VKC fetched by informer
         // If one address matches, its kind is set to virtualkafkaclusters.kroxylicious.io
         if (config.getKind() == null) {
-            kroxyliciousResourceService.resolveVirtualKafkaCluster(config)
+            kroxyliciousResourceService.resolveVirtualKafkaCluster(kafkaContext)
                     .ifPresent(vkc -> cluster.kind(ClusterKind.KROXYLICIOUS_VIRTUAL_KAFKA_CLUSTER));
         }
 

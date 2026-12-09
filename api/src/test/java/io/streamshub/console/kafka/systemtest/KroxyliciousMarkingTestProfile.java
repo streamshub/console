@@ -13,7 +13,7 @@ import io.quarkus.test.junit.QuarkusTestProfile;
  * statically-configured clusters (one with an explicit {@code kind}, one
  * without) plus the Kroxylicious {@code VirtualKafkaCluster} CRD installed
  * in the devservices Kubernetes API. Unlike {@link TestPlainProfile}, this
- * does not start Apicurio, Keycloak, or a real Kafka broker — this test
+ * does not start Apicurio, Keycloak, or a real Kafka broker - this test
  * doesn't need live broker connectivity, only the configured
  * {@code bootstrap.servers} string and discovered VKC resources.
  */

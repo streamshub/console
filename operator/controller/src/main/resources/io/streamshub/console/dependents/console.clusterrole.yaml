@@ -30,7 +30,9 @@ rules:
     resources:
       - kafkas
       - kafkarebalances
-  # API may read KafkaProxy custom resources for autodiscovery (opt-in via spec.autodiscovery.namespaces)
+  # API may read KafkaProxy custom resources for autodiscovery (opt-in via spec.autodiscovery.namespaces),
+  # and reads VirtualKafkaCluster resources cluster-wide to auto-derive the "virtual" kind of
+  # already-configured Kafka clusters (read-only, surfaces no new resources to users)
   - verbs:
       - get
       - watch
@@ -39,6 +41,7 @@ rules:
       - kroxylicious.io
     resources:
       - kafkaproxies
+      - virtualkafkaclusters
   # API must list pods to obtain the Kafka version annotation set by Strimzi
   - verbs:
       - get
@@ -63,14 +66,3 @@ rules:
       - clusterversions
     resourceNames:
       - version
-  # API reads VirtualKafkaCluster resources cluster-wide to auto-derive the "virtual" kind
-  # of already-configured Kafka cluster - internal + read-only
-  # no new resources are shown to users from this rule alone
-  - verbs:
-      - get
-      - watch
-      - list
-    apiGroups:
-      - kroxylicious.io
-    resources:
-      - virtualkafkaclusters

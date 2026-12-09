@@ -14,11 +14,17 @@ A virtual cluster is a logical Kafka endpoint exposed by the Kroxylicious proxy.
 When configured, virtual clusters appear in the console alongside physical Kafka clusters. 
 Virtual clusters are identified with a *Virtual* label in the cluster selector.
 
-Virtual clusters are defined using the `kafkaClusters.kind` property.
+When the Kubernetes integration is enabled, the console watches `VirtualKafkaCluster` resources in all namespaces.
+A configured Kafka cluster is automatically marked as a virtual cluster when its configured `bootstrap.servers` matches a bootstrap address that a `VirtualKafkaCluster` reports in its status.
+Setting `kafkaClusters.kind` explicitly is therefore optional in that case.
 
 `kafkaClusters.kind`:: Specifies the type of Kafka cluster resource.
-If not specified, the console assumes a Strimzi-managed Kafka cluster (`kafkas.kafka.strimzi.io`).
-Set this property to `virtualkafkaclusters.kroxylicious.io` when configuring a Kroxylicious virtual Kafka cluster.
+If not specified, the console assumes a Strimzi-managed Kafka cluster (`kafkas.kafka.strimzi.io`), unless the cluster is automatically marked as virtual as described above.
+Set this property to `virtualkafkaclusters.kroxylicious.io` when configuring a Kroxylicious virtual Kafka cluster that is *not* automatically marked, for example when:
+
+* the configured `bootstrap.servers` differs textually from the address reported by the `VirtualKafkaCluster` (addresses are compared after normalization: case-insensitive, and `.svc.cluster.local` is treated as equivalent to `.svc`)
+* the virtual cluster is reachable in a different Kubernetes cluster than the console
+* the Kubernetes integration is disabled
 
 .Deploying the console with an example configuration for connecting to a virtual Kafka cluster
 [source,yaml]
@@ -43,6 +49,13 @@ spec:
 * `kafkaClusters.kind` specifies that the cluster is a Kroxylicious virtual Kafka cluster.
 * `kafkaClusters.namespace` specifies the namespace where the `VirtualKafkaCluster` resource is deployed.
 * `kafkaClusters.properties.values` specifies Kafka client connection properties, such as the bootstrap server address.
+
+.Auto-marking notes
+* A `VirtualKafkaCluster` reports the bootstrap addresses of its ingresses in its status only after it has been accepted by the Kroxylicious operator, so a configured cluster may be marked as virtual some time after the virtual cluster is created.
+* For `clusterIP` ingresses, the Kroxylicious operator reports the bootstrap address in its fully-qualified form (`<service>.<namespace>.svc.cluster.local:<port>`). The comparison normalizes `.svc.cluster.local` and `.svc` to the same form, so the configured `bootstrap.servers` may use either. For `loadBalancer` and `route` ingresses, the reported address is derived from the `bootstrapAddress` configured on the `KafkaProxyIngress`.
+* The console checks whether the Kroxylicious API is served by the cluster when the console starts. If Kroxylicious is installed after the console has started, restart the console to enable auto-marking.
+* The console-server service account must be allowed to read `virtualkafkaclusters` resources (see the `kroxylicious.io` rule in the console-server ClusterRole). If Kroxylicious is installed but this permission is missing, the console logs a warning when the `VirtualKafkaCluster` informer first fails and keeps retrying in the background - the permission takes effect without a console restart once it is granted.
+* If the configured `bootstrap.servers` matches more than one `VirtualKafkaCluster`, the console logs a warning naming the candidates and picks the one ordered first by namespace and name. Set `kafkaClusters.kind` explicitly to disambiguate.
 
 The console can also discover the `KafkaProxy` resources that serve virtual clusters.
 See xref:ref-kafka-proxy-autodiscovery-{context}[Discovering Kafka proxies].
