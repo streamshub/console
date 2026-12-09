@@ -56,10 +56,12 @@ public class InformerFactory {
     @Named("KafkaProxyInformers")
     List<SharedIndexInformer<KafkaProxy>> kafkaProxyInformers = List.of();
 
-    // Like the Kafka informer producer above, this field is reassigned during startup and
-    // the produced Holder is created by CDI lazily on first access, which happens after
-    // startup for the request-time consumers, so they observe the informer assigned in
-    // onStartup
+    /**
+     * Like the Kafka informer producer above, this field is reassigned during startup and
+     * the produced Holder is created by CDI lazily on first access, which happens after
+     * startup for the request-time consumers, so they observe the informer assigned in
+     * onStartup.
+     */
     @Produces
     @ApplicationScoped
     @Named("VirtualKafkaClusterInformer")

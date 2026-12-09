@@ -8,6 +8,7 @@ import jakarta.inject.Named;
 
 import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.admin.Admin;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.streamshub.console.api.support.Holder;
@@ -43,22 +44,10 @@ class KroxyliciousResourceServiceIT {
     @Inject
     KroxyliciousResourceService kroxyliciousResourceService;
 
-    @Test
-    void informerPicksUpCreatedVirtualKafkaCluster() {
-        var vkc = new VirtualKafkaClusterBuilder()
-                .withNewMetadata().withName("test-vkc").withNamespace("default").endMetadata()
-                .withNewSpec()
-                    .withNewProxyRef().withName("test-proxy").endProxyRef()
-                    .withNewTargetKafkaServiceRef().withName("test-service").endTargetKafkaServiceRef()
-                    .addNewIngress().withNewIngressRef().withName("test-ingress").endIngressRef().endIngress()
-                .endSpec()
-                .build();
-
-        client.resource(vkc).create();
-
-        await().atMost(Duration.ofSeconds(10)).until(() ->
-                vkcInformer.get().getStore().list().stream()
-                        .anyMatch(v -> Cache.metaNamespaceKeyFunc(v).equals(Cache.metaNamespaceKeyFunc(vkc))));
+    @BeforeEach
+    void cleanUpVirtualKafkaClusters() {
+        client.resources(VirtualKafkaCluster.class).inAnyNamespace().delete();
+        await().atMost(Duration.ofSeconds(10)).until(() -> vkcInformer.get().getStore().list().isEmpty());
     }
 
     @Test
@@ -98,6 +87,8 @@ class KroxyliciousResourceServiceIT {
         await().atMost(Duration.ofSeconds(10)).until(() ->
                 vkcInformer.get().getStore().list().stream()
                         .filter(v -> v.getMetadata().getName().startsWith("ambiguous"))
+                        .filter(v -> v.getStatus() != null && v.getStatus().getIngresses().stream()
+                                .anyMatch(i -> "shared-bootstrap.ns.svc:9092".equals(i.getBootstrapServer())))
                         .count() == 2);
 
         var config = new KafkaClusterConfig();

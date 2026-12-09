@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SequencedMap;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -250,7 +251,7 @@ public class KroxyliciousResourceService {
             String configuredBootstrapServers) {
         // Keyed by namespace/name, so the result is deterministic and the candidate
         // ordered first is picked when the configured addresses match more than one VKC
-        TreeMap<String, VirtualKafkaCluster> candidates = new TreeMap<>();
+        SequencedMap<String, VirtualKafkaCluster> candidates = new TreeMap<>();
 
         for (String address : VirtualKafkaClusterMatcher.configuredBootstrapAddresses(configuredBootstrapServers)) {
             for (VirtualKafkaCluster vkc : informer.getIndexer().byIndex(VirtualKafkaClusterMatcher.BOOTSTRAP_SERVER_INDEX, address)) {
@@ -272,7 +273,7 @@ public class KroxyliciousResourceService {
         return Optional.of(candidates.firstEntry().getValue());
     }
 
-    private void warnAmbiguity(KafkaClusterConfig config, TreeMap<String, VirtualKafkaCluster> candidates) {
+    private void warnAmbiguity(KafkaClusterConfig config, SequencedMap<String, VirtualKafkaCluster> candidates) {
         String candidateKeys = String.join(", ", candidates.keySet());
         String previous = ambiguityState.put(config.clusterKey(), candidateKeys);
 
@@ -281,7 +282,7 @@ public class KroxyliciousResourceService {
         if (!candidateKeys.equals(previous)) {
             logger.warnf("The bootstrap servers of cluster %s match more than one VirtualKafkaCluster (%s),"
                     + " using %s. Set the kind of the cluster explicitly to disambiguate.",
-                    config.clusterKey(), candidateKeys, candidates.firstKey());
+                    config.clusterKey(), candidateKeys, candidates.firstEntry().getKey());
         }
     }
 }
