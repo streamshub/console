@@ -4,10 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 import io.streamshub.console.api.v1alpha1.Console;
 import io.streamshub.console.dependents.conditions.DexPrecondition;
 import io.streamshub.console.dependents.conditions.NetworkPolicyPrecondition;
+import io.streamshub.console.dependents.support.ConfigSupport;
 
 import io.fabric8.kubernetes.api.model.networking.v1.NetworkPolicy;
 import io.fabric8.kubernetes.api.model.networking.v1.NetworkPolicyBuilder;
@@ -25,6 +27,9 @@ import io.javaoperatorsdk.operator.processing.dependent.workflow.Condition;
 public class DexNetworkPolicy extends BaseNetworkPolicy {
 
     public static final String NAME = "dex-network-policy";
+
+    @Inject
+    DexDeployment deployment;
 
     public DexNetworkPolicy() {
         super(NAME);
@@ -50,8 +55,7 @@ public class DexNetworkPolicy extends BaseNetworkPolicy {
             .endMetadata()
             .withNewSpec()
                 .withNewPodSelector()
-                    .addToMatchLabels("app.kubernetes.io/name", "dex")
-                    .addToMatchLabels("app.kubernetes.io/instance", primary.getMetadata().getName())
+                    .addToMatchLabels(INSTANCE_LABEL, deployment.instanceName(primary))
                 .endPodSelector()
                 .withPolicyTypes("Ingress")
                 .withIngress(ingressRule)
@@ -66,7 +70,8 @@ public class DexNetworkPolicy extends BaseNetworkPolicy {
         @Override
         public boolean isMet(DependentResource<NetworkPolicy, Console> dependentResource, Console primary, Context<Console> context) {
             return DEX.isMet(dependentResource, primary, context)
-                    && NETWORK_POLICY.isMet(dependentResource, primary, context);
+                    && NETWORK_POLICY.isMet(dependentResource, primary, context)
+                    && ConfigSupport.networkPolicyEdgeSourceKnown(primary, context);
         }
     }
 }
