@@ -1,5 +1,7 @@
 package io.streamshub.console.api.v1alpha1.spec.security;
 
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.streamshub.console.api.v1alpha1.spec.TrustStore;
 import io.streamshub.console.api.v1alpha1.spec.Value;
@@ -23,6 +25,19 @@ public class Oidc {
             TLS certificates signed by an unknown CA.
             """)
     private TrustStore trustStore;
+
+    @JsonPropertyDescription("""
+            TLS protocols (e.g. `TLSv1.3`) enabled for connections to the OIDC \
+            provider. When not set, the protocols from `spec.clientTls` are used.
+            """)
+    private List<String> protocols;
+
+    @JsonPropertyDescription("""
+            TLS named groups (key exchange schemes, e.g. `X25519MLKEM768`) enabled for \
+            connections to the OIDC provider. When not set, the named groups from \
+            `spec.clientTls` are used.
+            """)
+    private List<String> namedGroups;
 
     @JsonPropertyDescription("""
             Whether Proof Key for Code Exchange (PKCE) is required. PKCE \
@@ -78,6 +93,22 @@ public class Oidc {
 
     public void setTrustStore(TrustStore trustStore) {
         this.trustStore = trustStore;
+    }
+
+    public List<String> getProtocols() {
+        return protocols;
+    }
+
+    public void setProtocols(List<String> protocols) {
+        this.protocols = protocols;
+    }
+
+    public List<String> getNamedGroups() {
+        return namedGroups;
+    }
+
+    public void setNamedGroups(List<String> namedGroups) {
+        this.namedGroups = namedGroups;
     }
 
     public Boolean isPkceRequired() {

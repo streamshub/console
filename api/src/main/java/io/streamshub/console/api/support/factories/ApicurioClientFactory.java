@@ -7,6 +7,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import javax.net.ssl.SSLParameters;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
@@ -88,6 +90,20 @@ public class ApicurioClientFactory {
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 }
+
+                // The SSLContext carries only the trust managers, the protocols and
+                // named groups must be set on the SSLParameters
+                var sslOptions = tlsConfig.getSSLOptions();
+                var sslParameters = new SSLParameters();
+                sslParameters.setProtocols(sslOptions.getEnabledSecureTransportProtocols().toArray(String[]::new));
+
+                var namedGroups = sslOptions.getKeyExchangeGroups();
+
+                if (namedGroups != null && !namedGroups.isEmpty()) {
+                    sslParameters.setNamedGroups(namedGroups.toArray(String[]::new));
+                }
+
+                clientBuilder.sslParameters(sslParameters);
             });
 
         return clientBuilder;

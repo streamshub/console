@@ -37,6 +37,10 @@ public class KafkaConnectConfig implements Authenticated, Trustable {
     @Valid
     private TrustStoreConfig trustStore;
 
+    private List<@NotBlank String> protocols;
+
+    private List<@NotBlank String> namedGroups;
+
     @NotEmpty(message = "Kafka Connect `kafkaClusters` must contain at least 1 entry")
     private List<@NotBlank String> kafkaClusters = new ArrayList<>();
 
@@ -99,6 +103,24 @@ public class KafkaConnectConfig implements Authenticated, Trustable {
 
     public void setTrustStore(TrustStoreConfig trustStore) {
         this.trustStore = trustStore;
+    }
+
+    @Override
+    public List<String> getProtocols() {
+        return protocols;
+    }
+
+    public void setProtocols(List<String> protocols) {
+        this.protocols = protocols;
+    }
+
+    @Override
+    public List<String> getNamedGroups() {
+        return namedGroups;
+    }
+
+    public void setNamedGroups(List<String> namedGroups) {
+        this.namedGroups = namedGroups;
     }
 
     public List<String> getKafkaClusters() {

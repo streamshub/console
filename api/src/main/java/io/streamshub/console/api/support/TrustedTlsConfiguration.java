@@ -4,10 +4,11 @@ import java.nio.file.Path;
 import java.security.KeyStore;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
@@ -29,6 +30,7 @@ import io.quarkus.tls.runtime.config.PqcEnforcementPolicy;
 import io.quarkus.tls.runtime.config.SslEngineType;
 import io.quarkus.tls.runtime.config.TrustStoreCredentialProviderConfig;
 import io.vertx.core.Vertx;
+import io.vertx.core.net.SSLOptions;
 import io.vertx.core.net.TrustOptions;
 
 /**
@@ -41,23 +43,46 @@ import io.vertx.core.net.TrustOptions;
  * console configuration YAML and registered with the Quarkus
  * {@link io.quarkus.tls.TlsConfigurationRegistry TlsConfigurationRegistry} at
  * runtime.
+ * <p>
+ * The trust store is optional. When it is omitted, the JVM default trust
+ * managers are used. The enabled protocols and named groups (key exchange
+ * schemes) are optional as well, defaulting to {@code TLSv1.3} and
+ * {@code TLSv1.2} with the JVM default named groups.
  */
 class TrustedTlsConfiguration extends BaseTlsConfiguration {
+
+    static final Set<String> DEFAULT_PROTOCOLS = Set.of("TLSv1.3", "TLSv1.2");
 
     private final Vertx vertx;
     private final TrustOptions trustOptions;
     private final KeyStore trustStore;
+    private final BucketConfig bucketConfig;
 
-    public TrustedTlsConfiguration(String name, Vertx vertx, TrustStoreConfig config) {
+    /**
+     * @param name        name of the TLS configuration in the registry
+     * @param vertx       Vert.x instance used to load the trust store
+     * @param config      trust store configuration, may be {@code null}
+     * @param protocols   enabled TLS protocols, may be {@code null} or empty
+     * @param namedGroups enabled TLS named groups, may be {@code null} or empty
+     */
+    public TrustedTlsConfiguration(String name, Vertx vertx, TrustStoreConfig config,
+            List<String> protocols, List<String> namedGroups) {
         this.vertx = vertx;
-        var trustStoreResult = load(name, vertx, config);
-        Objects.requireNonNull(trustStoreResult, "trustStoreResult is unexpectedly null");
-        trustOptions = trustStoreResult.options;
-        trustStore = trustStoreResult.trustStore;
+        this.bucketConfig = new BucketConfig(config, protocols, namedGroups);
+
+        var trustStoreResult = load(name, vertx);
+
+        if (trustStoreResult != null) {
+            trustOptions = trustStoreResult.options;
+            trustStore = trustStoreResult.trustStore;
+        } else {
+            trustOptions = null;
+            trustStore = null;
+        }
     }
 
-    TrustStoreAndTrustOptions load(String name, Vertx vertx, TrustStoreConfig config) {
-        return CertificateRecorder.getTrustStore(new BucketConfig(config), vertx, name);
+    TrustStoreAndTrustOptions load(String name, Vertx vertx) {
+        return CertificateRecorder.getTrustStore(bucketConfig, vertx, name);
     }
 
     @Override
@@ -71,9 +96,36 @@ class TrustedTlsConfiguration extends BaseTlsConfiguration {
     }
 
     @Override
+    public synchronized SSLOptions getSSLOptions() {
+        SSLOptions options = new SSLOptions();
+        options.setTrustOptions(trustOptions);
+        options.setUseAlpn(bucketConfig.alpn());
+        options.setSslHandshakeTimeoutUnit(TimeUnit.SECONDS);
+        options.setSslHandshakeTimeout(bucketConfig.handshakeTimeout().toSeconds());
+        options.setEnabledSecureTransportProtocols(bucketConfig.protocols());
+        bucketConfig.keyExchangeGroups().ifPresent(options::setKeyExchangeGroups);
+        options.setPqcEnforcementPolicy(toVertxPqcPolicy(bucketConfig.pqcEnforcementPolicy()));
+        return options;
+    }
+
+    private static io.vertx.core.net.PqcEnforcementPolicy toVertxPqcPolicy(PqcEnforcementPolicy policy) {
+        return switch (policy) {
+            case STRICT -> io.vertx.core.net.PqcEnforcementPolicy.STRICT;
+            case CLIENT_NEGOTIATED -> io.vertx.core.net.PqcEnforcementPolicy.CLIENT_NEGOTIATED;
+            case RELAXED -> io.vertx.core.net.PqcEnforcementPolicy.RELAXED;
+        };
+    }
+
+    @Override
     public synchronized SSLContext createSSLContext() throws Exception {
-        TrustManagerFactory trustManagerFactory = trustOptions.getTrustManagerFactory(vertx);
-        TrustManager[] trustManagers = trustManagerFactory.getTrustManagers();
+        TrustManager[] trustManagers = null;
+
+        if (trustOptions != null) {
+            TrustManagerFactory trustManagerFactory = trustOptions.getTrustManagerFactory(vertx);
+            trustManagers = trustManagerFactory.getTrustManagers();
+        }
+
+        // Null trust managers cause the JVM default trust managers to be used
         SSLContext sslContext = SSLContext.getInstance("TLS");
         sslContext.init(null, trustManagers, new SecureRandom());
         return sslContext;
@@ -81,9 +133,15 @@ class TrustedTlsConfiguration extends BaseTlsConfiguration {
 
     private static class BucketConfig implements io.quarkus.tls.runtime.config.TlsBucketConfig {
         private final Optional<io.quarkus.tls.runtime.config.TrustStoreConfig> tsConfig;
+        private final Set<String> protocols;
+        private final Optional<List<String>> namedGroups;
 
-        BucketConfig(TrustStoreConfig config) {
-            this.tsConfig = Optional.of(new CommonTrustStoreConfig(config));
+        BucketConfig(TrustStoreConfig config, List<String> protocols, List<String> namedGroups) {
+            this.tsConfig = Optional.ofNullable(config).map(CommonTrustStoreConfig::new);
+            this.protocols = protocols == null || protocols.isEmpty()
+                    ? DEFAULT_PROTOCOLS
+                    : new LinkedHashSet<>(protocols);
+            this.namedGroups = Optional.ofNullable(namedGroups).filter(groups -> !groups.isEmpty());
         }
 
         @Override
@@ -103,7 +161,7 @@ class TrustedTlsConfiguration extends BaseTlsConfiguration {
 
         @Override
         public Set<String> protocols() {
-            return Set.of("TLSv1.3", "TLSv1.2");
+            return protocols;
         }
 
         @Override
@@ -136,14 +194,18 @@ class TrustedTlsConfiguration extends BaseTlsConfiguration {
             return Optional.empty();
         }
 
+        /**
+         * Derived from the configured named groups: enforced when groups are
+         * configured, otherwise no enforcement.
+         */
         @Override
         public PqcEnforcementPolicy pqcEnforcementPolicy() {
-            return PqcEnforcementPolicy.RELAXED;
+            return namedGroups.isPresent() ? PqcEnforcementPolicy.STRICT : PqcEnforcementPolicy.RELAXED;
         }
 
         @Override
         public Optional<List<String>> keyExchangeGroups() {
-            return Optional.empty();
+            return namedGroups;
         }
 
         @Override

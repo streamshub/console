@@ -19,9 +19,13 @@ You can define Connect clusters globally as part of the console configuration us
 `kafkaConnectClusters`:: Defines one or more Kafka Connect clusters that the console can connect to in order to retrieve connector information.  
 Each entry includes a `name`, an endpoint `url`, and a list of Kafka clusters with which the Connect cluster is associated.
 
-`kafkaClusters`:: Lists the Kafka clusters associated with the Kafka Connect cluster.  
-Each Kafka cluster is referenced by its `<namespace>/<name>` combination as defined in the `kafkaClusters` configuration.  
+`kafkaClusters`:: Lists the Kafka clusters associated with the Kafka Connect cluster.
+Each Kafka cluster is referenced by its `<namespace>/<name>` combination as defined in the `kafkaClusters` configuration.
 For standalone Kafka clusters without a namespace, specify only the cluster name.
+
+`trustStore`, `protocols`, and `namedGroups`:: (Optional) Specify the truststore, TLS protocols, and named groups used when connecting to the Kafka Connect REST API.
+When `protocols` or `namedGroups` are not set, the values from `spec.clientTls` are used.
+See xref:ref-client-tls-configuration-{context}[].
 
 .Example Kafka Connect cluster configuration
 [source,yaml]

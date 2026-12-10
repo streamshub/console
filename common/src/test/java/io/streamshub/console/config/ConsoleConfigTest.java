@@ -83,6 +83,39 @@ class ConsoleConfigTest {
     }
 
     @Test
+    void testClientTlsAndConnectionTlsSettingsPassValidation() {
+        var clientTls = new ClientTlsConfig();
+        clientTls.setProtocols(List.of("TLSv1.3"));
+        clientTls.setNamedGroups(List.of("X25519MLKEM768"));
+        config.setClientTls(clientTls);
+
+        SchemaRegistryConfig registry = new SchemaRegistryConfig();
+        registry.setName("name1");
+        registry.setUrl("https://example.com");
+        registry.setProtocols(List.of("TLSv1.2", "TLSv1.3"));
+        registry.setNamedGroups(List.of("SecP256r1MLKEM768"));
+        config.getSchemaRegistries().add(registry);
+
+        assertTrue(validator.validate(config).isEmpty());
+    }
+
+    @Test
+    void testBlankClientTlsEntriesFailValidation() {
+        var clientTls = new ClientTlsConfig();
+        clientTls.setProtocols(List.of(" "));
+        clientTls.setNamedGroups(List.of(""));
+        config.setClientTls(clientTls);
+
+        SchemaRegistryConfig registry = new SchemaRegistryConfig();
+        registry.setName("name1");
+        registry.setUrl("https://example.com");
+        registry.setProtocols(List.of(""));
+        config.getSchemaRegistries().add(registry);
+
+        assertEquals(3, validator.validate(config).size());
+    }
+
+    @Test
     void testKafkaNamesNotUniqueFailsValidation() {
         for (String name : List.of("name1", "name2", "name1")) {
             KafkaClusterConfig cluster = new KafkaClusterConfig();
