@@ -420,12 +420,19 @@ verify_ingress_exposure() {
   local domain="$1" http_port="$2" https_port="$3"
   local namespace="default"
   local host="echo.${domain}"
-  local manifest
+  # Deliberately NOT local: cleanup_smoke_test (below) also runs from the
+  # script's EXIT trap — i.e. possibly *after* this function's frame is
+  # gone, exactly what happens when the smoke test itself fails and set -e
+  # exits the script. A local would be gone by then, and unguarded use
+  # turned the handler into "manifest: unbound variable", burying the real
+  # failure under a confusing bash error (and skipping cleanup).
   manifest=$(mktemp)
 
   cleanup_smoke_test() {
-    kubectl delete -f "${manifest}" --ignore-not-found >/dev/null 2>&1 || true
-    rm -f "${manifest}"
+    # Runs while `manifest` is set (see above) - the :- guards only the
+    # window between trap setup and assignment.
+    kubectl delete -f "${manifest:-}" --ignore-not-found >/dev/null 2>&1 || true
+    rm -f "${manifest:-}"
   }
   trap cleanup_smoke_test EXIT
 

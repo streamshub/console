@@ -36,7 +36,17 @@ Podman works as a fallback on both, but avoid it if you have another
 option — in practice it's needed real workarounds (the `ip_tables` kernel
 module requirement on Linux, PID-limit crashes under a full
 Kafka+Console workload, and rootless-mode failures reported directly
-against minikube). The podman-machine VM setup (`ensure_podman_machine`
+against minikube). Confirmed directly, too: on Linux, driving minikube
+with *rootless* podman puts the node inside a user network namespace, so
+the direct node-IP access `minikube/create-cluster.sh` relies on there
+simply doesn't work — its smoke test fails the moment it checks exposure
+from the host. That combination additionally needs
+`minikube config set rootless true` and (on Ubuntu 24.04) the
+`kernel.apparmor_restrict_unprivileged_userns=0` sysctl just to get the
+node started. Prefer the `docker` driver on Linux, or the `vfkit` docs
+if you must go rootless — minikube's own [driver
+docs](https://minikube.sigs.k8s.io/docs/drivers/) are the reference.
+The podman-machine VM setup (`ensure_podman_machine`
 in `common/common.sh`) only runs on macOS, where podman needs a VM to run
 containers at all — it's a no-op on Linux, which doesn't need one.
 
@@ -63,40 +73,55 @@ otherwise. Practical effect:
   `CONTAINER_ENGINE=podman` here makes both the driver *and* the image
   engine podman, same as kind.
 
-## Use kind
+## Which cluster tool should I use?
 
-**Default to `kind/`.** kind maps ports 80/443 straight to the host at
-cluster-creation time and binds ingress-nginx via `hostPort` on the node —
-so `https://<name>.127.0.0.1.nip.io/` just works, portlessly, with no sudo
-and no background process to manage.
+Both `kind/` and `minikube/` accept either engine (`docker` or `podman`)
+on both OSes, but each OS has exactly one path that's actually exercised
+and known to work — default to it:
 
-`minikube/` works too, but its `ingress` addon uses a `NodePort` Service
-instead, which isn't reliably reachable from macOS. That means either a
-`kubectl port-forward` (URLs need a `:8443` suffix) or a `minikube tunnel`
-that requires a one-time sudo prompt — more moving parts either way. Use
-`minikube/` only if you specifically need it (e.g. closer parity with CI's
-tooling); otherwise `kind/` is simpler and more reliable.
+- **macOS → use `kind/`.** It's the only path that's verified on macOS;
+  the other cluster tools and drivers simply weren't tested there.
+- **Linux → use `minikube/`.** It's the tested path — the nightly
+  cluster-setup smoke test and the systemtests/playwright workflows all
+  run `minikube/` on Ubuntu.
 
-**macOS reality check**: `kind/` with the `docker` driver is the path
-that's actually been verified working reliably. `minikube/` with the
-`vfkit` driver has hit VM-networking failures in practice that are still
-being root-caused, and rootless podman is a recurring source of pain on
-both cluster types (see the driver notes above) — don't reach for `podman`
-or `vfkit` as your first choice on macOS. If you need `minikube/`, prefer
-`docker` as the driver; only try `vfkit`/`podman` if you're specifically
-debugging that path.
+Why those two are the comfortable defaults:
+
+- `kind/` maps ports 80/443 straight to the host at cluster-creation time
+  and binds ingress-nginx via `hostPort` on the node — so
+  `https://<name>.127.0.0.1.nip.io/` just works, portlessly, with no sudo
+  and no background process to manage.
+- `minikube/`'s `ingress` addon uses a `NodePort` Service instead, which
+  isn't reliably reachable from macOS — exposure there needs a
+  `kubectl port-forward` (URLs get a `:8443` suffix) or a `minikube tunnel`
+  with a one-time sudo prompt. On Linux it uses the node's real IP
+  directly and works portlessly out of the box. (If you do run `minikube/`
+  on macOS, prefer the `docker` driver)
+
+**Scope of support**: the purpose of these scripts is to get the tested
+combinations above running with zero hand-holding - a local cluster for
+the systemtests - not to act as a universal installer for all users. They can't
+anticipate every variable in an environment of your own (engine versions,
+VM setups, kernel configs, clusters created outside these scripts). For
+anything outside the tested paths, work through the upstream docs rather
+than expecting this repo to patch around it:
+
+- [kind](https://kind.sigs.k8s.io/docs/user/quick-start/)
+- [minikube](https://minikube.sigs.k8s.io/docs/start/)
+- [Docker](https://docs.docker.com/)
+- [Podman](https://docs.podman.io/)
 
 ## Layout
 
 ```
 cluster-setup/
-  kind/                    # recommended
+  kind/                    # recommended on macOS
     create-cluster.sh      # create/reuse cluster + ingress-nginx, verify with a smoke test
     setup-registry.sh      # local image registry, reachable from host and cluster
     load-images.sh         # push locally-built Console images to that registry
     delete-cluster.sh      # teardown (full, or --keep-cluster)
     env.sh                 # shared config (sources common/common.sh)
-  minikube/                # alternative
+  minikube/                # recommended on Linux (the path CI exercises)
     create-cluster.sh      # create/reuse cluster + ingress addon, verify with a smoke test
     setup-registry.sh      # local image registry, reachable from host and cluster
     load-images.sh         # push locally-built Console images to that registry
@@ -115,6 +140,10 @@ cluster-setup/
 Running against your own locally-modified code, with nothing pushed to a
 remote registry — only to the local one these scripts set up for you. All
 commands below are run from `cluster-setup/`.
+
+Pick `kind/` or `minikube/` per "Which cluster tool should I use?" above —
+`kind/` on macOS, `minikube/` on Linux; engine (`docker`/`podman`) is
+auto-detected on both.
 
 To force a specific engine (e.g. testing podman on a machine that also has
 docker installed), `export CONTAINER_ENGINE=podman` once before running any
