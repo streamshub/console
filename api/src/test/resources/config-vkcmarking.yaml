@@ -19,3 +19,10 @@ kafka:
         bootstrap.servers: localhost:59992
         request.timeout.ms: "2000"
         default.api.timeout.ms: "2000"
+
+    - name: marking-no-kind-no-namespace
+      id: marking-no-kind-no-namespace-id
+      properties:
+        bootstrap.servers: localhost:59993
+        request.timeout.ms: "2000"
+        default.api.timeout.ms: "2000"

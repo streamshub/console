@@ -56,6 +56,7 @@ spec:
 * The console checks whether the Kroxylicious API is served by the cluster when the console starts. If Kroxylicious is installed after the console has started, restart the console to enable auto-marking.
 * The console-server service account must be allowed to read `virtualkafkaclusters` resources (see the `kroxylicious.io` rule in the console-server ClusterRole). If Kroxylicious is installed but this permission is missing, the console logs a warning when the `VirtualKafkaCluster` informer first fails and keeps retrying in the background - the permission takes effect without a console restart once it is granted.
 * If the configured `bootstrap.servers` matches more than one `VirtualKafkaCluster`, the console logs a warning naming the candidates and picks the one ordered first by namespace and name. Set `kafkaClusters.kind` explicitly to disambiguate.
+* When a cluster is automatically marked as virtual and no `kafkaClusters.namespace` is configured for it, the console uses the namespace of the matching `VirtualKafkaCluster` as the cluster's namespace. Manually configured virtual clusters are identified by namespace and name - without a configured namespace one cannot be matched to its `VirtualKafkaCluster`, so it keeps no namespace unless you set one.
 
 The console can also discover the `KafkaProxy` resources that serve virtual clusters.
 See xref:ref-kafka-proxy-autodiscovery-{context}[Discovering Kafka proxies].
