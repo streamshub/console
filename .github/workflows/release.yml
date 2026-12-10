@@ -22,6 +22,22 @@ jobs:
         with:
           token: ${{secrets.RELEASE_TOKEN}}
 
+      - name: Setup JDK
+        uses: actions/setup-java@v6
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          mvn-repositories: |
+            gcs:https://maven-central.storage-download.googleapis.com/maven2/:false
+          mvn-plugin-repositories: |
+            gcs:https://maven-central.storage-download.googleapis.com/maven2/:false
+          mvn-repositories-prioritize-central: false
+          server-id: central # Value of the <publishingServerId> in operator/api/pom.xml
+          server-username: MAVEN_CENTRAL_USERNAME # env variable for username in deploy
+          server-password: MAVEN_CENTRAL_PASSWORD # env variable for token in deploy
+          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }} # ASCII-armored secret key
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE # env variable for GPG private key passphrase
+
       - name: Set prerelease version
         run: echo "PRERELEASE_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
 
@@ -47,22 +63,6 @@ jobs:
 
       - name: Fetch Operator Framework Utilities
         run: ./operator/controller/bin/fetch-operator-utilities.sh
-
-      - name: Setup JDK
-        uses: actions/setup-java@v6
-        with:
-          java-version: '25'
-          distribution: 'temurin'
-          mvn-repositories: |
-            gcs:https://maven-central.storage-download.googleapis.com/maven2/:false
-          mvn-plugin-repositories: |
-            gcs:https://maven-central.storage-download.googleapis.com/maven2/:false
-          mvn-repositories-prioritize-central: false
-          server-id: central # Value of the <publishingServerId> in operator/api/pom.xml
-          server-username: MAVEN_CENTRAL_USERNAME # env variable for username in deploy
-          server-password: MAVEN_CENTRAL_PASSWORD # env variable for token in deploy
-          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }} # ASCII-armored secret key
-          gpg-passphrase: MAVEN_GPG_PASSPHRASE # env variable for GPG private key passphrase
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
