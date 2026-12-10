@@ -223,6 +223,15 @@ rules:
       - create
       - update
 
+  # Used by operator to emit Events on Console resources (e.g. NetworkPolicy warnings)
+  - apiGroups:
+      - ""
+    resources:
+      - events
+    verbs:
+      - create
+      - get
+
   # Granted to Prometheus instances (when using embedded instance)
   - apiGroups: [ '' ]
     resources:

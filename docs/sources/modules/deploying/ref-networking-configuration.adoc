@@ -20,8 +20,14 @@ You can protect console pods from unauthorized network access by enabling `Netwo
 When enabled, the operator automatically generates `NetworkPolicy` resources for each managed operand:
 
 * **Console server** (`<console-name>-console-network-policy`) — allows ingress traffic to the console container port (port `8080` for HTTP, or port `8443` when TLS is configured) from allowed ingress sources.
+This policy is created only when the ingress source is known (see xref:#indeterminate-ingress-source[Indeterminate ingress source]).
 * **Dex identity broker** (`<console-name>-dex-network-policy`) — when Dex is deployed, allows ingress traffic to port `5556` from the console pod, OpenShift routers (if default rules are enabled), and configured ingress sources.
-* **Prometheus server** (`<console-name>-prometheus-network-policy`) — when a private Prometheus instance is deployed, allows ingress traffic to port `9090` from the console pod and configured custom ingress sources.
+This policy is created only when the ingress source is known.
+* **Prometheus server** (`<console-name>-prometheus-network-policy`) — when a private Prometheus instance is deployed, allows ingress traffic to port `9090` from the console pod only.
+The Prometheus server is not authenticated, so configured ingress sources are never granted access to it.
+
+NOTE: The operator requires permission to manage `networkpolicies` in the `networking.k8s.io` API group, and to create `events`, even when network policies are not enabled.
+When installing from manifests (rather than through OLM), apply the `ClusterRole` definitions from the release you are upgrading to before upgrading the operator.
 
 === Network policy properties
 
@@ -34,29 +40,53 @@ Accepted values are `true` and `false` (default).
 +
 By default on OpenShift, the operator automatically adds `from` peer rules matching OpenShift's default router namespace labels (`policy-group.network.openshift.io/ingress: ""` and `network.openshift.io/policy-group: ingress`).
 Set this property to `true` when using a custom ingress controller, a custom ingress gateway, or when restricting router traffic to specific namespaces.
++
+When `true`, `from` must contain at least one peer. The `Console` resource is rejected otherwise.
 
 `spec.networking.networkPolicy.ingress.from`:: An optional list of Kubernetes `NetworkPolicyPeer` objects defining allowed sources of ingress traffic.
 Each entry can include `namespaceSelector`, `podSelector`, and `ipBlock` rules matching the standard Kubernetes `NetworkPolicy` specification.
-Configured peers are applied to the ingress rules for the console server, Dex identity broker, and Prometheus server.
+Configured peers are applied to the ingress rules for the console server and Dex identity broker.
+They are not applied to the Prometheus server, which only accepts traffic from the console pod.
 
-=== Indeterminate ingress source warning on Kubernetes
+[id='indeterminate-ingress-source']
+=== Indeterminate ingress source
 
-On plain Kubernetes (or on OpenShift when `disableDefaultFrom: true` is set), the operator cannot automatically determine which ingress controller or gateway is in use.
-
+On plain Kubernetes, the operator cannot automatically determine which ingress controller or gateway is in use.
 If `spec.networking.networkPolicy.ingress.from` is not configured:
 
-* The generated `NetworkPolicy` restricts access to the designated container ports (`8080`/`8443`), but allows traffic from any source IP or namespace (fails open on ingress source).
-* The operator sets a `Warning` condition on the `Console` resource:
+* The console and Dex `NetworkPolicy` resources are not created.
+A console policy without a known source would have to allow all sources, and a Dex policy would block logins through the ingress.
+The Prometheus `NetworkPolicy` is still created.
+* The operator sets a `Warning` condition on the `Console` resource, and emits a Kubernetes `Event` with the same reason that is visible in `kubectl describe console <name>`:
 +
 [source,yaml]
 ----
 type: Warning
 status: "True"
 reason: IndeterminateIngressSource
-message: NetworkPolicy is enabled but ingress source cannot be determined and spec.networking.networkPolicy.ingress.from is not configured. Ingress traffic to the console will not be restricted by source.
+message: NetworkPolicy is enabled, but the source of ingress traffic to the console cannot be determined. The console and Dex NetworkPolicies were not created. Configure spec.networking.networkPolicy.ingress.from to create them.
 ----
 
-To resolve this warning and restrict ingress traffic, specify the ingress controller namespace and pod labels in `spec.networking.networkPolicy.ingress.from`.
+To resolve this warning and create the policies, specify the ingress controller namespace and pod labels in `spec.networking.networkPolicy.ingress.from`.
+
+=== Considerations before enabling
+
+Review the following before enabling network policies on a cluster that is in use:
+
+* **Metrics scraping** — the metrics endpoint of the console pod shares the application port.
+A metrics scraper, such as a Prometheus Operator `ServiceMonitor` or `PodMonitor`, is blocked unless its namespace and pods are matched by an entry in `spec.networking.networkPolicy.ingress.from`.
+Adding it also grants that source access to the console application port.
+* **Probes** — whether kubelet readiness and liveness probes are subject to `NetworkPolicy` depends on the cluster network plugin (CNI).
+Verify that the console pods become ready after enabling policies.
+* **Additive policies** — `NetworkPolicy` resources are additive.
+Policies written by cluster administrators that also select the console pods can allow traffic that these generated policies do not.
+* **Cleaning up after a rollback** — the operator removes the policies it created when `enabled` is set to `false`.
+If the operator is removed or rolled back to a version that does not manage them, delete the orphaned policies:
++
+[source,shell]
+----
+kubectl delete networkpolicy -l app.kubernetes.io/managed-by=streamshub-console-operator
+----
 
 == Route and Ingress metadata templates
 

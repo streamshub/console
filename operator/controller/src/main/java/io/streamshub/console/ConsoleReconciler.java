@@ -52,7 +52,6 @@ import io.streamshub.console.dependents.PrometheusNetworkPolicy;
 import io.streamshub.console.dependents.PrometheusService;
 import io.streamshub.console.dependents.PrometheusServiceAccount;
 import io.streamshub.console.dependents.conditions.DeploymentReadyCondition;
-import io.streamshub.console.dependents.conditions.NetworkPolicyPrecondition;
 import io.streamshub.console.dependents.conditions.DexPrecondition;
 import io.streamshub.console.dependents.conditions.OpenShiftPrecondition;
 import io.streamshub.console.dependents.conditions.PrometheusPrecondition;
@@ -167,7 +166,7 @@ import io.quarkiverse.operatorsdk.annotations.CSVMetadata.Provider;
             @Dependent(
                     name = ConsoleNetworkPolicy.NAME,
                     type = ConsoleNetworkPolicy.class,
-                    reconcilePrecondition = NetworkPolicyPrecondition.class,
+                    reconcilePrecondition = ConsoleNetworkPolicy.Precondition.class,
                     dependsOn = ConfigurationProcessor.NAME),
             @Dependent(
                     name = PrometheusNetworkPolicy.NAME,

@@ -4,6 +4,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.inject.Inject;
+
 import io.streamshub.console.api.v1alpha1.Console;
 import io.streamshub.console.api.v1alpha1.spec.networking.NetworkPolicyIngressSpec;
 import io.streamshub.console.api.v1alpha1.spec.networking.NetworkPolicySpec;
@@ -23,6 +25,16 @@ abstract class BaseNetworkPolicy extends CRUDKubernetesDependentResource<Network
     implements ConsoleResource<NetworkPolicy> {
 
     private final String resourceName;
+
+    /**
+     * Injected here, rather than in the console policy alone, because
+     * {@link #getConsolePodPeer(Console)} is shared by the Dex and Prometheus
+     * policies. Both must allow ingress from the console pods, and the value of
+     * the console pods' instance label is derived from the console Deployment's
+     * instance name, not from the owning policy's.
+     */
+    @Inject
+    ConsoleDeployment consoleDeployment;
 
     protected BaseNetworkPolicy(String resourceName) {
         super(NetworkPolicy.class);
@@ -72,11 +84,14 @@ abstract class BaseNetworkPolicy extends CRUDKubernetesDependentResource<Network
                 .orElseGet(Collections::emptyList);
     }
 
+    /**
+     * Peer matching the console pods. Console pods are labeled only with the
+     * instance label (the same one used by the Service selector).
+     */
     protected NetworkPolicyPeer getConsolePodPeer(Console primary) {
         return new NetworkPolicyPeerBuilder()
             .withNewPodSelector()
-                .addToMatchLabels("app.kubernetes.io/name", "console")
-                .addToMatchLabels("app.kubernetes.io/instance", primary.getMetadata().getName())
+                .addToMatchLabels(INSTANCE_LABEL, consoleDeployment.instanceName(primary))
             .endPodSelector()
             .build();
     }
