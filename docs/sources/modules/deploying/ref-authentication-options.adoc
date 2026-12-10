@@ -102,6 +102,7 @@ spec:
 * `security.oidc.clientSecret.valueFrom.secretKeyRef.key` specifies the key in the `Secret` that contains the client secret value.
 * `security.oidc.trustStore` optionally defines a truststore used to validate the OIDC provider TLS certificate. Supported formats include `JKS`, `PEM`, and `PKCS12`. Truststore content can be provided by using either a ConfigMap or a Secret.
 * `security.oidc.trustStore.password` optionally specifies the truststore password. The password can be provided as a plaintext value or by reference to a Secret. Plaintext values are not recommended for production environments.
+* `security.oidc.protocols` and `security.oidc.namedGroups` optionally specify the TLS protocols and named groups enabled when connecting to the OIDC provider. When not set, the values from `spec.clientTls` are used.
 
 * `security.subjects` defines how users or groups are mapped to roles.
 ** `security.subjects.claim` specifies the JWT claim used to identify users or groups.

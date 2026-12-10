@@ -34,6 +34,9 @@ You can define Prometheus sources globally as part of the console configuration 
   - `embedded` (console-managed Prometheus)
 `url`:: For `standalone` sources, specifies the base URL of the Prometheus instance.
 `authentication`:: (For `standalone` and `openshift-monitoring` only) Configures access to the metrics provider using `basic`, `bearer` token, or `oidc` authentication.
+`protocols` and `namedGroups`:: (Optional, for `standalone` and `openshift-monitoring`) Specify the TLS protocols and named groups enabled when connecting to the metrics provider.
+When not set, the values from `spec.clientTls` are used.
+See xref:ref-client-tls-configuration-{context}[].
 `trustStore`:: (Optional, for `standalone` and `openshift-monitoring`) Specifies a truststore for verifying TLS certificates when connecting to the metrics provider.
 Supported formats: `JKS`, `PEM`, `PKCS12`.
 Content may be provided using a `ConfigMap` or a `Secret`.

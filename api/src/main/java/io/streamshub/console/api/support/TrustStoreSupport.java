@@ -3,12 +3,14 @@ package io.streamshub.console.api.support;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import org.jboss.logging.Logger;
 
+import io.streamshub.console.config.ClientTlsConfig;
 import io.streamshub.console.config.ConsoleConfig;
 import io.streamshub.console.config.KafkaConnectConfig;
 import io.streamshub.console.config.PrometheusConfig;
@@ -68,44 +70,69 @@ public class TrustStoreSupport {
     }
 
     /**
-     * Extract trust store configuration and register with the TLS registry.
+     * Extract trust store and TLS policy (protocols and named groups) configuration
+     * and register with the TLS registry. Values given on an individual connection
+     * take precedence over the {@link ConsoleConfig#getClientTls() client TLS}
+     * defaults. A registry entry is created only when at least one value is present.
      */
     public void registerTrustStores(ConsoleConfig config) {
-        registerTrustStores(config.getKafkaConnectClusters(), null);
-        registerTrustStores(config.getMetricsSources(), null);
-        registerTrustStores(config.getSchemaRegistries(), null);
+        var clientTls = config.getClientTls();
+
+        registerTrustStores(config.getKafkaConnectClusters(), null, clientTls);
+        registerTrustStores(config.getMetricsSources(), null, clientTls);
+        registerTrustStores(config.getSchemaRegistries(), null, clientTls);
 
         var oidcConfig = config.getSecurity().getOidc();
         if (oidcConfig != null) {
-            registerTrustStores(List.of(oidcConfig), null);
+            registerTrustStores(List.of(oidcConfig), null, clientTls);
         }
     }
 
-    private void registerTrustStores(List<? extends Trustable> trustables, Trustable context) {
+    private void registerTrustStores(List<? extends Trustable> trustables, Trustable context, ClientTlsConfig clientTls) {
         for (var source : trustables) {
-            var trustStore = source.getTrustStore();
+            var trustStore = effective(source, clientTls, Trustable::getTrustStore, ClientTlsConfig::getTrustStore);
+            var protocols = effective(source, clientTls, Trustable::getProtocols, ClientTlsConfig::getProtocols);
+            var namedGroups = effective(source, clientTls, Trustable::getNamedGroups, ClientTlsConfig::getNamedGroups);
 
-            if (trustStore != null) {
+            if (trustStore != null || protocols != null || namedGroups != null) {
                 String name = trustConfigName(source, context);
-                var tlsConfig = new TrustedTlsConfiguration(name, vertx, trustStore);
+                var tlsConfig = new TrustedTlsConfiguration(name, vertx, trustStore, protocols, namedGroups);
                 this.tlsRegistry.register(name, tlsConfig);
             }
 
             if (source instanceof Authenticated auth) {
                 auth.getTrustableAuthentication()
-                    .ifPresent(trustableAuth -> registerTrustStores(List.of(trustableAuth), source));
+                    .ifPresent(trustableAuth -> registerTrustStores(List.of(trustableAuth), source, clientTls));
             }
         }
     }
 
-    public void configureTruststoreFile(Trustable trustable, Trustable context, OidcCommonConfigBuilder<?> builder) {
-        if (trustable.getTrustStore() != null) {
-            final String bucketName = trustConfigName(trustable, context);
+    /**
+     * Select the value configured on the connection itself, falling back to the
+     * client TLS default when the connection has no value.
+     */
+    private static <T> T effective(Trustable source, ClientTlsConfig clientTls,
+            Function<Trustable, T> fromSource, Function<ClientTlsConfig, T> fromDefaults) {
 
-            tlsRegistry.get(bucketName).ifPresentOrElse(
-                tlsBucket -> builder.tlsConfigurationName(bucketName),
-                () -> LOGGER.warnf("No truststore found for bucket '" + bucketName + "'")
-            );
+        T value = fromSource.apply(source);
+
+        if (value == null && clientTls != null) {
+            value = fromDefaults.apply(clientTls);
         }
+
+        return value;
+    }
+
+    public void configureTruststoreFile(Trustable trustable, Trustable context, OidcCommonConfigBuilder<?> builder) {
+        final String bucketName = trustConfigName(trustable, context);
+
+        tlsRegistry.get(bucketName).ifPresentOrElse(
+            tlsBucket -> builder.tlsConfigurationName(bucketName),
+            () -> {
+                if (trustable.getTrustStore() != null) {
+                    LOGGER.warnf("No truststore found for bucket '%s'", bucketName);
+                }
+            }
+        );
     }
 }
