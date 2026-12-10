@@ -18,9 +18,12 @@ You can define schema registry connections globally as part of the console confi
 
 `schemaRegistries`:: Defines external schema registries that the console can connect to for schema validation and management.
 `authentication`:: Configures access to the schema registry using `basic`, `bearer` token, or `oidc` authentication.
-`trustStore`:: (Optional) Specifies a truststore for verifying TLS certificates when connecting to the schema registry. 
-Supported formats: `JKS`, `PEM`, `PKCS12`. 
+`trustStore`:: (Optional) Specifies a truststore for verifying TLS certificates when connecting to the schema registry.
+Supported formats: `JKS`, `PEM`, `PKCS12`.
 Content may be provided using a `ConfigMap` or a `Secret`.
+`protocols` and `namedGroups`:: (Optional) Specify the TLS protocols and named groups enabled when connecting to the schema registry.
+When not set, the values from `spec.clientTls` are used.
+See xref:ref-client-tls-configuration-{context}[].
 
 Assign the schema registry source to a Kafka cluster using the `kafkaClusters.schemaRegistry` property.
 The value of `schemaRegistry` is the `name` of the entry in the `schemaRegistries` array.

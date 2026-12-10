@@ -25,7 +25,6 @@ import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.client.ClientRequestFilter;
 import jakarta.ws.rs.core.HttpHeaders;
 
-import org.eclipse.microprofile.rest.client.RestClientBuilder;
 import org.jboss.logging.Logger;
 
 import io.streamshub.console.api.model.Metrics;
@@ -40,7 +39,7 @@ import io.streamshub.console.config.PrometheusConfig;
 import io.streamshub.console.config.PrometheusConfig.Type;
 
 import io.fabric8.kubernetes.client.KubernetesClient;
-import io.quarkus.tls.TlsConfiguration;
+import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder;
 
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
@@ -99,14 +98,11 @@ public class MetricsService {
                     .findFirst()
                     .orElseThrow();
 
-            var trustStore = trustStores.getTlsConfiguration(prometheusConfig, null)
-                    .map(TlsConfiguration::getTrustStore)
-                    .orElse(null);
-
-            RestClientBuilder builder = RestClientBuilder.newBuilder()
+            QuarkusRestClientBuilder builder = QuarkusRestClientBuilder.newBuilder()
                     .baseUri(URI.create(prometheusConfig.getUrl()))
-                    .trustStore(trustStore)
                     .register(createAuthenticationFilter(prometheusConfig));
+
+            trustStores.getTlsConfiguration(prometheusConfig, null).ifPresent(builder::tlsConfiguration);
 
             additionalFilter.ifPresent(builder::register);
 

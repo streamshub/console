@@ -1,5 +1,7 @@
 package io.streamshub.console.config;
 
+import java.util.List;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 
@@ -25,6 +27,8 @@ public class PrometheusConfig implements Authenticated, Trustable {
     private AuthenticationConfig authentication;
     @Valid
     private TrustStoreConfig trustStore;
+    private List<@NotBlank String> protocols;
+    private List<@NotBlank String> namedGroups;
 
     @Override
     public String getName() {
@@ -67,6 +71,24 @@ public class PrometheusConfig implements Authenticated, Trustable {
 
     public void setTrustStore(TrustStoreConfig trustStore) {
         this.trustStore = trustStore;
+    }
+
+    @Override
+    public List<String> getProtocols() {
+        return protocols;
+    }
+
+    public void setProtocols(List<String> protocols) {
+        this.protocols = protocols;
+    }
+
+    @Override
+    public List<String> getNamedGroups() {
+        return namedGroups;
+    }
+
+    public void setNamedGroups(List<String> namedGroups) {
+        this.namedGroups = namedGroups;
     }
 
     public enum Type {

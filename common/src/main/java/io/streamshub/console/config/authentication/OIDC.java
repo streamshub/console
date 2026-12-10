@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import jakarta.validation.constraints.NotBlank;
+
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -49,6 +51,8 @@ public class OIDC implements Trustable {
     private GrantType grantType = GrantType.CLIENT;
     private Map<String, String> grantOptions;
     private TrustStoreConfig trustStore;
+    private List<@NotBlank String> protocols;
+    private List<@NotBlank String> namedGroups;
 
     @Override
     @JsonIgnore
@@ -135,5 +139,23 @@ public class OIDC implements Trustable {
 
     public void setTrustStore(TrustStoreConfig trustStore) {
         this.trustStore = trustStore;
+    }
+
+    @Override
+    public List<String> getProtocols() {
+        return protocols;
+    }
+
+    public void setProtocols(List<String> protocols) {
+        this.protocols = protocols;
+    }
+
+    @Override
+    public List<String> getNamedGroups() {
+        return namedGroups;
+    }
+
+    public void setNamedGroups(List<String> namedGroups) {
+        this.namedGroups = namedGroups;
     }
 }
