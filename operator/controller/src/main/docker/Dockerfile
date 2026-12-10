@@ -53,7 +53,7 @@
 #   accessed directly. (example: "foo.example.com,bar.example.com")
 #
 ###
-FROM registry.access.redhat.com/ubi9/openjdk-25:1.24-3.1795165358
+FROM registry.access.redhat.com/ubi9/openjdk-25:1.24-6
 
 ENV LANGUAGE='en_US:en'
 LABEL org.opencontainers.image.source="https://github.com/streamshub/console"
