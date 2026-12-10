@@ -23,8 +23,6 @@ import { isVirtualCluster } from "@/utils/virtualCluster";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 
-const BACKEND_TYPE = { kafka: "physical", virtual: "virtual" } as const;
-
 export function HomePage() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
