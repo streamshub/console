@@ -127,7 +127,7 @@ class KafkaClustersAutoMarkingIT {
 
     @Test
     void typeFilterReturnsOnlyMarkedVirtualClusters() {
-        // Before the matching VKC exists, the cluster is unmarked and therefore physical
+        // Before the matching VKC exists, the cluster is unmarked and therefore `kafka`
         whenRequesting(req -> req
                 .queryParam("filter[type]", "eq,virtual")
                 .queryParam("fields[kafkas]", "name")
@@ -149,11 +149,11 @@ class KafkaClustersAutoMarkingIT {
     }
 
     @Test
-    void typeFilterPhysicalExcludesMarkedVirtualClusters() {
+    void typeFilterKafkaExcludesMarkedVirtualClusters() {
         createAcceptedVkc(NO_KIND_NO_NS_BOOTSTRAP, FALLBACK_NAMESPACE);
 
         whenRequesting(req -> req
-                .queryParam("filter[type]", "eq,physical")
+                .queryParam("filter[type]", "eq,kafka")
                 .queryParam("fields[kafkas]", "name")
                 .get())
             .assertThat()
@@ -166,7 +166,7 @@ class KafkaClustersAutoMarkingIT {
     @Test
     void typeFilterInOperatorMatchesAllTypes() {
         whenRequesting(req -> req
-                .queryParam("filter[type]", "in,physical,virtual")
+                .queryParam("filter[type]", "in,kafka,virtual")
                 .queryParam("fields[kafkas]", "name")
                 .get())
             .assertThat()

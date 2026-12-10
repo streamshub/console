@@ -34,7 +34,7 @@ public class KafkaClusterFilterParams extends FilterParams {
     @QueryParam("filter[type]")
     @Parameter(
         description = "Retrieve only Kafka clusters of this type. "
-                + "Supported values: [ 'physical', 'virtual' ]",
+                + "Supported values: [ 'kafka', 'virtual' ]",
         schema = @Schema(implementation = String[].class, minItems = 2),
         explode = Explode.FALSE)
     @Expression(

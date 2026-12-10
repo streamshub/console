@@ -55,7 +55,7 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
 
     public static final String API_TYPE = "kafkas";
     public static final String FIELDS_PARAM = "fields[" + API_TYPE + "]";
-    public static final String CLUSTER_TYPE_PHYSICAL = "physical";
+    public static final String CLUSTER_TYPE_KAFKA = "kafka";
     public static final String CLUSTER_TYPE_VIRTUAL = "virtual";
 
     public static class Fields {
@@ -249,14 +249,14 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
 
     /**
      * The cluster's type - {@value #CLUSTER_TYPE_VIRTUAL} for virtual clusters,
-     * {@value #CLUSTER_TYPE_PHYSICAL} otherwise. Not serialized - used by
-     * the {@code filter[type]} parameter.
+     * {@value #CLUSTER_TYPE_KAFKA} otherwise ("Kafka cluster" in the UI's terms).
+     * Not serialized - used by the {@code filter[type]} parameter.
      */
     @JsonIgnore
     public String clusterType() {
         return ClusterKind.KROXYLICIOUS_VIRTUAL_KAFKA_CLUSTER == kind()
                 ? CLUSTER_TYPE_VIRTUAL
-                : CLUSTER_TYPE_PHYSICAL;
+                : CLUSTER_TYPE_KAFKA;
     }
 
     public JsonApiRelationshipToMany nodes() {

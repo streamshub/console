@@ -429,6 +429,16 @@ public class KafkaClusterService {
             return CompletableFuture.completedStage(cluster);
         }
 
+        if (cluster.isNamespaceDerived()) {
+            /*
+             * The metrics queries are labeled with a Strimzi Kafka resource's namespace and name.
+             * A derived namespace identifies the VirtualKafkaCluster, not a Kafka resource.
+             * Kafka resource sharing that namespace and the configured name must not contribute its metrics to the cluster.
+             */
+            cluster.metrics(null);
+            return CompletableFuture.completedStage(cluster);
+        }
+
         if (kafkaContext.prometheus() == null) {
             logger.warnf("Kafka cluster metrics were requested, but Prometheus URL is not configured");
             cluster.metrics(null);
