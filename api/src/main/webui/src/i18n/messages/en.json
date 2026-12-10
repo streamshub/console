@@ -18,6 +18,8 @@
     "back": "Back",
     "next": "Next",
     "previous": "Previous",
+    "submit": "Submit",
+    "reset": "Reset",
     "refresh": "Refresh",
     "navigation": "Navigation",
     "notAvailable": "N/A",
@@ -152,22 +154,25 @@
       "noPlugins": "No plugins found"
     },
     "clusterType": "Cluster type",
-    "clusterTypeTooltip": "Cluster can either be a standard kafka cluster, or a virtual cluster maanged by a proxy.",
+    "clusterTypeTooltip": "Cluster can either be a standard Kafka cluster, or a Virtual cluster managed by a proxy.",
     "kroxyliciousProxy": "Kroxylicious proxy",
-    "kroxyliciousProxyTooltip": "Virtual clusters are managed by a kroxylicious proxy, which is shown here, select the deployment link to view its configuration",
+    "kroxyliciousProxyTooltip": "Virtual clusters are managed by a Kroxylicious proxy, which is shown here, select the deployment link to view its configuration",
     "clusterCardTitle": "Clusters",
-    "kafkaClusterCount": "{{count}} Connected Kafka cluster",
-    "virtualClusterCount": "{{count}} connected virtual cluster",
+    "kafkaClusterCount_one": "{{count}} connected Kafka cluster",
+    "kafkaClusterCount_other": "{{count}} connected Kafka clusters",
+    "virtualClusterCount_one": "{{count}} connected virtual cluster",
+    "virtualClusterCount_other": "{{count}} connected virtual clusters",
     "kroxyliciousDeployment": "Kroxylicious deployment",
     "filter": {
       "type": "Type",
-      "project": "Project",
+      "namespace": "Namespace",
       "all": "All"
     }
   },
   "kroxyliciousProxy": {
-    "title": "Kroxylicious Proxies",
-    "connectedCount": "{{count}} Connected Kroxylicious deployments",
+    "title": "Kroxylicious proxies",
+    "connectedCount_one": "{{count}} connected Kroxylicious deployment",
+    "connectedCount_other": "{{count}} connected Kroxylicious deployments",
     "filter" : {
       "name": "Name",
       "namePlaceholder": "Filter by name"
@@ -881,7 +886,7 @@
       "gettingStarted": "",
       "connecting": "",
       "topicOperatorUse": "https://strimzi.io/docs/operators/latest/overview#overview-concepts-topic-operator-str",
-      "kroxyliciousCluster": "https://Kroxylicious.io/documentation"
+      "kroxyliciousCluster": "https://kroxylicious.io/documentation/"
     }
   },
   "topicMetricsCard": {

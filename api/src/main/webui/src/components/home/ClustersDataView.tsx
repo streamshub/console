@@ -1,17 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import {
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  CardTitle,
-  Label,
-  Skeleton,
-  Tooltip,
-  Truncate,
-} from "@patternfly/react-core";
+import { Button, Label, Tooltip, Truncate } from "@patternfly/react-core";
 import { ThProps } from "@patternfly/react-table";
 import {
   ClusterSearchParams,
@@ -40,10 +30,13 @@ const columnNames = ["name", "namespace", "version", "status"];
 interface ClustersDataViewProps {
   clusterResult: UseQueryResult<ListResponse<KafkaCluster>, Error>;
   onDataViewChange: (params: ResourceListParams) => void;
-  platform?: string;
   filters: ClusterSearchParams;
   onSearch: (filters: ClusterSearchParams) => void;
+  namespaces: string[];
+  hasVirtualClusters: boolean;
   proxies: KafkaProxy[];
+  proxyOptions: { id: string; name: string }[];
+  paramPrefix?: string;
 }
 
 async function handleViewCluster(
@@ -79,37 +72,19 @@ async function handleViewCluster(
 export function ClustersDataView({
   clusterResult,
   onDataViewChange,
-  platform,
   filters,
   onSearch,
+  namespaces,
+  hasVirtualClusters,
   proxies,
+  proxyOptions,
+  paramPrefix = "clusters",
 }: ClustersDataViewProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { showLoginModal } = useKafkaAuthContext();
 
   const clusters = clusterResult.data?.data;
-
-  const totalCount = clusterResult.data?.meta?.page?.total;
-  const virtualCount = clusters?.filter(isVirtualCluster).length ?? 0;
-  const kafkaCount =
-    totalCount !== undefined ? totalCount - virtualCount : undefined;
-
-  const proxyOptions = useMemo(
-    () => proxies.map((p) => ({ id: p.id, name: p.attributes.name })),
-    [proxies],
-  );
-
-  const projects = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          (clusters ?? []).map((c) => c.attributes.namespace).filter(Boolean),
-        ),
-      ).sort() as string[],
-    [clusters],
-  );
-
   const showKroxyColumn = useMemo(
     () => clusters?.some(isVirtualCluster) ?? false,
     [clusters],
@@ -305,49 +280,23 @@ export function ClustersDataView({
   );
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("kafka.clusterCardTitle")}</CardTitle>
-        {platform && (
-          <p>
-            <strong>
-              {t("common.platform", "Platform")}: {platform}
-            </strong>
-          </p>
-        )}
-        <p>
-          {kafkaCount !== undefined ? (
-            <>
-              {t("kafka.kafkaClusterCount", { count: kafkaCount })}
-              {virtualCount > 0 && (
-                <>
-                  {", "}
-                  {t("kafka.virtualClusterCount", { count: virtualCount })}
-                </>
-              )}
-            </>
-          ) : (
-            <Skeleton width="5px" style={{ display: "inline" }} />
-          )}
-        </p>
-      </CardHeader>
-      <CardBody>
-        <ClustersAdvancedSearch
-          filters={filters}
-          onSearch={onSearch}
-          projects={projects}
-          hasVirtualClusters={showKroxyColumn}
-          proxies={proxyOptions}
-        />
-        <ResourceListDataView
-          resourceResult={clusterResult}
-          onDataViewChange={onDataViewChange}
-          ariaLabel={t("kafka.clusterList")}
-          ouiaIdPrefix="kafka-clusters"
-          columnProvider={colProvider}
-          rowProvider={rowProvider}
-        />
-      </CardBody>
-    </Card>
+    <>
+      <ClustersAdvancedSearch
+        filters={filters}
+        onSearch={onSearch}
+        namespaces={namespaces}
+        hasVirtualClusters={hasVirtualClusters}
+        proxies={proxyOptions}
+      />
+      <ResourceListDataView
+        paramPrefix={paramPrefix}
+        resourceResult={clusterResult}
+        onDataViewChange={onDataViewChange}
+        ariaLabel={t("kafka.clusterList")}
+        ouiaIdPrefix="kafka-clusters"
+        columnProvider={colProvider}
+        rowProvider={rowProvider}
+      />
+    </>
   );
 }

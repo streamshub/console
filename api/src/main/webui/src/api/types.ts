@@ -830,10 +830,12 @@ export interface OffsetResetResult {
   metadata?: string;
 }
 
+export type ClusterType = "physical" | "virtual";
+
 export type ClusterSearchParams = {
   name?: string;
-  type?: 'kafka' | 'virtual';
-  project?: string;
+  type?: ClusterType;
+  namespace?: string;
   proxy?: string;
 };
 
@@ -854,7 +856,7 @@ export interface ProxyVirtualCluster {
 
 export interface KafkaProxy extends Resource {
   id: string;
-  type: 'kafkaproxies'; 
+  type: 'kafkaProxies'; 
   attributes: {
     name: string;
     namespace: string;

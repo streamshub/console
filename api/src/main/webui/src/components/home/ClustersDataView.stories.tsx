@@ -16,7 +16,7 @@ const queryClient = new QueryClient();
 const proxies: KafkaProxy[] = [
   {
     id: "a3JveHlsaWNpb3VzLG15LXByb3h5",
-    type: "kafkaproxies",
+    type: "kafkaProxies",
     attributes: {
       name: "my-proxy",
       namespace: "kroxylicious",
@@ -24,6 +24,13 @@ const proxies: KafkaProxy[] = [
     },
   },
 ];
+
+const proxyOptions = proxies.map((p) => ({
+  id: p.id,
+  name: p.attributes.name,
+}));
+
+const namespaces = ["default", "kafka-dev", "kafka-prod", "kroxylicious"];
 
 const clusters = [
   {
@@ -97,8 +104,10 @@ const meta = {
     onDataViewChange: fn(),
     onSearch: fn(),
     filters: {},
-    platform: "OpenShift 4.18.28",
+    namespaces,
+    hasVirtualClusters: false,
     proxies,
+    proxyOptions,
   },
 } satisfies Meta<typeof ClustersDataView>;
 
@@ -123,7 +132,6 @@ export const Empty: Story = {
     onDataViewChange: fn(),
     onSearch: fn(),
     filters: {},
-    platform: "OpenShift 4.18.28",
   },
 };
 
@@ -211,6 +219,7 @@ export const WithVirtualClusters: Story = {
 };
 export const OnlyVirtualClusters: Story = {
   args: {
+    hasVirtualClusters: true,
     clusterResult: makeResult({
       data: {
         data: virtualClusters,
@@ -234,7 +243,9 @@ export const NoVirtualClusters: Story = {
 // Virtual clusters exist but no proxy is connected to the console
 export const VirtualClustersWithoutProxies: Story = {
   args: {
+    hasVirtualClusters: true,
     proxies: [],
+    proxyOptions: [],
     clusterResult: makeResult({
       data: {
         data: virtualClusters,
@@ -253,10 +264,17 @@ export const VirtualClustersWithoutProxies: Story = {
 
 export const WithActiveFilters: Story = {
   args: {
-    filters: { name: "prod", type: "kafka", project: "kafka-prod" },
+    hasVirtualClusters: true,
+    filters: {
+      name: "prod",
+      type: "physical",
+      namespace: "kafka-prod",
+    },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("textbox")).toHaveValue("prod");
+    await expect(canvas.getByRole("textbox")).toHaveValue(
+      "type=kafka namespace=kafka-prod prod",
+    );
   },
 };

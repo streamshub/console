@@ -1,15 +1,8 @@
 import { useCallback, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import {
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  CardTitle,
-  Skeleton,
-  Truncate,
-} from "@patternfly/react-core";
+import { Button, Truncate } from "@patternfly/react-core";
+import { ThProps } from "@patternfly/react-table";
 import { UseQueryResult } from "@tanstack/react-query";
 import { KafkaProxy, ListResponse } from "@/api/types";
 import { ResourceListParams } from "@/api/hooks/useResourceList";
@@ -19,36 +12,77 @@ import {
   ResourceListDataViewRowMapper,
 } from "../common/ResourceListDataView";
 
+const columnNames = ["name", "namespace", "actions"] as const;
+
 interface KroxyliciousDataViewProps {
-  /** Result of the (filtered, paged) table query */
   proxyResult: UseQueryResult<ListResponse<KafkaProxy>, Error>;
   onDataViewChange: (params: ResourceListParams) => void;
-  /** Unfiltered number of connected proxies. undefined while loading. */
-  totalCount?: number;
-  platform?: string;
+  paramPrefix?: string;
 }
 
 export function KroxyliciousDataView({
   proxyResult,
   onDataViewChange,
-  totalCount,
-  platform,
+  paramPrefix = "proxies",
 }: KroxyliciousDataViewProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
+  const handleSort = useCallback(
+    (
+      onSort:
+        | ((
+            event: React.MouseEvent,
+            sortBy: string,
+            direction: "asc" | "desc",
+          ) => void)
+        | undefined,
+      event: React.MouseEvent,
+      columnIndex: number,
+      direction: "asc" | "desc",
+    ) => {
+      onSort?.(event, columnNames[columnIndex], direction);
+    },
+    [],
+  );
+
   const colMapper: ResourceListDataViewColumnMapper = useCallback(
-    () => [
-      { cell: t("kroxyliciousProxy.name"), props: { width: 40 } },
-      { cell: t("kroxyliciousProxy.project"), props: { width: 40 } },
-      { cell: t("common.actions"), props: { modifier: "fitContent" } },
+    (sortBy, direction, onSort) => [
+      {
+        cell: t("kroxyliciousProxy.name"),
+        props: {
+          width: 40,
+          sort: {
+            sortBy: {
+              index: sortBy
+                ? columnNames.indexOf(sortBy as (typeof columnNames)[number])
+                : undefined,
+              direction,
+            },
+            columnIndex: 0,
+            onSort: (event, columnIndex, sortDirection) =>
+              handleSort(onSort, event, columnIndex, sortDirection),
+          } as ThProps["sort"],
+        },
+      },
+      {
+        cell: t("kroxyliciousProxy.project"),
+        props: { width: 40 },
+      },
+      {
+        cell: t("common.actions"),
+        props: { modifier: "fitContent" },
+      },
     ],
-    [t],
+    [t, handleSort],
   );
 
   const colProvider = useMemo(
-    () => ({ dependencies: [t], callback: colMapper }),
-    [colMapper, t],
+    () => ({
+      dependencies: [t, handleSort],
+      callback: colMapper,
+    }),
+    [colMapper, t, handleSort],
   );
 
   const rowMapper: ResourceListDataViewRowMapper<KafkaProxy> = useCallback(
@@ -84,48 +118,22 @@ export function KroxyliciousDataView({
     [rowMapper, t, navigate],
   );
 
-  // Hide only when the UNFILTERED total is 0. A filter with no matches
-  // must still show the table so the user can clear the filter.
-  if (totalCount === 0) {
-    return null;
-  }
-
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("kroxyliciousProxy.title")}</CardTitle>
-        {platform && (
-          <p>
-            <strong>
-              {t("common.platform", "Platform")}: {platform}
-            </strong>
-          </p>
-        )}
-        <p>
-          {totalCount === undefined ? (
-            <Skeleton width="5px" style={{ display: "inline" }} />
-          ) : (
-            t("kroxyliciousProxy.connectedCount", { count: totalCount })
-          )}
-        </p>
-      </CardHeader>
-      <CardBody>
-        <ResourceListDataView
-          resourceResult={proxyResult}
-          onDataViewChange={onDataViewChange}
-          ariaLabel={t("kroxyliciousProxy.tableLabel")}
-          ouiaIdPrefix="kroxylicious-proxies"
-          dataFilters={{
-            name: {
-              type: "text",
-              title: t("kroxyliciousProxy.filter.name"),
-              placeholder: t("kroxyliciousProxy.filter.namePlaceholder"),
-            },
-          }}
-          columnProvider={colProvider}
-          rowProvider={rowProvider}
-        />
-      </CardBody>
-    </Card>
+    <ResourceListDataView
+      paramPrefix={paramPrefix}
+      resourceResult={proxyResult}
+      onDataViewChange={onDataViewChange}
+      ariaLabel={t("kroxyliciousProxy.tableLabel")}
+      ouiaIdPrefix="kroxylicious-proxies"
+      dataFilters={{
+        name: {
+          type: "text",
+          title: t("kroxyliciousProxy.filter.name"),
+          placeholder: t("kroxyliciousProxy.filter.namePlaceholder"),
+        },
+      }}
+      columnProvider={colProvider}
+      rowProvider={rowProvider}
+    />
   );
 }

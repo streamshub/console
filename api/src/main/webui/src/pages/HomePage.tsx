@@ -1,5 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
-import { PageSection } from "@patternfly/react-core";
+import {
+  Card,
+  CardBody,
+  CardHeader,
+  CardTitle,
+  PageSection,
+  Skeleton,
+} from "@patternfly/react-core";
 import { useKafkaClusters } from "../api/hooks/useKafkaClusters";
 import { useMetadata } from "../api/hooks/useMetadata";
 import { useShowLearning } from "../hooks/useShowLearning";
@@ -11,71 +18,141 @@ import { LearningResource } from "@/components/home/LearningResource";
 import { KroxyliciousDataView } from "@/components/home/KroxyliciousDataView";
 import { useKafkaProxies } from "@/api/hooks/useKafkaProxies";
 import { ClusterSearchParams } from "@/api/types";
-import { isVirtualCluster } from "@/utils/virtualCluster";
 import { matchProxyForCluster } from "@/utils/proxy";
+import { isVirtualCluster } from "@/utils/virtualCluster";
+import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
+
+const BACKEND_TYPE = { kafka: "physical", virtual: "virtual" } as const;
 
 export function HomePage() {
+  const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
   usePageTitle();
+
   const [dataParams, setDataParams] = useState<ResourceListParams>({});
-  const [filters, setFilters] = useState<ClusterSearchParams>({});
+  const [proxyParams, setProxyParams] = useState<ResourceListParams>({});
+
+  const typeParam = searchParams.get("clusters.type");
+  const filters = useMemo<ClusterSearchParams>(
+    () => ({
+      name: searchParams.get("clusters.name") ?? undefined,
+      namespace: searchParams.get("clusters.namespace") ?? undefined,
+      type:
+        typeParam === "physical" || typeParam === "virtual"
+          ? typeParam
+          : undefined,
+      proxy: searchParams.get("clusters.proxy") ?? undefined,
+    }),
+    [searchParams, typeParam],
+  );
+
+  const { data: metadata } = useMetadata();
+  const platform = metadata?.data?.attributes?.platform;
+  const showLearning = useShowLearning();
+
+  const clusterResult = useKafkaClusters({
+    ...dataParams,
+    filters: {
+      ...dataParams.filters,
+      ...(filters.name ? { name: filters.name } : {}),
+      ...(filters.namespace ? { namespace: filters.namespace } : {}),
+      ...(filters.type
+        ? { type: { operator: "eq", value: filters.type } }
+        : {}),
+    },
+  });
+
+  const proxiesResult = useKafkaProxies({ page: { size: 1000 } });
+  const proxyTotal = proxiesResult.data?.meta?.page?.total;
+
+  const proxies = useMemo(
+    () => proxiesResult.data?.data ?? [],
+    [proxiesResult.data],
+  );
+
+  const allClustersResult = useKafkaClusters({ page: { size: 1000 } });
+  const allClusters = allClustersResult.data?.data;
+  const totalClusterCount = allClustersResult.data?.meta?.page?.total;
+
+  const virtualCount = allClusters?.filter(isVirtualCluster).length ?? 0;
+  const kafkaCount =
+    totalClusterCount !== undefined
+      ? totalClusterCount - virtualCount
+      : undefined;
+
+  const hasVirtualClusters = useMemo(
+    () => allClusters?.some(isVirtualCluster) ?? false,
+    [allClusters],
+  );
+
+  const namespaces = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (allClusters ?? [])
+            .map((c) => c.attributes.namespace)
+            .filter(Boolean),
+        ),
+      ).sort() as string[],
+    [allClusters],
+  );
+
+  const proxyOptions = useMemo(
+    () => proxies.map((p) => ({ id: p.id, name: p.attributes.name })),
+    [proxies],
+  );
+
+  const proxyTableResult = useKafkaProxies(proxyParams);
 
   const handleDataViewChange = useCallback(
     (params: ResourceListParams) => setDataParams(params),
     [],
   );
 
-  const handleSearch = useCallback((next: ClusterSearchParams) => {
-    setFilters(next);
-    // Back to the first page, otherwise a filter can leave you on an empty page.
-    // Adjust to however ResourceListParams represents the page.
-    setDataParams((p) => ({ ...p, page: { ...p.page, number: 1 } }));
-  }, []);
+  const handleSearch = useCallback(
+    (next: ClusterSearchParams) => {
+      setDataParams((p) => ({ ...p, page: { ...p.page, number: 1 } }));
 
-  // Only `name` is supported by GET /api/kafkas
-  const clusterResult = useKafkaClusters({
-    ...dataParams,
-    filters: {
-      ...dataParams.filters,
-      ...(filters.name ? { name: filters.name } : {}),
+      setSearchParams(
+        (params) => {
+          const newParams = new URLSearchParams(params);
+
+          newParams.delete("clusters.name");
+          newParams.delete("clusters.namespace");
+          newParams.delete("clusters.type");
+          newParams.delete("clusters.proxy");
+
+          if (next.name) newParams.set("clusters.name", next.name);
+          if (next.namespace)
+            newParams.set("clusters.namespace", next.namespace);
+          if (next.type) newParams.set("clusters.type", next.type);
+          if (next.proxy) newParams.set("clusters.proxy", next.proxy);
+
+          return newParams;
+        },
+        { replace: true },
+      );
     },
-  });
-
-  const { data: metadata } = useMetadata();
-  const platform = metadata?.data?.attributes?.platform;
-  const showLearning = useShowLearning();
-
-  const proxiesResult = useKafkaProxies({ page: { size: 1000 } });
-  const proxies = useMemo(
-    () => proxiesResult.data?.data ?? [],
-    [proxiesResult.data],
+    [setSearchParams],
   );
 
-  const [proxyParams, setProxyParams] = useState<ResourceListParams>({});
-  const proxyTableResult = useKafkaProxies(proxyParams);
   const handleProxyDataViewChange = useCallback(
     (params: ResourceListParams) => setProxyParams(params),
     [],
   );
 
-  // project, type and proxy have no server-side support yet, so filter here
+  // Proxy filtering is client-side because the API has no server-side support yet.
   const filteredResult = useMemo(() => {
     const all = clusterResult.data?.data;
-    if (!all || (!filters.project && !filters.type && !filters.proxy)) {
+
+    if (!all || !filters.proxy) {
       return clusterResult;
     }
 
-    const data = all.filter((c) => {
-      if (filters.project && c.attributes.namespace !== filters.project)
-        return false;
-      if (filters.type === "virtual" && !isVirtualCluster(c)) return false;
-      if (filters.type === "kafka" && isVirtualCluster(c)) return false;
-      if (
-        filters.proxy &&
-        matchProxyForCluster(c, proxies)?.id !== filters.proxy
-      )
-        return false;
-      return true;
-    });
+    const data = all.filter(
+      (c) => matchProxyForCluster(c, proxies)?.id === filters.proxy,
+    );
 
     return {
       ...clusterResult,
@@ -84,32 +161,90 @@ export function HomePage() {
         data,
         meta: {
           ...clusterResult.data?.meta,
-          page: { ...clusterResult.data?.meta?.page, total: data.length },
+          page: {
+            ...clusterResult.data?.meta?.page,
+            total: data.length,
+          },
         },
       },
     } as typeof clusterResult;
-  }, [clusterResult, filters, proxies]);
+  }, [clusterResult, filters.proxy, proxies]);
 
   return (
     <AppLayout>
       <PageSection>
-        <ClustersDataView
-          clusterResult={filteredResult}
-          onDataViewChange={handleDataViewChange}
-          platform={platform}
-          filters={filters}
-          onSearch={handleSearch}
-          proxies={proxies}
-        />
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("kafka.clusterCardTitle")}</CardTitle>
+            {platform && (
+              <p>
+                <strong>
+                  {t("common.platform", "Platform")}: {platform}
+                </strong>
+              </p>
+            )}
+            <p>
+              {kafkaCount !== undefined ? (
+                <>
+                  {t("kafka.kafkaClusterCount", { count: kafkaCount })}
+                  {virtualCount > 0 && (
+                    <>
+                      {", "}
+                      {t("kafka.virtualClusterCount", { count: virtualCount })}
+                    </>
+                  )}
+                </>
+              ) : (
+                <Skeleton width="5px" style={{ display: "inline" }} />
+              )}
+            </p>
+          </CardHeader>
+          <CardBody>
+            <ClustersDataView
+              paramPrefix="clusters"
+              clusterResult={filteredResult}
+              onDataViewChange={handleDataViewChange}
+              filters={filters}
+              onSearch={handleSearch}
+              namespaces={namespaces}
+              hasVirtualClusters={hasVirtualClusters}
+              proxies={proxies}
+              proxyOptions={proxyOptions}
+            />
+          </CardBody>
+        </Card>
       </PageSection>
-      <PageSection>
-        <KroxyliciousDataView
-          proxyResult={proxyTableResult}
-          onDataViewChange={handleProxyDataViewChange}
-          totalCount={proxiesResult.data?.meta?.page?.total}
-          platform={platform}
-        />
-      </PageSection>
+
+      {proxyTotal !== 0 && (
+        <PageSection>
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("kroxyliciousProxy.title")}</CardTitle>
+              {platform && (
+                <p>
+                  <strong>
+                    {t("common.platform", "Platform")}: {platform}
+                  </strong>
+                </p>
+              )}
+              <p>
+                {proxyTotal === undefined ? (
+                  <Skeleton width="5px" style={{ display: "inline" }} />
+                ) : (
+                  t("kroxyliciousProxy.connectedCount", { count: proxyTotal })
+                )}
+              </p>
+            </CardHeader>
+            <CardBody>
+              <KroxyliciousDataView
+                proxyResult={proxyTableResult}
+                onDataViewChange={handleProxyDataViewChange}
+                paramPrefix="proxies"
+              />
+            </CardBody>
+          </Card>
+        </PageSection>
+      )}
       {showLearning && (
         <PageSection>
           <LearningResource />
