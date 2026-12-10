@@ -49,15 +49,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set Image Tag Env
-        run: echo "PROJECT_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
-
-      - name: Operator Version Check
-        run: ./operator/controller/bin/version-check.sh "${{ env.PROJECT_VERSION }}"
-
-      - name: Fetch Operator Framework Utilities
-        run: ./operator/controller/bin/fetch-operator-utilities.sh
-
       - name: Set Up JDK
         uses: actions/setup-java@v6
         with:
@@ -76,6 +67,15 @@ jobs:
           key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             ${{ runner.os }}-maven-
+
+      - name: Set Image Tag Env
+        run: echo "PROJECT_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+
+      - name: Operator Version Check
+        run: ./operator/controller/bin/version-check.sh "${{ env.PROJECT_VERSION }}"
+
+      - name: Fetch Operator Framework Utilities
+        run: ./operator/controller/bin/fetch-operator-utilities.sh
 
       - name: Set Up QEMU
         uses: docker/setup-qemu-action@v4
