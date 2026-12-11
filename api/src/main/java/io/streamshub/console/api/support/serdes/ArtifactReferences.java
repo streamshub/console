@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Base64;
+import io.streamshub.console.support.InvalidResourceIdException;
 
 import jakarta.ws.rs.NotFoundException;
 
@@ -18,7 +19,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.apicurio.registry.resolver.strategy.ArtifactReference;
 
 /**
- * Support methods to serialize and deserialize instances of {@link ArtifactReference}
+ * Support methods to serialize and deserialize instances of
+ * {@link ArtifactReference}
  * to a string suitable for use as a referencing in a URL.
  */
 public class ArtifactReferences {
@@ -56,8 +58,11 @@ public class ArtifactReferences {
         JsonNode id;
 
         try {
-            InputStream in = new ByteArrayInputStream(Base64.getUrlDecoder().decode(schemaId));
+            byte[] decoded = Base64.getUrlDecoder().decode(schemaId);
+            InputStream in = new ByteArrayInputStream(decoded);
             id = objectMapper.readTree(in);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidResourceIdException("Invalid resource identifier", e);
         } catch (IOException e) {
             LOGGER.debugf("Failed to decode or parse schemaId '%s': %s", schemaId, e.getMessage());
             throw new NotFoundException("No such schema");

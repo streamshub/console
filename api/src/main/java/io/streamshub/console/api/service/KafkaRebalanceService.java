@@ -12,6 +12,8 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+import io.streamshub.console.support.Identifiers;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.NotFoundException;
@@ -222,8 +224,7 @@ public class KafkaRebalanceService {
     }
 
     private Optional<io.strimzi.api.kafka.model.rebalance.KafkaRebalance> findRebalance(String id) {
-        String decodedId = new String(Base64.getUrlDecoder().decode(id));
-        String[] idElements = decodedId.split("/");
+        String[] idElements = Identifiers.decode(id)[0].split("/");
 
         if (idElements.length != 2) {
             return Optional.empty();

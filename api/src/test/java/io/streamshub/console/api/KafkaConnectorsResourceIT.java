@@ -286,4 +286,12 @@ class KafkaConnectorsResourceIT implements ClientRequestFilter {
             .body("included.findAll { it.type == 'connectorTasks' }.size()", is(taskCount))
             .body("included.findAll { it.type == 'connectorTasks' }.relationships.connector.data.id.flatten()", everyItem(is(connectorID)));
     }
+
+    @Test
+    void testDescribeConnectorWithInvalidId() {
+        whenRequesting(req -> req.get("YQ"))
+                .assertThat()
+                .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+                .body("errors[0].detail", is("Invalid resource identifier"));
+    }
 }

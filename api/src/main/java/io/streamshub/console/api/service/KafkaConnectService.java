@@ -35,6 +35,7 @@ import io.streamshub.console.config.ConsoleConfig;
 import io.streamshub.console.config.KafkaConnectConfig;
 import io.streamshub.console.support.Identifiers;
 
+import io.streamshub.console.support.InvalidResourceIdException;
 import io.fabric8.kubernetes.client.CustomResource;
 import io.strimzi.api.kafka.model.connect.KafkaConnect;
 import io.strimzi.api.kafka.model.connect.KafkaConnectStatus;
@@ -200,6 +201,9 @@ public class KafkaConnectService {
             FieldFilter fields,
             FetchParams fetchParams) {
         String[] idParts = Identifiers.decode(connectorId);
+        if (idParts.length != 2) {
+            throw new InvalidResourceIdException("Invalid resource identifier", null);
+        }
         KafkaConnectConfig clusterConfig = consoleConfig.getKafkaConnectCluster(idParts[0])
                 .orElseThrow(() -> new NotFoundException("Unknown Kafka Connect connector"));
         return describeConnector(clusterConfig, idParts[1], fields, fetchParams);
