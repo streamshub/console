@@ -263,7 +263,16 @@ public class KafkaClusterService {
         // If one address matches, its kind is set to virtualkafkaclusters.kroxylicious.io
         if (config.getKind() == null) {
             kroxyliciousResourceService.resolveVirtualKafkaCluster(kafkaContext)
-                    .ifPresent(vkc -> cluster.kind(ClusterKind.KROXYLICIOUS_VIRTUAL_KAFKA_CLUSTER));
+                    .ifPresent(vkc -> {
+                        cluster.kind(ClusterKind.KROXYLICIOUS_VIRTUAL_KAFKA_CLUSTER);
+
+                        // Namespace fallback: use the VirtualKafkaCluster's namespace when
+                        // none is configured, so the displayed namespace and the filter agree
+                        if (config.getNamespace() == null) {
+                            cluster.namespace(vkc.getMetadata().getNamespace());
+                            cluster.setNamespaceDerived(true);
+                        }
+                    });
         }
 
         if (config.getId() != null) {
@@ -420,6 +429,16 @@ public class KafkaClusterService {
             return CompletableFuture.completedStage(cluster);
         }
 
+        if (cluster.isNamespaceDerived()) {
+            /*
+             * The metrics queries are labeled with a Strimzi Kafka resource's namespace and name.
+             * A derived namespace identifies the VirtualKafkaCluster, not a Kafka resource.
+             * Kafka resource sharing that namespace and the configured name must not contribute its metrics to the cluster.
+             */
+            cluster.metrics(null);
+            return CompletableFuture.completedStage(cluster);
+        }
+
         if (kafkaContext.prometheus() == null) {
             logger.warnf("Kafka cluster metrics were requested, but Prometheus URL is not configured");
             cluster.metrics(null);
@@ -471,6 +490,15 @@ public class KafkaClusterService {
 
 
     private Optional<Kafka> findCluster(KafkaCluster cluster) {
+        if (cluster.isNamespaceDerived()) {
+            /*
+             * A derived namespace identifies the VirtualKafkaCluster, not a Kafka
+             * resource - a Kafka resource sharing that namespace and the configured
+             * name must not be associated with the cluster
+             */
+            return Optional.empty();
+        }
+
         return findCluster(Cache.namespaceKeyFunc(cluster.namespace(), cluster.name()));
     }
 

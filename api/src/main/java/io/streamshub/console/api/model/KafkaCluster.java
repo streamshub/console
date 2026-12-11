@@ -55,6 +55,8 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
 
     public static final String API_TYPE = "kafkas";
     public static final String FIELDS_PARAM = "fields[" + API_TYPE + "]";
+    public static final String CLUSTER_TYPE_KAFKA = "kafka";
+    public static final String CLUSTER_TYPE_VIRTUAL = "virtual";
 
     public static class Fields {
         public static final String NAME = "name";
@@ -238,6 +240,25 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
         ((Meta) getOrCreateMeta()).kind = kind;
     }
 
+    public ClusterKind kind() {
+        return Optional.ofNullable(meta())
+                .map(Meta.class::cast)
+                .map(meta -> meta.kind)
+                .orElse(null);
+    }
+
+    /**
+     * The cluster's type - {@value #CLUSTER_TYPE_VIRTUAL} for virtual clusters,
+     * {@value #CLUSTER_TYPE_KAFKA} otherwise ("Kafka cluster" in the UI's terms).
+     * Not serialized - used by the {@code filter[type]} parameter.
+     */
+    @JsonIgnore
+    public String clusterType() {
+        return ClusterKind.KROXYLICIOUS_VIRTUAL_KAFKA_CLUSTER == kind()
+                ? CLUSTER_TYPE_VIRTUAL
+                : CLUSTER_TYPE_KAFKA;
+    }
+
     public JsonApiRelationshipToMany nodes() {
         return relationships.nodes;
     }
@@ -286,6 +307,23 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
     @JsonIgnore
     public void setConfigured(boolean configured) {
         addMeta("configured", configured);
+    }
+
+    /**
+     * True when the namespace was derived from the VirtualKafkaCluster
+     * rather than configured. Not serialized.
+     */
+    @JsonIgnore
+    private boolean namespaceDerived;
+
+    @JsonIgnore
+    public boolean isNamespaceDerived() {
+        return namespaceDerived;
+    }
+
+    @JsonIgnore
+    public void setNamespaceDerived(boolean namespaceDerived) {
+        this.namespaceDerived = namespaceDerived;
     }
 
     public List<String> nodePools() {

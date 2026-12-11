@@ -220,7 +220,7 @@ class KafkaClustersResourceIT {
             .body("data.find { it.attributes.name == 'test-kafka1'}.attributes.listeners", hasItem(allOf(
                     hasEntry("bootstrapServers", k1Bootstrap),
                     hasEntry("authType", "custom"))))
-            .body("data.find { it.attributes.name == 'test-kafka1' }.meta.kind", is("kafkas.kafka.strimzi.io")) 
+            .body("data.find { it.attributes.name == 'test-kafka1' }.meta.kind", is("kafkas.kafka.strimzi.io"))
             .body("data.find { it.attributes.name == 'test-kafka2'}.attributes.status", is("NotReady"))
             .body("data.find { it.attributes.name == 'test-kafka2'}.attributes.listeners", hasItem(allOf(
                     hasEntry(equalTo("bootstrapServers"), equalTo(k2Bootstrap)),
@@ -239,6 +239,94 @@ class KafkaClustersResourceIT {
             .statusCode(is(Status.OK.getStatusCode()))
             .body("data.size()", equalTo(1))
             .body("data.attributes.name", contains("test-kafka1"));
+    }
+
+    @Test
+    void testListClustersWithNamespaceFilter() {
+        whenRequesting(req ->
+            req.queryParam("filter[namespace]", "eq,default")
+               .queryParam("fields[kafkas]", "name")
+               .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            // test-kafkaY has no namespace configured -> null namespace -> not matched
+            .body("data.size()", equalTo(2))
+            .body("data.attributes.name", containsInAnyOrder("test-kafka1", "test-kafka2"))
+            .body("data.attributes.name", not(hasItem("test-kafkaY")));
+    }
+
+    @Test
+    void testListClustersWithNamespaceFilterLike() {
+        whenRequesting(req ->
+            req.queryParam("filter[namespace]", "like,def*")
+               .queryParam("fields[kafkas]", "name")
+               .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            // glob patterns never match a null namespace
+            .body("data.size()", equalTo(2))
+            .body("data.attributes.name", containsInAnyOrder("test-kafka1", "test-kafka2"));
+    }
+
+    @Test
+    void testListClustersWithNamespaceFilterNoMatch() {
+        whenRequesting(req ->
+            req.queryParam("filter[namespace]", "eq,nonexistent")
+               .queryParam("fields[kafkas]", "name")
+               .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.size()", equalTo(0));
+    }
+
+    @Test
+    void testListClustersWithKafkaClusterTypeFilter() {
+        whenRequesting(req ->
+            req.queryParam("filter[type]", "kafka")
+               .queryParam("fields[kafkas]", "name")
+               .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.size()", equalTo(STATIC_KAFKAS.size()))
+            .body("data.attributes.name", containsInAnyOrder("test-kafka1", "test-kafka2", "test-kafkaY"));
+    }
+
+    @Test
+    void testListClustersWithVirtualClusterTypeFilter() {
+        whenRequesting(req ->
+            req.queryParam("filter[type]", "virtual")
+               .queryParam("fields[kafkas]", "name")
+               .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.size()", equalTo(0));
+    }
+
+    @Test
+    void testListClustersWithInvalidClusterTypeFilterOperator() {
+        whenRequesting(req ->
+            req.queryParam("filter[type]", "like,virtual")
+               .get())
+            .assertThat()
+            .statusCode(is(Status.BAD_REQUEST.getStatusCode()))
+            .body("errors.size()", is(1))
+            .body("errors.status", contains("400"))
+            .body("errors.code", contains("4001"))
+            .body("errors.title", contains("Invalid query parameter"))
+            .body("errors.source.parameter", contains("filter[type]"));
+    }
+
+    @Test
+    void testListClustersWithInvalidNamespaceFilterOperator() {
+        whenRequesting(req ->
+            req.queryParam("filter[namespace]", "gte,default")
+               .get())
+            .assertThat()
+            .statusCode(is(Status.BAD_REQUEST.getStatusCode()))
+            .body("errors.size()", is(1))
+            .body("errors.status", contains("400"))
+            .body("errors.code", contains("4001"))
+            .body("errors.source.parameter", contains("filter[namespace]"));
     }
 
     @ParameterizedTest

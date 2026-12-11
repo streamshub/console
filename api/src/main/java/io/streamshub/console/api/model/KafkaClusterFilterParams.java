@@ -31,8 +31,49 @@ public class KafkaClusterFilterParams extends FilterParams {
         node = "filter[name]")
     FetchFilter nameFilter;
 
+    @QueryParam("filter[type]")
+    @Parameter(
+        description = "Retrieve only Kafka clusters of this type. "
+                + "Supported values: [ 'kafka', 'virtual' ]",
+        schema = @Schema(implementation = String[].class, minItems = 2),
+        explode = Explode.FALSE)
+    @Expression(
+        when = "self != null",
+        value = "self.operator == 'eq' || self.operator == 'in'",
+        message = "unsupported filter operator, supported values: [ 'eq', 'in' ]",
+        payload = ErrorCategory.InvalidQueryParameter.class,
+        node = "filter[type]")
+    @Expression(
+        when = "self != null",
+        value = "self.operands.size() >= 1",
+        message = "at least 1 operand is required",
+        payload = ErrorCategory.InvalidQueryParameter.class,
+        node = "filter[type]")
+    FetchFilter typeFilter;
+
+    @QueryParam("filter[namespace]")
+    @Parameter(
+        description = "Retrieve only Kafka clusters in a namespace matching this parameter",
+        schema = @Schema(implementation = String[].class, minItems = 2),
+        explode = Explode.FALSE)
+    @Expression(
+        when = "self != null",
+        value = "self.operator == 'eq' || self.operator == 'in' || self.operator == 'like'",
+        message = "unsupported filter operator, supported values: [ 'eq', 'in', 'like' ]",
+        payload = ErrorCategory.InvalidQueryParameter.class,
+        node = "filter[namespace]")
+    @Expression(
+        when = "self != null",
+        value = "self.operands.size() >= 1",
+        message = "at least 1 operand is required",
+        payload = ErrorCategory.InvalidQueryParameter.class,
+        node = "filter[namespace]")
+    FetchFilter namespaceFilter;
+
     @Override
     protected void buildPredicates() {
         maybeAddPredicate(nameFilter, KafkaCluster.class, KafkaCluster::name);
+        maybeAddPredicate(typeFilter, KafkaCluster.class, KafkaCluster::clusterType);
+        maybeAddPredicate(namespaceFilter, KafkaCluster.class, KafkaCluster::namespace);
     }
 }
