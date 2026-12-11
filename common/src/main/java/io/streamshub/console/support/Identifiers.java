@@ -34,9 +34,22 @@ public final class Identifiers {
     }
 
     public static String[] decode(String value) {
+        if (value == null || value.isEmpty()) {
+            throw new InvalidResourceIdException("Invalid resource identifier", null);
+        }
+
         List<String> decoded = new ArrayList<>();
-        for (String v : value.split(Pattern.quote(","))) {
-            decoded.add(new String(DECODER.decode(v), StandardCharsets.UTF_8));
+
+        try {
+            for (String v : value.split(Pattern.quote(","), -1)) {
+                if (v.isEmpty()) {
+                    throw new InvalidResourceIdException("Invalid resource identifier", null);
+                }
+
+                decoded.add(new String(DECODER.decode(v), StandardCharsets.UTF_8));
+            }
+        } catch (IllegalArgumentException e) {
+            throw new InvalidResourceIdException("Invalid resource identifier", e);
         }
         return decoded.toArray(String[]::new);
     }
