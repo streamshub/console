@@ -148,7 +148,47 @@
       "noConfig": "No configuration found",
       "plugins": "Plugins",
       "noPlugins": "No plugins found"
-    }
+    },
+    "clusterType": "Cluster type",
+    "kroxyliciousProxy": "Kroxylicious proxy",
+    "kroxyliciousProxyTooltip": "Virtual clusters are managed by a kroxylicious deployment which is shown here, select the deployment link to view its configuration",
+    "clusterCardTitle": "Clusters",
+    "kafkaClusterCount": "{{count}} Connected Kafka cluster",
+    "virtualClusterCount": "{{count}} connected virtual cluster",
+    "kroxyliciousDeployment": "Kroxylicious deployment",
+    "filter": {
+      "type": "Type",
+      "project": "Project",
+      "all": "All"
+    },
+    "upstreamKafkaDetailsTooltip": "A virtual cluster is a proxy for a kafka cluster, if the target cluster for this proxy is connected to the console you can navigate to it here",
+    "upstreamKafkaDetails": "Upstream Kafka details",
+    "clusterName": "Cluster name"
+
+  },
+  "kroxyliciousProxy": {
+    "title": "Kroxylicious Proxies",
+    "connectedCount": "{{count}} Connected Kroxylicious deployments",
+    "filter" : {
+      "name": "Name",
+      "namePlaceholder": "Filter by name"
+    },
+    "tableLabel":"Kroxylicious deployments table",
+    "name": "Name",
+    "project": "Project",
+    "viewConfiguration": "View configuration",
+    "overview": "Overview",
+    "label": "Kroxylicious",
+    "header": "Proxy overview",
+    "description": "Key performance indicators and important information regarding the kroxylicious deployment.",
+    "deploymentDetails": "Deployment details",
+    "virtualClusters": "Virtual clusters",
+    "virtualClustersDescription": "Virtual clusters hosted by this kroxylicious deployment.",
+    "cpuLimit": "CPU limit",
+    "memoryLimit": "Memory limit",
+    "virtualClustersEmptyState": "No virtual clusters are managed by this proxy",
+    "learnMore": "Learn more about virtual clusters",
+    "configurationTitle": "Configuration"
   },
   "topics": {
     "title": "Topics",
@@ -786,13 +826,24 @@
     "reconciliation_paused": "Reconciliation paused",
     "resume_reconciliation": "Resume Reconciliation"
   },
+  "filterCard": {
+    "activeFilters": "Active filters",
+    "activeFiltersTooltip": "Virtual clusters can have filters which apply some logic or transformation to kafka protocol messages. Filters running in this virtual cluster are listed here.",
+    "activeFiltersdescription": "filters running in this virtual clusters are listed here in the order they are applied",
+    "noFilters": "There are no filters running in this Virtual cluster",
+    "learnMore": "Learn more about filters",
+    "learnMoreLink": "https://kroxylicious.io/documentation/0.25.1/html/kroxylicious-proxy/#assembly-built-in-filters-proxy"
+  },
   "ClusterCard": {
     "Kafka_cluster_details": "Kafka cluster details",
     "online_brokers": "Online brokers",
     "consumer_groups": "Groups",
     "kafka_version": "Kafka version",
     "cluster_errors_and_warnings": "Cluster errors and warnings",
-    "no_messages": "No errors or warnings"
+    "no_messages": "No errors or warnings",
+    "clusterName": "Cluster name",
+    "targetCluster": "Target",
+    "virtual_cluster_details": "Virtual cluster details"
   },
   "ClusterChartsCard": {
     "cluster_metrics": "Cluster metrics",
@@ -836,7 +887,16 @@
     "internalServersBootstrapsDescription": "Internal listeners provide client access to a Kafka cluster only from within the OpenShift cluster.",
     "whenYouHaveEstablishedConnection": "When you have established a connection, you can begin consuming messages from Kafka topics or producing messages to them.",
     "developingKafkaClientApplications": "Developing Kafka client applications",
-    "connectionDetails": "Connection details"
+    "connectionDetails": "Connection details",
+    "virtualDescription": "To connect to a virtual cluster,add a bootstrap address and the properties to establish a secure connection to the configuration of your client application.",
+    "endpoint": "Endpoint",
+    "tlsSecured": "Secured by TLS",
+    "notSecured": "Not secured (no TLS)",
+    "noGateways": "No gateways defined",
+    "noGatewaysDescription": "This virtual cluster has no gateways, so it cannot accept client connections.",
+    "gateway": "Name",
+    "tlsEnabled": "TLS enabled",
+    "tlsDisabled": "Non TLS"
   },
   "ConnectButton": {
     "cluster_connection_details": "Cluster connection details"
@@ -904,5 +964,27 @@
   "user": {
     "logout": "Logout",
     "anonymous": "Anonymous"
+  },
+  "filters":{
+    "name": "Filters",
+    "description": "Active filters running in this virtual clusters are shown here, you can view the order of the filters in the chain for both inbound, and outbound, messages",
+    "inboundFilterChain": "Inbound filter chain",
+    "outboundFilterChain": "Outbound filter chain",
+    "columns": {
+      "name": "Name",
+      "description": "Description",
+      "type": "Type"
+    },
+    "type": {
+      "recordValidation": "Record Validation",
+      "oauthBearerValidation": "Oauth Bearer validation",
+      "recordEncryption": "Record Encryption"
+
+    },
+    "noFilters": "No filters",
+    "noFiltersDescription": "There are no filters running in this virtual cluster",
+    "learnMore": "Learn more about filters",
+    "learnMoreLink": "https://kroxylicious.io/documentation/0.25.1/html/kroxylicious-proxy/#assembly-built-in-filters-proxy",
+    "definitionUnavailable": "The definition of this filter could not be loaded."  
   }
 }
