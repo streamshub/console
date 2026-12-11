@@ -110,7 +110,11 @@ export function HomePage() {
 
   const handleSearch = useCallback(
     (next: ClusterSearchParams) => {
-      setDataParams((p) => ({ ...p, page: { ...p.page, number: 1 } }));
+      setDataParams((p) => ({
+        ...p,
+        page: { ...p.page, beforeCursor: null, afterCursor: null },
+      }));
+
 
       setSearchParams(
         (params) => {

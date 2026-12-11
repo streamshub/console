@@ -215,6 +215,7 @@ export interface ResourceListDataViewProps<T extends Resource> {
   ouiaIdPrefix?: string;
   onDataViewChange: (params: ResourceListParams) => void;
   paramPrefix?: string;
+  resetKey?: string;
 }
 
 export function ResourceListDataView<T extends Resource>({
@@ -226,6 +227,7 @@ export function ResourceListDataView<T extends Resource>({
   ouiaIdPrefix = 'noid',
   onDataViewChange,
   paramPrefix,
+  resetKey,
 }: ResourceListDataViewProps<T>) {
 
   const { t } = useTranslation();
@@ -313,6 +315,16 @@ export function ResourceListDataView<T extends Resource>({
   const [ afterCursor, setAfterCursor ] = useState<string | undefined>(
     scopedParams.get("page[after]") ?? undefined
   );
+
+  // Clear the cursors when externally controlled filters change.
+  // (Adjusting state during render avoids an extra effect pass.)
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
+  
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey);
+    setBeforeCursor(undefined);
+    setAfterCursor(undefined);
+  }
 
   /*
    * synthetic URLSearchParams to convert single sort parameter

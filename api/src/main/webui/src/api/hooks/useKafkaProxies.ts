@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient, ApiError } from '../client';
 
 export function useKafkaProxies(params?: ResourceListParams) {
-  return useResourceList<KafkaProxy>('kafkaproxies', '/api/kafkaproxies', params);
+  return useResourceList<KafkaProxy>('kafkaProxies', '/api/kafkaproxies', params);
 }
 
 export function useKafkaProxy(proxyId: string | undefined) {

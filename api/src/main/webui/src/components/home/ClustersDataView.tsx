@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Button, Label, Tooltip, Truncate } from "@patternfly/react-core";
 import { ThProps } from "@patternfly/react-table";
@@ -225,9 +225,11 @@ export function ClustersDataView({
             ? [
                 {
                   cell: proxy ? (
-                    <Link to={`/kroxylicious/${proxy.id}/overview`}>
-                      {proxy.attributes.name}
-                    </Link>
+                    // TODO(#3175): link to `/kroxylicious/${proxy.id}/overview` once that page exists
+                    // <Link to={`/kroxylicious/${proxy.id}/overview`}>
+                    //   {proxy.attributes.name}
+                    // </Link>
+                    proxy.attributes.name
                   ) : (
                     "-"
                   ),
@@ -290,6 +292,7 @@ export function ClustersDataView({
       />
       <ResourceListDataView
         paramPrefix={paramPrefix}
+        resetKey={JSON.stringify(filters)}
         resourceResult={clusterResult}
         onDataViewChange={onDataViewChange}
         ariaLabel={t("kafka.clusterList")}
