@@ -1,6 +1,12 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
-import { useSearchParams } from "react-router";
-import { useTranslation } from "react-i18next";
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useCallback,
+} from 'react';
+import { useSearchParams } from 'react-router';
+import { useTranslation } from 'react-i18next';
 import {
   DataView,
   DataViewCheckboxFilter,
@@ -15,7 +21,7 @@ import {
   useDataViewSort,
   DataViewTextFilterProps,
   ExpandableContent,
-} from "@patternfly/react-data-view";
+} from '@patternfly/react-data-view';
 /*
  * The following import is a work-around for
  * https://github.com/patternfly/react-data-view/issues/662
@@ -23,35 +29,35 @@ import {
  * that includes the fix. The DataViewTh import should be moved above to
  * be from '@patternfly/react-data-view'.
  */
-import { DataViewTh } from "@patternfly/react-data-view/dist/cjs/DataViewTable";
+import { DataViewTh } from '@patternfly/react-data-view/dist/cjs/DataViewTable';
 import {
   EmptyState,
   EmptyStateBody,
   Pagination,
   Switch,
-} from "@patternfly/react-core";
+} from '@patternfly/react-core';
 import {
   SkeletonTableBody,
   SkeletonTableHead,
-} from "@patternfly/react-component-groups";
+} from '@patternfly/react-component-groups';
 import {
   CubesIcon,
   ErrorCircleOIcon,
   SearchIcon,
-} from "@patternfly/react-icons";
-import { ISortBy, Tbody, Td, Tr } from "@patternfly/react-table";
-import { ListResponse, Resource } from "@/api/types";
-import { DataViewFilters } from "./DataViewFilters";
-import { ResourceListParams } from "@/api/hooks/useResourceList";
-import { UseQueryResult } from "@tanstack/react-query";
-import { ApiError } from "@/api/client";
+} from '@patternfly/react-icons';
+import { ISortBy, Tbody, Td, Tr } from '@patternfly/react-table';
+import { ListResponse, Resource } from '@/api/types';
+import { DataViewFilters } from './DataViewFilters';
+import { ResourceListParams } from '@/api/hooks/useResourceList';
+import { UseQueryResult } from '@tanstack/react-query';
+import { ApiError } from '@/api/client';
 
 const perPageOptions = [
-  { title: "5", value: 5 },
-  { title: "10", value: 10 },
-  { title: "20", value: 20 },
-  { title: "50", value: 50 },
-  { title: "100", value: 100 },
+  { title: '5', value: 5 },
+  { title: '10', value: 10 },
+  { title: '20', value: 20 },
+  { title: '50', value: 50 },
+  { title: '100', value: 100 },
 ];
 
 const DEFAULT_PAGE_SIZE = 10;
@@ -59,7 +65,7 @@ const DEFAULT_PAGE_SIZE = 10;
 type FilterValue = string | string[] | boolean;
 
 interface ResourceListTextFilterConfig {
-  type: "text";
+  type: 'text';
   title: string;
   placeholder: string;
   initialValue?: string;
@@ -72,7 +78,7 @@ interface ResourceListCheckboxFilterOption {
 }
 
 interface ResourceListCheckboxFilterConfig {
-  type: "checkbox";
+  type: 'checkbox';
   title: string;
   placeholder: string;
   initialValue?: string[];
@@ -81,7 +87,7 @@ interface ResourceListCheckboxFilterConfig {
 }
 
 interface ResourceListToggleFilterConfig {
-  type: "toggle";
+  type: 'toggle';
   title: string;
   placeholder?: string;
   initialValue?: boolean;
@@ -108,7 +114,7 @@ const useTextFilterHandlers = (
       if (value) {
         setPendingFilters((prev) => ({ ...prev, [filterId]: value }));
       } else {
-        onSetFilters({ [filterId]: "" });
+        onSetFilters({ [filterId]: '' });
         setPendingFilters((prev) => {
           const { [filterId]: _, ...rest } = prev;
           return rest;
@@ -119,7 +125,7 @@ const useTextFilterHandlers = (
   );
 
   const handleClear = useCallback(() => {
-    onSetFilters({ [filterId]: "" });
+    onSetFilters({ [filterId]: '' });
     setPendingFilters((prev) => {
       const { [filterId]: _, ...rest } = prev;
       return rest;
@@ -185,7 +191,7 @@ function ToggleFilter({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div style={{ display: "inline-flex", alignSelf: "center" }}>
+    <div style={{ display: 'inline-flex', alignSelf: 'center' }}>
       <Switch
         id={`${filterId}-filter-toggle`}
         ouiaId={ouiaId}
@@ -200,11 +206,11 @@ function ToggleFilter({
 export interface ResourceListDataViewColumnMapper {
   (
     sortBy?: string,
-    direction?: ISortBy["direction"],
+    direction?: ISortBy['direction'],
     onSort?: (
       _event: React.MouseEvent | React.KeyboardEvent | MouseEvent | undefined,
       newSortBy: string,
-      newSortDirection: ISortBy["direction"],
+      newSortDirection: ISortBy['direction'],
     ) => void,
   ): DataViewTh[];
 }
@@ -217,7 +223,7 @@ export interface ResourceListDataViewRowResult {
 function isRowResult(
   v: DataViewTr | ResourceListDataViewRowResult,
 ): v is ResourceListDataViewRowResult {
-  return v !== null && typeof v === "object" && !Array.isArray(v) && "row" in v;
+  return v !== null && typeof v === 'object' && !Array.isArray(v) && 'row' in v;
 }
 
 export interface ResourceListDataViewRowMapper<T extends Resource> {
@@ -247,19 +253,24 @@ export function ResourceListDataView<T extends Resource>({
   rowProvider,
   dataFilters,
   ariaLabel,
-  ouiaIdPrefix = "noid",
+  ouiaIdPrefix = 'noid',
   onDataViewChange,
   paramPrefix,
 }: ResourceListDataViewProps<T>) {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const searchParamsRef = useRef(searchParams);
+
+  useEffect(() => {
+    searchParamsRef.current = searchParams;
+  }, [searchParams]);
+
   const key = useCallback(
     (name: string) => (paramPrefix ? `${paramPrefix}.${name}` : name),
     [paramPrefix],
   );
 
-  // Map user-provided filter config to empty initial values
   const initialFilters = useMemo(() => {
     if (!dataFilters) {
       return {};
@@ -267,16 +278,12 @@ export function ResourceListDataView<T extends Resource>({
 
     return Object.entries(dataFilters).reduce(
       (acc, [filterId, config]) => {
-        // Initialize based on filter type
-        if (config.type === "checkbox") {
-          // Empty array for checkbox filters
+        if (config.type === 'checkbox') {
           acc[filterId] = config.initialValue ?? [];
-        } else if (config.type === "toggle") {
-          // False for toggle filters
+        } else if (config.type === 'toggle') {
           acc[filterId] = config.initialValue ?? false;
         } else {
-          // Empty string for text filters
-          acc[filterId] = config.initialValue ?? "";
+          acc[filterId] = config.initialValue ?? '';
         }
         return acc;
       },
@@ -284,15 +291,17 @@ export function ResourceListDataView<T extends Resource>({
     );
   }, [dataFilters]);
 
+  const filterIdsKey = Object.keys(dataFilters ?? {}).join('\u0000');
+
   const ownedNames = useMemo(
     () => [
-      ...Object.keys(initialFilters),
-      "sort",
-      "page[size]",
-      "page[before]",
-      "page[after]",
+      ...(filterIdsKey ? filterIdsKey.split('\u0000') : []),
+      'sort',
+      'page[size]',
+      'page[before]',
+      'page[after]',
     ],
-    [initialFilters],
+    [filterIdsKey],
   );
 
   const scopedKey = useMemo(() => {
@@ -327,32 +336,32 @@ export function ResourceListDataView<T extends Resource>({
     {},
   );
   const [beforeCursor, setBeforeCursor] = useState(
-    scopedParams.get("page[before]") ?? undefined,
+    scopedParams.get('page[before]') ?? undefined,
   );
   const [afterCursor, setAfterCursor] = useState(
-    scopedParams.get("page[after]") ?? undefined,
+    scopedParams.get('page[after]') ?? undefined,
   );
 
   /*
    * synthetic URLSearchParams to convert single sort parameter
    * to two parameters expected by the hook
    */
-  const sortParam = useMemo(() => scopedParams.get("sort"), [scopedParams]);
+  const sortParam = useMemo(() => scopedParams.get('sort'), [scopedParams]);
   const sortSearchParams = useMemo(() => {
     const params = new URLSearchParams();
 
     if (sortParam) {
       let sortBy: string;
 
-      if (sortParam.startsWith("-")) {
-        params.set("direction", "desc");
+      if (sortParam.startsWith('-')) {
+        params.set('direction', 'desc');
         sortBy = sortParam.substring(1);
       } else {
-        params.set("direction", "asc");
+        params.set('direction', 'asc');
         sortBy = sortParam;
       }
 
-      params.set("sortBy", sortBy);
+      params.set('sortBy', sortBy);
     }
     return params;
   }, [sortParam]);
@@ -369,7 +378,7 @@ export function ResourceListDataView<T extends Resource>({
     (
       event: React.MouseEvent | React.KeyboardEvent | MouseEvent | undefined,
       newSortBy: string,
-      newDirection: ISortBy["direction"],
+      newDirection: ISortBy['direction'],
     ) => {
       setBeforeCursor(undefined);
       setAfterCursor(undefined);
@@ -387,16 +396,16 @@ export function ResourceListDataView<T extends Resource>({
    * Uses local state to avoid flashing during navigation.
    */
   const pageSizeParam = useMemo(
-    () => scopedParams.get("page[size]"),
+    () => scopedParams.get('page[size]'),
     [scopedParams],
   );
   const paginationSearchParams = useMemo(() => {
     const params = new URLSearchParams();
-    params.set("page", String(currentPage));
+    params.set('page', String(currentPage));
 
     // Only copy the page size param if it exists
     if (pageSizeParam) {
-      params.set("page[size]", pageSizeParam);
+      params.set('page[size]', pageSizeParam);
     }
 
     return params;
@@ -405,7 +414,7 @@ export function ResourceListDataView<T extends Resource>({
   // DataView manages pagination state internally
   const pagination = useDataViewPagination({
     perPage: DEFAULT_PAGE_SIZE,
-    perPageParam: "page[size]",
+    perPageParam: 'page[size]',
     searchParams: paginationSearchParams,
   });
 
@@ -427,7 +436,7 @@ export function ResourceListDataView<T extends Resource>({
   const handleNextPage = useCallback(() => {
     const nextPage = listResponse?.links?.next;
     const cursor =
-      new URLSearchParams(nextPage).get("page[after]") ?? undefined;
+      new URLSearchParams(nextPage).get('page[after]') ?? undefined;
     setBeforeCursor(undefined);
     setAfterCursor(cursor);
   }, [listResponse?.links?.next]);
@@ -435,7 +444,7 @@ export function ResourceListDataView<T extends Resource>({
   const handlePreviousPage = useCallback(() => {
     const prevPage = listResponse?.links?.prev;
     const cursor =
-      new URLSearchParams(prevPage).get("page[before]") ?? undefined;
+      new URLSearchParams(prevPage).get('page[before]') ?? undefined;
     setBeforeCursor(cursor);
     setAfterCursor(undefined);
   }, [listResponse?.links?.prev]);
@@ -455,62 +464,65 @@ export function ResourceListDataView<T extends Resource>({
 
   // Manually sync to URL in a single effect
   useEffect(() => {
-    setSearchParams(
-      (params) => {
-        // Keep params that belong to other tables or to the page itself
-        const newParams = new URLSearchParams(params);
-        ownedNames.forEach((name) => newParams.delete(key(name)));
+    // CHANGED: read the current params from the ref instead of the
+    // setSearchParams callback, so we can skip navigating entirely when
+    // nothing changed (setSearchParams always navigates, even if the
+    // updater returns the same params, which re-renders and can loop).
+    const params = searchParamsRef.current;
 
-        let filtersChanged = false;
+    // Keep params that belong to other tables or to the page itself
+    const newParams = new URLSearchParams(params);
+    ownedNames.forEach((name) => newParams.delete(key(name)));
 
-        Object.entries(filters).forEach(([name, value]) => {
-          const oldValue = params.get(key(name)) ?? undefined;
-          let newValue: string | undefined;
+    let filtersChanged = false;
 
-          if (Array.isArray(value)) {
-            newValue = value.length > 0 ? value.join(",") : undefined;
-          } else if (typeof value === "boolean") {
-            newValue = value ? "true" : undefined;
-          } else {
-            newValue = value || undefined;
-          }
+    Object.entries(filters).forEach(([name, value]) => {
+      const oldValue = params.get(key(name)) ?? undefined;
+      let newValue: string | undefined;
 
-          if (newValue !== undefined) {
-            newParams.set(key(name), newValue);
-          }
-          if (oldValue !== newValue) {
-            filtersChanged = true;
-          }
-        });
+      if (Array.isArray(value)) {
+        newValue = value.length > 0 ? value.join(',') : undefined;
+      } else if (typeof value === 'boolean') {
+        newValue = value ? 'true' : undefined;
+      } else {
+        newValue = value || undefined;
+      }
 
-        let sort: string | undefined;
+      if (newValue !== undefined) {
+        newParams.set(key(name), newValue);
+      }
+      if (oldValue !== newValue) {
+        filtersChanged = true;
+      }
+    });
 
-        if (sortBy && direction) {
-          sort = `${direction === "desc" ? "-" : ""}${sortBy}`;
-          newParams.set(key("sort"), sort);
-        }
+    let sort: string | undefined;
 
-        const oldSort = params.get(key("sort")) ?? undefined;
+    if (sortBy && direction) {
+      sort = `${direction === 'desc' ? '-' : ''}${sortBy}`;
+      newParams.set(key('sort'), sort);
+    }
 
-        if (perPage && perPage !== DEFAULT_PAGE_SIZE) {
-          newParams.set(key("page[size]"), String(perPage));
-        }
+    const oldSort = params.get(key('sort')) ?? undefined;
 
-        if (!filtersChanged && oldSort === sort) {
-          // Only set page cursors if sorting is unchanged
-          if (beforeCursor) {
-            newParams.set(key("page[before]"), beforeCursor);
-          }
-          if (afterCursor) {
-            newParams.set(key("page[after]"), afterCursor);
-          }
-        }
+    if (perPage && perPage !== DEFAULT_PAGE_SIZE) {
+      newParams.set(key('page[size]'), String(perPage));
+    }
 
-        // Avoid a navigation (and a re-render of every table) when nothing changed
-        return newParams.toString() === params.toString() ? params : newParams;
-      },
-      { replace: true },
-    );
+    if (!filtersChanged && oldSort === sort) {
+      // Only set page cursors if sorting is unchanged
+      if (beforeCursor) {
+        newParams.set(key('page[before]'), beforeCursor);
+      }
+      if (afterCursor) {
+        newParams.set(key('page[after]'), afterCursor);
+      }
+    }
+
+    // CHANGED: only navigate when the URL would actually change
+    if (newParams.toString() !== params.toString()) {
+      setSearchParams(newParams, { replace: true });
+    }
   }, [
     filters,
     sortBy,
@@ -522,6 +534,7 @@ export function ResourceListDataView<T extends Resource>({
     ownedNames,
     key,
   ]);
+
   // Define columns
   const columns: DataViewTh[] = useMemo(() => {
     return columnProvider.callback(sortBy, direction, onSort);
@@ -570,7 +583,7 @@ export function ResourceListDataView<T extends Resource>({
   ]);
 
   useEffect(() => {
-    const pageSize = scopedParams.get("page[size]");
+    const pageSize = scopedParams.get('page[size]');
     const searchFilters: Record<string, string | string[]> = {};
 
     Object.entries(filters).forEach(([name, value]) => {
@@ -578,9 +591,9 @@ export function ResourceListDataView<T extends Resource>({
         if (value.length > 0) {
           searchFilters[name] = value;
         }
-      } else if (typeof value === "boolean") {
+      } else if (typeof value === 'boolean') {
         if (value) {
-          searchFilters[name] = "true";
+          searchFilters[name] = 'true';
         }
       } else if (value) {
         searchFilters[name] = value;
@@ -591,9 +604,9 @@ export function ResourceListDataView<T extends Resource>({
       filters: searchFilters,
       page: {
         size: pageSize ? Number(pageSize) : DEFAULT_PAGE_SIZE,
-        sort: scopedParams.get("sort") ?? undefined,
-        beforeCursor: scopedParams.get("page[before]"),
-        afterCursor: scopedParams.get("page[after]"),
+        sort: scopedParams.get('sort') ?? undefined,
+        beforeCursor: scopedParams.get('page[before]'),
+        afterCursor: scopedParams.get('page[after]'),
       },
     };
 
@@ -627,7 +640,7 @@ export function ResourceListDataView<T extends Resource>({
       if (Array.isArray(value)) {
         return value.length > 0;
       }
-      if (typeof value === "boolean") {
+      if (typeof value === 'boolean') {
         return value;
       }
       return value?.trim().length > 0;
@@ -649,19 +662,19 @@ export function ResourceListDataView<T extends Resource>({
               <EmptyState
                 headingLevel="h4"
                 icon={SearchIcon}
-                titleText={t("common.noResultsFound")}
+                titleText={t('common.noResultsFound')}
               >
                 <EmptyStateBody>
-                  {t("common.noResultsFoundDescription")}
+                  {t('common.noResultsFoundDescription')}
                 </EmptyStateBody>
               </EmptyState>
             ) : (
               <EmptyState
                 headingLevel="h4"
                 icon={CubesIcon}
-                titleText={t("common.noData")}
+                titleText={t('common.noData')}
               >
-                <EmptyStateBody>{t("common.noDataDescription")}</EmptyStateBody>
+                <EmptyStateBody>{t('common.noDataDescription')}</EmptyStateBody>
               </EmptyState>
             )}
           </Td>
@@ -687,13 +700,13 @@ export function ResourceListDataView<T extends Resource>({
 
   const serializableFilters = dataFilters
     ? Object.entries(dataFilters).filter(
-        ([, filter]) => filter.type !== "toggle",
+        ([, filter]) => filter.type !== 'toggle',
       )
     : [];
 
   const toggleFilters = dataFilters
     ? Object.entries(dataFilters).filter(
-        ([, filter]) => filter.type === "toggle",
+        ([, filter]) => filter.type === 'toggle',
       )
     : [];
 
@@ -714,7 +727,7 @@ export function ResourceListDataView<T extends Resource>({
                 >
                   {serializableFilters
                     .map(([name, filter]) => {
-                      if (filter.type === "checkbox") {
+                      if (filter.type === 'checkbox') {
                         return (
                           <DataViewCheckboxFilter
                             key={`filter-${name}`}
@@ -739,7 +752,7 @@ export function ResourceListDataView<T extends Resource>({
                         );
                       }
 
-                      if (filter.type === "text") {
+                      if (filter.type === 'text') {
                         return (
                           <TextFilterWrapper
                             key={`filter-${name}`}
@@ -762,7 +775,7 @@ export function ResourceListDataView<T extends Resource>({
                     ouiaId={`${ouiaIdPrefix}-filter-${name}-toggle`}
                     filterId={name}
                     filter={filter as ResourceListToggleFilterConfig}
-                    isChecked={String(filters[name]) === "true"}
+                    isChecked={String(filters[name]) === 'true'}
                     onChange={(checked) => onSetFilters({ [name]: checked })}
                   />
                 ))}
