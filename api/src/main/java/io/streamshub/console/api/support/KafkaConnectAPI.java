@@ -20,15 +20,13 @@ import jakarta.ws.rs.client.ClientRequestFilter;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 
-import org.eclipse.microprofile.rest.client.RestClientBuilder;
-
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.streamshub.console.config.ConsoleConfig;
 import io.streamshub.console.config.KafkaConnectConfig;
 import io.streamshub.console.config.authentication.Authenticated;
 
 import io.quarkus.cache.CacheResult;
-import io.quarkus.tls.TlsConfiguration;
+import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder;
 
 @Path("/")
 public interface KafkaConnectAPI {
@@ -193,15 +191,12 @@ public interface KafkaConnectAPI {
         }
 
         private KafkaConnectAPI createClient(KafkaConnectConfig config) {
-            var trustStore = trustStores.getTlsConfiguration(config, null)
-                    .map(TlsConfiguration::getTrustStore)
-                    .orElse(null);
-
-            RestClientBuilder builder = RestClientBuilder.newBuilder()
+            QuarkusRestClientBuilder builder = QuarkusRestClientBuilder.newBuilder()
                     .baseUri(URI.create(config.getUrl()))
-                    .trustStore(trustStore)
                     .register(createAuthenticationFilter(config))
                     .register(new ProxyRequestFilter());
+
+            trustStores.getTlsConfiguration(config, null).ifPresent(builder::tlsConfiguration);
 
             return builder.build(KafkaConnectAPI.class);
         }

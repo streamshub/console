@@ -1595,6 +1595,74 @@ class ConsoleReconcilerTest extends ConsoleReconcilerTestBase {
     }
 
     @Test
+    void testConsoleReconciliationWithClientTls() {
+        Console consoleCR = new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("console-1")
+                        .withNamespace("ns2")
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                    .withNewClientTls()
+                        .withProtocols("TLSv1.3")
+                        .withNamedGroups("X25519MLKEM768")
+                        .withNewTrustStore()
+                            .withType(TrustStore.Type.PEM)
+                            .withNewContent()
+                                .withValue("---CERT---")
+                            .endContent()
+                        .endTrustStore()
+                    .endClientTls()
+                    .addNewSchemaRegistry()
+                        .withName("example-registry")
+                        .withUrl("https://example.com/apis/registry/v2")
+                        .withProtocols("TLSv1.2", "TLSv1.3")
+                        .withNamedGroups("SecP256r1MLKEM768")
+                    .endSchemaRegistry()
+                    .addNewKafkaConnectCluster()
+                        .withName("example-connect")
+                        .withUrl("https://connect.example.com")
+                        .withProtocols("TLSv1.3")
+                        .withNamedGroups("SecP384r1MLKEM1024")
+                        .withKafkaClusters(kafkaCR.getMetadata().getNamespace() + "/" + kafkaCR.getMetadata().getName())
+                    .endKafkaConnectCluster()
+                    .addNewKafkaCluster()
+                        .withName(kafkaCR.getMetadata().getName())
+                        .withNamespace(kafkaCR.getMetadata().getNamespace())
+                        .withListener(kafkaCR.getSpec().getKafka().getListeners().get(0).getName())
+                        .withSchemaRegistry("example-registry")
+                    .endKafkaCluster()
+                .endSpec()
+                .build();
+
+        client.resource(consoleCR).create();
+
+        awaitDependentsNotReady(consoleCR, "ConsoleDeployment");
+        setDeploymentReady(consoleCR, ConsoleDeployment.NAME);
+        awaitDependentsNotReady(consoleCR, "ConsoleIngress");
+        setConsoleIngressReady(consoleCR);
+
+        assertConsoleConfig(consoleConfig -> {
+            var clientTls = consoleConfig.getClientTls();
+            assertEquals(List.of("TLSv1.3"), clientTls.getProtocols());
+            assertEquals(List.of("X25519MLKEM768"), clientTls.getNamedGroups());
+            assertEquals(TrustStoreConfig.Type.PEM, clientTls.getTrustStore().getType());
+            assertEquals(
+                "/deployments/config/truststore-client-tls-content.pem",
+                clientTls.getTrustStore().getContent().getValueFrom()
+            );
+
+            var registry = consoleConfig.getSchemaRegistries().get(0);
+            assertEquals(List.of("TLSv1.2", "TLSv1.3"), registry.getProtocols());
+            assertEquals(List.of("SecP256r1MLKEM768"), registry.getNamedGroups());
+
+            var connect = consoleConfig.getKafkaConnectClusters().get(0);
+            assertEquals(List.of("TLSv1.3"), connect.getProtocols());
+            assertEquals(List.of("SecP384r1MLKEM1024"), connect.getNamedGroups());
+        });
+    }
+
+    @Test
     void testConsoleReconciliationWithInvalidConfigError() {
         Console consoleCR = new ConsoleBuilder()
                 .withMetadata(new ObjectMetaBuilder()

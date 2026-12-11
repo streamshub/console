@@ -35,6 +35,13 @@ public class ConsoleSpec {
     Tls tls;
 
     @JsonPropertyDescription("""
+            Default TLS settings for outbound connections made by the Console (Kafka \
+            Connect, metrics sources, schema registries, and the OIDC provider). Each \
+            setting applies to connections that do not specify their own value.
+            """)
+    ClientTls clientTls;
+
+    @JsonPropertyDescription("""
             Template for the Console Deployment. Allows customisation of the Deployment \
             and pod metadata, scheduling constraints (affinity, tolerations, topology \
             spread constraints, and node selector), and the server container image, \
@@ -85,6 +92,14 @@ public class ConsoleSpec {
 
     public void setTls(Tls tls) {
         this.tls = tls;
+    }
+
+    public ClientTls getClientTls() {
+        return clientTls;
+    }
+
+    public void setClientTls(ClientTls clientTls) {
+        this.clientTls = clientTls;
     }
 
     public DeploymentTemplate getDeployment() {

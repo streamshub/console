@@ -49,6 +49,19 @@ public class KafkaConnect {
     private TrustStore trustStore;
 
     @JsonPropertyDescription("""
+            TLS protocols (e.g. `TLSv1.3`) enabled for connections to the Kafka Connect \
+            REST API. When not set, the protocols from `spec.clientTls` are used.
+            """)
+    private List<String> protocols;
+
+    @JsonPropertyDescription("""
+            TLS named groups (key exchange schemes, e.g. `X25519MLKEM768`) enabled for \
+            connections to the Kafka Connect REST API. When not set, the named groups \
+            from `spec.clientTls` are used.
+            """)
+    private List<String> namedGroups;
+
+    @JsonPropertyDescription("""
             Names of Kafka clusters configured in the console that this Kafka Connect
             cluster is associated with. Must contain at least one entry.
             """)
@@ -100,6 +113,22 @@ public class KafkaConnect {
 
     public void setTrustStore(TrustStore trustStore) {
         this.trustStore = trustStore;
+    }
+
+    public List<String> getProtocols() {
+        return protocols;
+    }
+
+    public void setProtocols(List<String> protocols) {
+        this.protocols = protocols;
+    }
+
+    public List<String> getNamedGroups() {
+        return namedGroups;
+    }
+
+    public void setNamedGroups(List<String> namedGroups) {
+        this.namedGroups = namedGroups;
     }
 
     public List<String> getKafkaClusters() {

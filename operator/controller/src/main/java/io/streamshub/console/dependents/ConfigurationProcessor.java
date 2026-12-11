@@ -43,6 +43,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import io.streamshub.console.ReconciliationException;
 import io.streamshub.console.api.v1alpha1.Console;
+import io.streamshub.console.api.v1alpha1.spec.ClientTls;
 import io.streamshub.console.api.v1alpha1.spec.Credentials;
 import io.streamshub.console.api.v1alpha1.spec.KafkaCluster;
 import io.streamshub.console.api.v1alpha1.spec.KafkaConnect;
@@ -60,6 +61,7 @@ import io.streamshub.console.api.v1alpha1.status.Condition.Reasons;
 import io.streamshub.console.api.v1alpha1.status.Condition.Types;
 import io.streamshub.console.api.v1alpha1.status.ConditionBuilder;
 import io.streamshub.console.api.v1alpha1.status.ConsoleStatus;
+import io.streamshub.console.config.ClientTlsConfigBuilder;
 import io.streamshub.console.config.ClusterKind;
 import io.streamshub.console.config.ConsoleConfig;
 import io.streamshub.console.config.KafkaClusterConfig;
@@ -131,6 +133,7 @@ public class ConfigurationProcessor extends BaseVirtualResource {
     private static final Set<String> ILLEGAL_KAFKA_PROPERTIES = Set.of(AbstractConfig.CONFIG_PROVIDERS_CONFIG);
     private static final String EMBEDDED_METRICS_NAME = "streamshub.console.embedded-prometheus";
     private static final String OIDC_PROVIDER_TRUST_NAME = "oidc-provider";
+    private static final String CLIENT_TLS_TRUST_NAME = "client-tls";
     private static final String CONFIG_KEY = "console-config.yaml";
     private static final Random RANDOM = new SecureRandom();
 
@@ -448,6 +451,16 @@ public class ConfigurationProcessor extends BaseVirtualResource {
             }
         }
 
+        Optional.ofNullable(primary.getSpec().getClientTls())
+            .map(ClientTls::getTrustStore)
+            .ifPresent(trustStore -> buildTrustStore(
+                    context,
+                    primary.getMetadata().getNamespace(),
+                    CLIENT_TLS_TRUST_NAME,
+                    trustStore,
+                    data
+            ));
+
         Optional.ofNullable(primary.getSpec().getSecurity())
             .map(GlobalSecurity::getOidc)
             .map(Oidc::getTrustStore)
@@ -639,6 +652,7 @@ public class ConfigurationProcessor extends BaseVirtualResource {
                 .build());
         }
 
+        addClientTls(primary, config);
         addSecurity(primary, config, currentConfig, context);
         addMetricsSources(primary, config, context);
         addSchemaRegistries(primary, config);
@@ -696,6 +710,8 @@ public class ConfigurationProcessor extends BaseVirtualResource {
                     .withClientSecret(clientSecret)
                     .withScopes(oidc.getScopes())
                     .withTrustStore(buildTrustStoreConfig(oidc.getTrustStore(), OIDC_PROVIDER_TRUST_NAME))
+                    .withProtocols(oidc.getProtocols())
+                    .withNamedGroups(oidc.getNamedGroups())
                     .withPkceRequired(oidc.isPkceRequired())
                     // The current PKCE state secret is unchanged if it exists and
                     // PKCE is required. Otherwise, the secret is removed.
@@ -746,6 +762,18 @@ public class ConfigurationProcessor extends BaseVirtualResource {
         }
 
         addSecurity(security, securityConfig);
+    }
+
+    private void addClientTls(Console primary, ConsoleConfig config) {
+        var clientTls = primary.getSpec().getClientTls();
+
+        if (clientTls != null) {
+            config.setClientTls(new ClientTlsConfigBuilder()
+                    .withProtocols(clientTls.getProtocols())
+                    .withNamedGroups(clientTls.getNamedGroups())
+                    .withTrustStore(buildTrustStoreConfig(clientTls.getTrustStore(), CLIENT_TLS_TRUST_NAME))
+                    .build());
+        }
     }
 
     private TrustStoreConfig buildTrustStoreConfig(TrustStore trustStore, String name) {
@@ -902,6 +930,8 @@ public class ConfigurationProcessor extends BaseVirtualResource {
                     metricsSource.getTrustStore(),
                     qualifiedName
             ));
+            prometheusConfig.setProtocols(metricsSource.getProtocols());
+            prometheusConfig.setNamedGroups(metricsSource.getNamedGroups());
 
             config.getMetricsSources().add(prometheusConfig);
         }
@@ -955,6 +985,8 @@ public class ConfigurationProcessor extends BaseVirtualResource {
                     registry.getTrustStore(),
                     qualifiedName
             ));
+            registryConfig.setProtocols(registry.getProtocols());
+            registryConfig.setNamedGroups(registry.getNamedGroups());
 
             var authentication = registry.getAuthentication();
 
@@ -996,6 +1028,8 @@ public class ConfigurationProcessor extends BaseVirtualResource {
                     .withGrantType(mapEnumByName(oidc.getGrantType(), OIDC.GrantType::valueOf, OIDC.GrantType.CLIENT))
                     .withGrantOptions(oidc.getGrantOptions())
                     .withTrustStore(buildTrustStoreConfig(oidc.getTrustStore(), name + "-oidc"))
+                    .withProtocols(oidc.getProtocols())
+                    .withNamedGroups(oidc.getNamedGroups())
                 .endOidc()
                 .build());
             return true;
@@ -1247,6 +1281,8 @@ public class ConfigurationProcessor extends BaseVirtualResource {
             connectConfig.setMirrorMaker(Optional.ofNullable(connect.getMirrorMaker()).orElse(Boolean.FALSE));
             connectConfig.setKafkaClusters(coalesce(connect.getKafkaClusters(), Collections::emptyList));
             connectConfig.setTrustStore(buildTrustStoreConfig(connect.getTrustStore(), qualifiedName));
+            connectConfig.setProtocols(connect.getProtocols());
+            connectConfig.setNamedGroups(connect.getNamedGroups());
 
             var authentication = connect.getAuthentication();
             if (authentication != null) {

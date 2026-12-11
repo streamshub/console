@@ -1,0 +1,92 @@
+:_mod-docs-content-type: REFERENCE
+
+// Module included in the following assemblies:
+//
+// assembly-deploying.adoc
+
+[id='ref-client-tls-configuration-{context}']
+= Configuring TLS for outbound client connections
+
+[role="_abstract"]
+Configure the TLS protocols, named groups (key exchange schemes), and trust store that the console uses when it connects to Kafka Connect clusters, metrics sources, schema registries, and OIDC providers.
+You can use named groups that include post-quantum algorithms, such as `X25519MLKEM768`, to protect connections against future quantum attacks.
+
+You can set these values for all outbound connections under `spec.clientTls`, or for an individual connection alongside its `trustStore`.
+A value set on an individual connection takes precedence over the value in `spec.clientTls`.
+Each value is resolved independently.
+For example, a connection that sets only `trustStore` still uses the `protocols` and `namedGroups` from `spec.clientTls`.
+
+NOTE: `spec.clientTls` does not apply to connections from the console to Kafka clusters.
+Configure TLS for Kafka connections using the Kafka client properties in the `kafkaClusters` configuration.
+
+== Client TLS properties
+
+`spec.clientTls`:: (Optional) Default TLS settings for outbound connections made by the console.
+`spec.clientTls.protocols`:: (Optional) TLS protocols to enable, such as `TLSv1.3`.
+When not set, `TLSv1.3` and `TLSv1.2` are enabled.
+`spec.clientTls.namedGroups`:: (Optional) TLS named groups to enable, such as `X25519MLKEM768`, `SecP256r1MLKEM768`, or `SecP384r1MLKEM1024`.
+When not set, the Java runtime default groups are used.
+`spec.clientTls.trustStore`:: (Optional) Trust store used to verify server certificates.
+Supported formats are `JKS`, `PEM`, and `PKCS12`.
+When not set, the Java runtime default trust store is used.
+
+The same `protocols`, `namedGroups`, and `trustStore` properties are available on each of the following entries:
+
+* `spec.kafkaConnectClusters[]`
+* `spec.metricsSources[]`
+* `spec.schemaRegistries[]`
+* `spec.security.oidc`
+* `authentication.oidc` of a Kafka Connect cluster, metrics source, or schema registry, which configures the connection to the OIDC provider used to obtain access tokens.
+
+The OIDC provider connection of an entry is separate from the connection to the entry itself.
+For example, `spec.schemaRegistries[].protocols` applies to requests sent to the schema registry, while `spec.schemaRegistries[].authentication.oidc.protocols` applies to requests sent to the OIDC provider.
+Both fall back to `spec.clientTls` when not set.
+
+When `namedGroups` is set, the console requires post-quantum key exchange for the affected connections.
+The connection fails to start when the Java runtime does not support the configured groups, and the TLS handshake fails when the remote server does not support them.
+Ensure that the servers you connect to support the configured groups before you enable them.
+
+== Example client TLS configuration
+
+.Console custom resource with client TLS defaults
+[source,yaml]
+----
+apiVersion: console.streamshub.github.com/v1alpha1
+kind: Console
+metadata:
+  name: my-console
+spec:
+  hostname: my-console.<cluster_domain>
+  clientTls:
+    protocols:
+      - TLSv1.3
+    namedGroups:
+      - X25519MLKEM768
+    trustStore:
+      type: PEM
+      content:
+        valueFrom:
+          configMapKeyRef:
+            name: my-ca-bundle
+            key: ca.crt
+  schemaRegistries:
+    - name: my-registry
+      url: https://my-registry.example.com/apis/registry/v2
+      # Uses the clientTls protocols, named groups, and trust store
+  kafkaConnectClusters:
+    - name: my-connect-cluster
+      url: https://my-connect-cluster.example.com/
+      kafkaClusters:
+        - kafka/console-kafka
+      # Overrides only the protocols; the named groups and trust store are inherited
+      protocols:
+        - TLSv1.2
+        - TLSv1.3
+  # ...
+----
+
+* `clientTls.protocols` limits outbound connections to TLS 1.3 unless a connection specifies its own protocols.
+* `clientTls.namedGroups` requires post-quantum key exchange unless a connection specifies its own named groups.
+* `clientTls.trustStore.content.valueFrom.configMapKeyRef` references a `ConfigMap` entry containing PEM-encoded CA certificates.
+* The `my-registry` entry uses all three `clientTls` values.
+* The `my-connect-cluster` entry overrides `protocols`. It uses the `namedGroups` and `trustStore` from `clientTls`.

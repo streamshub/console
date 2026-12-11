@@ -52,6 +52,9 @@ public class ConsoleConfig {
     TlsConfig tls;
 
     @Valid
+    ClientTlsConfig clientTls;
+
+    @Valid
     @ValidResourceTypes(type = ResourceTypes.Global.class)
     GlobalSecurityConfig security = new GlobalSecurityConfig();
 
@@ -130,6 +133,14 @@ public class ConsoleConfig {
 
     public void setTls(TlsConfig tls) {
         this.tls = tls;
+    }
+
+    public ClientTlsConfig getClientTls() {
+        return clientTls;
+    }
+
+    public void setClientTls(ClientTlsConfig clientTls) {
+        this.clientTls = clientTls;
     }
 
     public GlobalSecurityConfig getSecurity() {
