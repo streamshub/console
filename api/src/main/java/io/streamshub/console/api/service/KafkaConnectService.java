@@ -202,7 +202,7 @@ public class KafkaConnectService {
             FetchParams fetchParams) {
         String[] idParts = Identifiers.decode(connectorId);
         if (idParts.length != 2) {
-            throw new InvalidResourceIdException("Invalid resource identifier", null);
+            throw new InvalidResourceIdException("Invalid resource identifier");
         }
         KafkaConnectConfig clusterConfig = consoleConfig.getKafkaConnectCluster(idParts[0])
                 .orElseThrow(() -> new NotFoundException("Unknown Kafka Connect connector"));

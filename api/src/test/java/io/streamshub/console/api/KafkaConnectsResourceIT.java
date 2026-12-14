@@ -353,4 +353,12 @@ class KafkaConnectsResourceIT implements ClientRequestFilter {
             .body("data.attributes.name", is(connectClusterKey.substring(connectClusterKey.indexOf('/') + 1)))
             .body("data.relationships.kafkaClusters.data.id", contains(kafkaClusterId(kafkaClusterKey)));
     }
+
+    @Test
+    void testDescribeConnectClusterWithInvalidId() {
+        whenRequesting(req -> req.get("!!!"))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+                .body("errors[0].detail", is("Invalid resource identifier"));
+    }
 }

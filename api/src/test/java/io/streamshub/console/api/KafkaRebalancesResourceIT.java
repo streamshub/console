@@ -417,6 +417,17 @@ class KafkaRebalancesResourceIT {
             .statusCode(is(Status.NOT_FOUND.getStatusCode()));
     }
 
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/name", "namespace/", "ns/name/extra", "onlyname"})
+    void testDescribeRebalanceWithMalformedFormat(String malformedId) {
+        String encoded = Identifiers.encode(malformedId);
+
+        whenRequesting(req -> req.get("{rebalanceId}", clusterId1, encoded))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = { "a", "!!!", "abc,", ",abc" })
     void testDescribeRebalanceWithMalformedId(String invalidId) {
