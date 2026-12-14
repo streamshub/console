@@ -58,6 +58,9 @@ public class ArtifactReferences {
         JsonNode id;
 
         try {
+            // A schema id is a single padded Base64url-encoded JSON document (see
+            // toSchemaId), not a comma-separated list of encoded values, so it is
+            // decoded here instead of with Identifiers.decode.
             byte[] decoded = Base64.getUrlDecoder().decode(schemaId);
             InputStream in = new ByteArrayInputStream(decoded);
             id = objectMapper.readTree(in);

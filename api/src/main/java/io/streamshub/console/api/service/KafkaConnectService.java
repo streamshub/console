@@ -33,8 +33,8 @@ import io.streamshub.console.api.support.ListRequestContext;
 import io.streamshub.console.api.support.Promises;
 import io.streamshub.console.config.ConsoleConfig;
 import io.streamshub.console.config.KafkaConnectConfig;
-import io.streamshub.console.support.Identifiers;
 
+import io.streamshub.console.support.Identifiers;
 import io.streamshub.console.support.InvalidResourceIdException;
 import io.fabric8.kubernetes.client.CustomResource;
 import io.strimzi.api.kafka.model.connect.KafkaConnect;

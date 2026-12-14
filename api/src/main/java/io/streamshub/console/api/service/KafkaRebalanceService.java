@@ -224,9 +224,15 @@ public class KafkaRebalanceService {
     }
 
     private Optional<io.strimzi.api.kafka.model.rebalance.KafkaRebalance> findRebalance(String id) {
-        String[] idElements = Identifiers.decode(id)[0].split("/");
+        String[] decodedParts = Identifiers.decode(id);
 
-        if (idElements.length != 2) {
+        if (decodedParts.length != 1) {
+            return Optional.empty();
+        }
+
+        String[] idElements = decodedParts[0].split("/", -1);
+
+        if (idElements.length != 2 || idElements[0].isEmpty() || idElements[1].isEmpty()) {
             return Optional.empty();
         }
 

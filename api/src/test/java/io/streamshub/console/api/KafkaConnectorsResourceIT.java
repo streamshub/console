@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -36,6 +37,7 @@ import io.streamshub.console.api.support.KafkaContext;
 import io.streamshub.console.config.ConsoleConfig;
 import io.streamshub.console.config.KafkaClusterConfig;
 import io.streamshub.console.kafka.systemtest.TestPlainProfile;
+import io.streamshub.console.support.Identifiers;
 import io.streamshub.console.test.TestHelper;
 
 import io.fabric8.kubernetes.client.KubernetesClient;
@@ -287,11 +289,42 @@ class KafkaConnectorsResourceIT implements ClientRequestFilter {
             .body("included.findAll { it.type == 'connectorTasks' }.relationships.connector.data.id.flatten()", everyItem(is(connectorID)));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "a", "!!!", "%%%", "abc,", ",abc" })
+    void testDescribeConnectorWithMalformedId(String invalidId) {
+        whenRequesting(req -> req.get(invalidId))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+            .body("errors.status", contains("404"))
+            .body("errors[0].detail", is("Invalid resource identifier"));
+    }
+
     @Test
-    void testDescribeConnectorWithInvalidId() {
+    void testDescribeConnectorWithOnePartId() {
         whenRequesting(req -> req.get("YQ"))
                 .assertThat()
                 .statusCode(is(Status.NOT_FOUND.getStatusCode()))
                 .body("errors[0].detail", is("Invalid resource identifier"));
+    }
+
+    @Test
+    void testDescribeConnectorWithThreePartId() {
+        String threePartId = Identifiers.encode("", "a", "b", "c");
+
+        whenRequesting(req -> req.get(threePartId))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+            .body("errors[0].detail", is("Invalid resource identifier"));
+    }
+
+    @Test
+    void testDescribeConnectorWithUnknownCluster() {
+        // Valid two-part id, but the Connect cluster is not configured
+        String unknownId = Identifiers.encode("", "default/no-such-connect", "some-connector");
+
+        whenRequesting(req -> req.get(unknownId))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+            .body("errors.status", contains("404"));
     }
 }
