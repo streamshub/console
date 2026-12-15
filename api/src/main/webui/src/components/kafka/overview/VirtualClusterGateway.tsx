@@ -33,7 +33,7 @@ function TlsIndicator({ tls }: { tls?: boolean | null }) {
       <FlexItem>
         {tls
           ? t("ClusterConnectionDetails.tlsEnabled")
-          : t("ClusterConnectionDetails.nonTls")}
+          : t("ClusterConnectionDetails.tlsDisabled")}
       </FlexItem>
     </Flex>
   );

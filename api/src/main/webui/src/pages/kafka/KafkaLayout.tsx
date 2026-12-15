@@ -185,6 +185,7 @@ export function KafkaLayout() {
       connect: t('kafka.connect.title'),
       users: t('kafka.users'),
       groups: t('groups.title'),
+      filters: t('filters.name'),
     };
     return pageMap[segment] || segment;
   };

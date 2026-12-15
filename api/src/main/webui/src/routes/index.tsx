@@ -47,6 +47,13 @@ import { ConnectClusterDetailPage } from '@/pages/kafka/connect/detail/ConnectCl
 import { UsersPage } from '@/pages/kafka/users/UsersPage';
 import { UserDetailPage } from '@/pages/kafka/users/detail/UserDetailPage';
 
+// Filters (virtual clusters)
+import { FiltersPage } from '@/pages/kafka/filters/FiltersPage';
+
+// Kroxylicious proxy pages
+import { KroxyliciousLayout } from '@/pages/Kroxylicious/KroxyliciousLayout';
+import { KroxyliciousOverviewPage } from '@/pages/Kroxylicious/KroxyliciousOverviewPage';
+
 // Route handle type — each route may declare a page title factory.
 export interface RouteHandle {
   title?: (t: TFunction) => string;
@@ -213,8 +220,28 @@ export const router = createBrowserRouter([
             // Title is dynamic (fetched username) — set by UserDetailPage via usePageTitle
             element: <UserDetailPage />,
           },
+          {
+            path: 'filters',
+            handle: { title: (t: TFunction) => t('filters.name') } satisfies RouteHandle,
+            element: <FiltersPage />,
+          },
           // More routes will be added as pages are migrated
           // ... etc
+        ],
+      },
+      {
+        path: 'kroxylicious/:proxyId',
+        element: <KroxyliciousLayout />,
+        children: [
+          {
+            index: true,
+            element: <Navigate to="overview" replace />,
+          },
+          {
+            path: 'overview',
+            handle: { title: (t: TFunction) => t('kroxyliciousProxy.overview') } satisfies RouteHandle,
+            element: <KroxyliciousOverviewPage />,
+          },
         ],
       },
     ],

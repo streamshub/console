@@ -74,15 +74,15 @@ export function FilterDefinitionPanel({
                 <ClipboardCopyButton
                   id="filter-yaml-copy"
                   textId="filter-yaml-code"
-                  aria-label={t("common.copy", "Copy")}
+                  aria-label={t("common.copy")}
                   onClick={onCopy}
                   exitDelay={copied ? 1500 : 600}
                   variant="plain"
                   onTooltipHidden={() => setCopied(false)}
                 >
                   {copied
-                    ? t("common.copied", "Copied")
-                    : t("common.copy", "Copy")}
+                    ? t("common.copied")
+                    : t("common.copy")}
                 </ClipboardCopyButton>
               </CodeBlockAction>
             }

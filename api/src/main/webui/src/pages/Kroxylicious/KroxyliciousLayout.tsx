@@ -9,6 +9,7 @@ import {
   Breadcrumb,
   BreadcrumbItem,
   EmptyState,
+  EmptyStateBody,
   Page,
   PageSection,
   Spinner,
@@ -16,6 +17,7 @@ import {
 } from "@patternfly/react-core";
 import { HomeIcon } from "@patternfly/react-icons";
 import { useKafkaProxy } from "@/api/hooks/useKafkaProxies";
+import { ApiError } from "@/api/client";
 import { AppMasthead } from "@/components/app/AppMasthead";
 import { KroxyliciousSidebar } from "@/components/kroxyliciousProxy/KroxyliciousSidebar";
 
@@ -25,7 +27,7 @@ export function KroxyliciousLayout() {
 
   usePageTitle();
 
-  const { isLoading } = useKafkaProxy(proxyId);
+  const { isLoading, error } = useKafkaProxy(proxyId);
 
   if (isLoading) {
     return (
@@ -42,10 +44,31 @@ export function KroxyliciousLayout() {
     );
   }
 
+  if (error) {
+    return (
+      <Page masthead={<AppMasthead showSidebarToggle={false} />}>
+        <PageSection>
+          <EmptyState>
+            <Title headingLevel="h1" size="lg">
+              {error instanceof ApiError && error.status === 404
+                ? t("kroxyliciousProxy.notFound")
+                : t("common.error")}
+            </Title>
+            <EmptyStateBody>
+              {error instanceof ApiError && error.status === 404
+                ? t("kroxyliciousProxy.notFoundDescription")
+                : error.message}
+            </EmptyStateBody>
+          </EmptyState>
+        </PageSection>
+      </Page>
+    );
+  }
+
   const breadcrumb = (
     <Breadcrumb ouiaId="breadcrumb-trail">
       <BreadcrumbItem>
-        <Link to="/" aria-label={t("common.home", "Home")}>
+        <Link to="/" aria-label={t("common.home")}>
           <HomeIcon />
         </Link>
       </BreadcrumbItem>

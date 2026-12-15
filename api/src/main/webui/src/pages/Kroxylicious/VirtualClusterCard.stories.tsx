@@ -2,10 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { MemoryRouter } from "react-router";
 import { expect, within } from "storybook/test";
 import type { KafkaCluster } from "@/api/types";
-import {
-  VIRTUAL_CLUSTERS_DOCS_URL,
-  VirtualClustersCard,
-} from "./VirtualClustersCard";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { VirtualClustersCard } from "./VirtualClustersCard";
 import { VIRTUAL_CLUSTER_KIND } from "@/utils/virtualCluster";
 
 const makeCluster = (id: string, name: string): KafkaCluster =>
@@ -23,9 +21,15 @@ const meta = {
   component: VirtualClustersCard,
   decorators: [
     (Story) => (
-      <MemoryRouter>
-        <Story />
-      </MemoryRouter>
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <MemoryRouter>
+          <Story />
+        </MemoryRouter>
+      </QueryClientProvider>
     ),
   ],
   args: {
@@ -86,7 +90,10 @@ export const Empty: Story = {
     const canvas = within(canvasElement);
 
     const link = await canvas.findByRole("link", { name: /learn more/i });
-    await expect(link).toHaveAttribute("href", VIRTUAL_CLUSTERS_DOCS_URL);
+    await expect(link).toHaveAttribute(
+      "href",
+      expect.stringContaining("kroxylicious.io"),
+    );
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute(
       "rel",

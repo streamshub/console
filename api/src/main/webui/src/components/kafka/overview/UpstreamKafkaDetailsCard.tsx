@@ -88,30 +88,28 @@ export function UpstreamKafkaDetailsCard({
         </Tooltip>
       </CardTitle>
       <CardBody>
-        <CardBody>
-          {/* Row 1: headers */}
-          <Grid hasGutter>
-            {headers.map((h) => (
-              <GridItem key={h} {...COLS}>
-                <Title headingLevel="h3" size="md">
-                  {h}
-                </Title>
-              </GridItem>
-            ))}
-          </Grid>
+        {/* Row 1: headers */}
+        <Grid hasGutter>
+          {headers.map((h) => (
+            <GridItem key={h} {...COLS}>
+              <Title headingLevel="h3" size="md">
+                {h}
+              </Title>
+            </GridItem>
+          ))}
+        </Grid>
 
-          {/* Row 2: one divider across the card */}
-          <Divider className="pf-v6-u-my-md" />
+        {/* Row 2: one divider across the card */}
+        <Divider className="pf-v6-u-my-md" />
 
-          {/* Row 3: values */}
-          <Grid hasGutter>
-            {values.map((v, i) => (
-              <GridItem key={headers[i]} {...COLS}>
-                {v}
-              </GridItem>
-            ))}
-          </Grid>
-        </CardBody>
+        {/* Row 3: values */}
+        <Grid hasGutter>
+          {values.map((v, i) => (
+            <GridItem key={headers[i]} {...COLS}>
+              {v}
+            </GridItem>
+          ))}
+        </Grid>
       </CardBody>
     </Card>
   );

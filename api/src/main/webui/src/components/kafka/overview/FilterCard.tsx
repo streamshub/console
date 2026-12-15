@@ -26,18 +26,13 @@ import {
 import { HelpIcon, ExternalLinkAltIcon } from "@patternfly/react-icons";
 import { useShowLearning } from "@/hooks/useShowLearning";
 import { ProxyFilter } from "@/api/types";
+import { FILTER_TYPE_KEYS } from "@/utils/proxy";
 import { Table, Tbody, Td, Tr } from "@patternfly/react-table";
 
 export interface FilterCardProps {
   filters: ProxyFilter[];
   isLoading?: boolean;
 }
-
-export const FILTER_TYPE_KEYS: Record<string, string> = {
-  RecordValidation: "recordValidation",
-  OauthBearerValidation: "oauthBearerValidation",
-  RecordEncryption: "recordEncryption",
-};
 
 export function FilterCard({ filters, isLoading = false }: FilterCardProps) {
   const { t } = useTranslation();
@@ -57,7 +52,7 @@ export function FilterCard({ filters, isLoading = false }: FilterCardProps) {
             </b>
           </CardTitle>
           <Content component="small">
-            {t("filterCard.activeFiltersdescription")}
+            {t("filterCard.activeFiltersDescription")}
           </Content>
         </Content>
       </CardHeader>
@@ -90,7 +85,7 @@ export function FilterCard({ filters, isLoading = false }: FilterCardProps) {
           ) : (
             <>
               <Divider />
-              <Table aria-label="Active filters" variant="compact">
+              <Table aria-label={t("filterCard.activeFilters")} variant="compact">
                 <Tbody>
                   {filters.map((filter, index) => (
                     <Tr key={`${index}-${filter.name}`}>

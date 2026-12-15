@@ -13,6 +13,7 @@ import {
   SearchIcon,
 } from "@patternfly/react-icons";
 import { ProxyFilter } from "@/api/types";
+import { FILTER_TYPE_KEYS } from "@/utils/proxy";
 
 interface FilterChainTableProps {
   filters: ProxyFilter[];
@@ -20,12 +21,6 @@ interface FilterChainTableProps {
   selectedName?: string;
   onSelectFilter?: (filter: ProxyFilter) => void;
 }
-
-const TYPE_KEYS: Record<string, string> = {
-  RecordValidation: "recordValidation",
-  OauthBearerValidation: "oauthBearerValidation",
-  RecordEncryption: "recordEncryption",
-};
 
 export function FilterChainTable({
   filters,
@@ -38,11 +33,11 @@ export function FilterChainTable({
   const ordered = direction === "inbound" ? filters : [...filters].reverse();
 
   const typeLabel = (type: string) =>
-    TYPE_KEYS[type] ? t(`filters.type.${TYPE_KEYS[type]}`) : type;
+    FILTER_TYPE_KEYS[type] ? t(`filters.type.${FILTER_TYPE_KEYS[type]}`) : type;
 
   const description = (type: string) =>
-    TYPE_KEYS[type]
-      ? t(`filters.descriptions.${TYPE_KEYS[type]}`)
+    FILTER_TYPE_KEYS[type]
+      ? t(`filters.descriptions.${FILTER_TYPE_KEYS[type]}`)
       : t("common.notAvailable", "N/A");
 
   if (filters.length === 0) {

@@ -6,6 +6,7 @@
  */
 
 import { KafkaCluster } from '@/api/types';
+import { VIRTUAL_CLUSTER_KIND } from '@/utils/virtualCluster';
 import { Label, Tooltip } from '@patternfly/react-core';
 import { InfoCircleIcon } from '@patternfly/react-icons';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +21,7 @@ export function KroxyliciousClusterLabel({
   const { t } = useTranslation();
   const kind = clusterKind || cluster?.meta?.kind;
 
-  if (kind !== 'virtualkafkaclusters.kroxylicious.io') {
+  if (kind !== VIRTUAL_CLUSTER_KIND) {
     return null;
   }
 

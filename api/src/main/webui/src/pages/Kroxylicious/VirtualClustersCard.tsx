@@ -15,9 +15,7 @@ import {
 } from "@patternfly/react-core";
 import { ExternalLinkAltIcon } from "@patternfly/react-icons";
 import { KafkaCluster } from "@/api/types";
-
-export const VIRTUAL_CLUSTERS_DOCS_URL =
-  "https://kroxylicious.io/documentation/0.21.0/html/kroxylicious-proxy/#con-configuring-virtual-clusters-proxy";
+import { useShowLearning } from "@/hooks/useShowLearning";
 
 export interface VirtualClustersCardProps {
   virtualClusters: KafkaCluster[];
@@ -29,6 +27,7 @@ export function VirtualClustersCard({
   isLoading = false,
 }: VirtualClustersCardProps) {
   const { t } = useTranslation();
+  const showLearning = useShowLearning();
 
   return (
     <Card component="div" isFullHeight isCompact>
@@ -43,18 +42,20 @@ export function VirtualClustersCard({
             <EmptyStateBody>
               {t("kroxyliciousProxy.virtualClustersEmptyState")}
             </EmptyStateBody>
-            <EmptyStateFooter>
-              <EmptyStateActions>
-                <a
-                  href={VIRTUAL_CLUSTERS_DOCS_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="pf-v6-u-font-size-sm"
-                >
-                  {t("kroxyliciousProxy.learnMore")} <ExternalLinkAltIcon />
-                </a>
-              </EmptyStateActions>
-            </EmptyStateFooter>
+            {showLearning && (
+              <EmptyStateFooter>
+                <EmptyStateActions>
+                  <a
+                    href={t("kroxyliciousProxy.learnMoreLink")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="pf-v6-u-font-size-sm"
+                  >
+                    {t("kroxyliciousProxy.learnMore")} <ExternalLinkAltIcon />
+                  </a>
+                </EmptyStateActions>
+              </EmptyStateFooter>
+            )}
           </EmptyState>
         ) : (
           <>

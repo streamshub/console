@@ -19,14 +19,12 @@ import {
   ExclamationCircleIcon,
   ExclamationTriangleIcon,
 } from "@patternfly/react-icons";
-import { getProxyStatus } from "@/utils/proxy";
+import { getProxyStatus, ProxyStatus } from "@/utils/proxy";
 
 interface ProxyDetailsCardProps {
   proxy?: KafkaProxy;
   isLoading?: boolean;
 }
-
-export type ProxyStatus = "Ready" | "NotReady";
 
 function StatusIcon({ status }: { status?: ProxyStatus }) {
   switch (status) {
@@ -104,7 +102,7 @@ export function ProxyDetailsCard({
                     <Content>
                       <Content component="small">
                         {status
-                          ? t(`kroxyliciousProxy.status.${status}`, status)
+                          ? t(`kroxyliciousProxy.status.${status}`)
                           : na}
                       </Content>
                     </Content>

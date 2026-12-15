@@ -14,16 +14,11 @@ import {
 } from "@patternfly/react-core";
 import { useTranslation } from "react-i18next";
 import { ProxyFilter } from "@/api/types";
-import { FilterDefinitionPanel } from "@/components/kafka/filters/FIlterDefinitionPanel";
+import { FILTER_TYPE_KEYS } from "@/utils/proxy";
+import { FilterDefinitionPanel } from "@/components/kafka/filters/FilterDefinitionPanel";
 import { FilterChainTable } from "@/components/kafka/filters/FilterChainTable";
 
 type ChainKey = "inbound" | "outbound";
-
-const TYPE_KEYS: Record<string, string> = {
-  RecordValidation: "recordValidation",
-  OauthBearerValidation: "oauthBearerValidation",
-  RecordEncryption: "recordEncryption",
-};
 
 export function FilterOverview({ filters }: { filters: ProxyFilter[] }) {
   const { t } = useTranslation();
@@ -31,7 +26,7 @@ export function FilterOverview({ filters }: { filters: ProxyFilter[] }) {
   const [selected, setSelected] = useState<ProxyFilter>();
 
   const typeLabel = (type: string) =>
-    TYPE_KEYS[type] ? t(`filters.type.${TYPE_KEYS[type]}`) : type;
+    FILTER_TYPE_KEYS[type] ? t(`filters.type.${FILTER_TYPE_KEYS[type]}`) : type;
 
   const panel = (
     <FilterDefinitionPanel

@@ -2,23 +2,15 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, userEvent, within } from "storybook/test";
 import type { KafkaProxy } from "@/api/types";
+import {
+  MOCK_PROXY_ID,
+  MOCK_PROXY_MANIFEST,
+} from "@/api/mocks/kroxylicious";
 import { KroxyliciousOverview } from "./KroxyliciousOverview";
 
-const PROXY_ID = "a3JveHlsaWNpb3VzLG15LXByb3h5";
+const PROXY_ID = MOCK_PROXY_ID;
 
-const MANIFEST = `apiVersion: kroxylicious.io/v1alpha1
-kind: KafkaProxy
-metadata:
-  name: my-proxy
-  namespace: kroxylicious
-spec:
-  infrastructure:
-    proxyContainer:
-      resources:
-        limits:
-          cpu: 500m
-          memory: 512Mi
-`;
+const MANIFEST = MOCK_PROXY_MANIFEST;
 
 const makeProxy = (manifest?: string): KafkaProxy => ({
   id: PROXY_ID,

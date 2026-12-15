@@ -821,13 +821,6 @@ export interface OffsetResetResult {
   metadata?: string;
 }
 
-export type ClusterSearchParams = {
-  name?: string;
-  type?: 'kafka' | 'virtual';
-  project?: string;
-  proxy?: string;
-};
-
 export interface ProxyResourceQuantities {
   cpu?: string | null;
   memory?: string | null;
@@ -845,18 +838,17 @@ export interface ProxyVirtualCluster {
 
 export interface KafkaProxy extends Resource {
   id: string;
-  type: 'kafkaproxies'; 
+  type: 'kafkaproxies';
   attributes: {
     name: string;
     namespace: string;
     creationTimestamp?: string;
-    conditions?: KafkaClusterCondition[] | null; 
+    conditions?: KafkaClusterCondition[] | null;
     replicas?: number | null;
     virtualClusters?: ProxyVirtualCluster[] | null;
     serviceAccountName?: string | null;
     resources?: ProxyResources | null;
     manifest?: string;
-    gateways?: VirtualClusterGateway[] | null;
   };
   meta?: AbstractMeta & MetaWithPrivileges;
 }
@@ -868,7 +860,7 @@ export interface VirtualClusterGateway {
 }
 
 export interface ProxyFilter {
-  name: string;   
-  type: string;   
-  manifest?: string
+  name: string;
+  type: string;
+  manifest?: string;
 }

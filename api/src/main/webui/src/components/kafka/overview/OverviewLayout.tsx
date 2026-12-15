@@ -21,6 +21,10 @@ export interface OverviewLayoutProps {
   recentTopicsCard: ReactNode;
   topicsPartitionsCard: ReactNode;
   topicChartsCard: ReactNode;
+  /** Virtual clusters only: details of the upstream Kafka cluster */
+  upstreamKafkaCard?: ReactNode;
+  /** Virtual clusters only: active filters */
+  filterCard?: ReactNode;
 }
 
 export function OverviewLayout({
@@ -29,6 +33,8 @@ export function OverviewLayout({
   recentTopicsCard,
   topicsPartitionsCard,
   topicChartsCard,
+  upstreamKafkaCard,
+  filterCard,
 }: OverviewLayoutProps) {
   return (
     <PageSection isFilled>
@@ -37,6 +43,8 @@ export function OverviewLayout({
         <GridItem md={7}>
           <Flex direction={{ default: 'column' }}>
             <FlexItem>{clusterCard}</FlexItem>
+            {upstreamKafkaCard && <FlexItem>{upstreamKafkaCard}</FlexItem>}
+            {filterCard && <FlexItem>{filterCard}</FlexItem>}
             <FlexItem>{clusterChartsCard}</FlexItem>
           </Flex>
         </GridItem>

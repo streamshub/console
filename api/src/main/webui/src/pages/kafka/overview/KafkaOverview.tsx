@@ -9,7 +9,7 @@
  * - Metrics charts (placeholder for now)
  */
 
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   PageSection,
@@ -27,6 +27,8 @@ import { useViewedTopics } from '@/api/hooks/useViewedTopics';
 import { useShowLearning } from '@/hooks/useShowLearning';
 import { OverviewLayout } from '@/components/kafka/overview/OverviewLayout';
 import { ClusterCard } from '@/components/kafka/overview/ClusterCard';
+import { UpstreamKafkaDetailsCard } from '@/components/kafka/overview/UpstreamKafkaDetailsCard';
+import { FilterCard } from '@/components/kafka/overview/FilterCard';
 import { ClusterChartsCard } from '@/components/kafka/overview/ClusterChartsCard';
 import { RecentTopicsCard } from '@/components/kafka/overview/RecentTopicsCard';
 import { TopicsPartitionsCard } from '@/components/kafka/overview/TopicsPartitionsCard';
@@ -34,6 +36,13 @@ import { TopicChartsCard } from '@/components/kafka/overview/TopicChartsCard';
 import { ClusterConnectionProvider } from '@/components/kafka/overview/ClusterConnectionProvider';
 import { ClusterConnectionDrawer } from '@/components/kafka/overview/ClusterConnectionDrawer';
 import { useOpenClusterConnectionPanel } from '@/components/kafka/overview/ClusterConnectionContext';
+import {
+  useProxyForVirtualCluster,
+  useTargetCluster,
+  useVirtualClusterFilters,
+  useVirtualClusterGateways,
+} from '@/api/hooks/useVirtualCluster';
+import { isVirtualCluster as isVirtualKafkaCluster } from '@/utils/virtualCluster';
 import type { Node, Topic, TopicListMeta } from '@/api/types';
 import { useMemo } from 'react';
 
@@ -51,7 +60,8 @@ function KafkaOverviewContent() {
         'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions',
     }
   );
-  const cluster = clusterData?.data;
+  const rawCluster = clusterData?.data;
+  const isVirtualCluster = rawCluster ? isVirtualKafkaCluster(rawCluster) : false;
 
   // Fetch topics summary for partition counts
   const { data: topicsSummaryData, isLoading: topicsSummaryLoading } =
@@ -128,9 +138,7 @@ function KafkaOverviewContent() {
     (topicsMeta?.summary?.statuses?.PartiallyOffline ?? 0);
   const offline = topicsMeta?.summary?.statuses?.Offline ?? 0;
 
-  // Check if metrics are available (virtual clusters don't have metrics)
-  const isVirtualCluster =
-    cluster?.meta?.kind === 'virtualkafkaclusters.kroxylicious.io';
+  // Virtual clusters don't have metrics
   const metricsAvailable = !isVirtualCluster;
 
   // Prepare nodes list for charts
@@ -156,6 +164,43 @@ function KafkaOverviewContent() {
     [allTopicsData?.data]
   );
 
+  // TODO(live-api): gateways, target cluster, proxy and filters come from mock data for now
+  const { data: gatewaysData } = useVirtualClusterGateways(
+    isVirtualCluster ? kafkaId : undefined
+  );
+  const cluster = useMemo(
+    () =>
+      rawCluster && isVirtualCluster && !rawCluster.attributes.gateways
+        ? {
+            ...rawCluster,
+            attributes: {
+              ...rawCluster.attributes,
+              gateways: gatewaysData?.data,
+            },
+          }
+        : rawCluster,
+    [rawCluster, isVirtualCluster, gatewaysData?.data]
+  );
+  const proxy = useProxyForVirtualCluster(cluster);
+  const targetCluster = useTargetCluster(cluster);
+  const { data: filtersData, isLoading: filtersLoading } =
+    useVirtualClusterFilters(isVirtualCluster ? kafkaId : undefined);
+
+  const targetId = targetCluster?.id;
+  const { data: targetNodesData } = useNodes(targetId, {
+    fields: 'roles,broker',
+    page: { size: 100 },
+    enabled: !!targetId,
+  });
+  const { data: targetGroupsData } = useGroups(targetId, {
+    fields: 'groupId',
+    page: { size: 1 },
+    enabled: !!targetId,
+  });
+  const targetBrokers = targetNodesData?.data?.filter((node: Node) =>
+    node.attributes.roles?.includes('broker')
+  );
+
   const isLoading = clusterLoading || topicsSummaryLoading || groupsLoading;
 
   return (
@@ -172,6 +217,18 @@ function KafkaOverviewContent() {
             <Content component="p">{t('ClusterOverview.description')}</Content>
           </FlexItem>
           <FlexItem>
+            {proxy && (
+              <Button
+                ouiaId={'view_kroxylicious_proxy'}
+                variant="secondary"
+                component={(props) => (
+                  <Link {...props} to={`/kroxylicious/${proxy.id}`} />
+                )}
+                className="pf-v6-u-mr-sm"
+              >
+                {t('kroxyliciousProxy.viewProxy')}
+              </Button>
+            )}
             <Button
               ouiaId={'cluster_connection_details'}
               variant="primary"
@@ -191,6 +248,11 @@ function KafkaOverviewContent() {
             brokersOnline={brokersOnline}
             brokersTotal={brokersTotal}
             isLoading={isLoading}
+            targetCluster={
+              targetCluster
+                ? { id: targetCluster.id, name: targetCluster.attributes.name }
+                : undefined
+            }
           />
         }
         clusterChartsCard={
@@ -222,6 +284,29 @@ function KafkaOverviewContent() {
             metricsAvailable={metricsAvailable}
             isVirtualKafkaCluster={isVirtualCluster}
           />
+        }
+        upstreamKafkaCard={
+          isVirtualCluster ? (
+            <UpstreamKafkaDetailsCard
+              cluster={targetCluster}
+              groupsCount={targetGroupsData?.meta?.page?.total}
+              brokersOnline={
+                targetBrokers?.filter(
+                  (node: Node) => node.attributes.broker?.status === 'Running'
+                ).length ?? 0
+              }
+              brokersTotal={targetBrokers?.length ?? 0}
+              isLoading={isLoading}
+            />
+          ) : undefined
+        }
+        filterCard={
+          isVirtualCluster ? (
+            <FilterCard
+              filters={filtersData?.data ?? []}
+              isLoading={filtersLoading}
+            />
+          ) : undefined
         }
       />
     </ClusterConnectionDrawer>
