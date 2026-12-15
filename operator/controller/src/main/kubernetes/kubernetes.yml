@@ -227,17 +227,8 @@ rules:
     resources:
       - nodes
       - nodes/metrics
-      - services
-      - endpoints
       - pods
     verbs: [ get, list, watch ]
-  - apiGroups:
-      - extensions
-    resources:
-      - ingresses
-    verbs: [ get, list, watch ]
-  - nonResourceURLs: [ /metrics ]
-    verbs: [ get ]
 
   # Used directly by operator and/or granted to Console instances
   - verbs:
