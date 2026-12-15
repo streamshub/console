@@ -1,5 +1,7 @@
 package io.streamshub.console.api.v1alpha1.spec.metrics;
 
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
@@ -24,6 +26,19 @@ public class MetricsSource {
             TLS certificates signed by an unknown CA.
             """)
     private TrustStore trustStore;
+
+    @JsonPropertyDescription("""
+            TLS protocols (e.g. `TLSv1.3`) enabled for connections to the metrics \
+            source. When not set, the protocols from `spec.clientTls` are used.
+            """)
+    private List<String> protocols;
+
+    @JsonPropertyDescription("""
+            TLS named groups (key exchange schemes, e.g. `X25519MLKEM768`) enabled for \
+            connections to the metrics source. When not set, the named groups from \
+            `spec.clientTls` are used.
+            """)
+    private List<String> namedGroups;
 
     private MetricsSourceAuthentication authentication;
 
@@ -57,6 +72,22 @@ public class MetricsSource {
 
     public void setTrustStore(TrustStore trustStore) {
         this.trustStore = trustStore;
+    }
+
+    public List<String> getProtocols() {
+        return protocols;
+    }
+
+    public void setProtocols(List<String> protocols) {
+        this.protocols = protocols;
+    }
+
+    public List<String> getNamedGroups() {
+        return namedGroups;
+    }
+
+    public void setNamedGroups(List<String> namedGroups) {
+        this.namedGroups = namedGroups;
     }
 
     public MetricsSourceAuthentication getAuthentication() {

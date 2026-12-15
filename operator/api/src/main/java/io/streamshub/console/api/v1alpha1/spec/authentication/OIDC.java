@@ -6,6 +6,7 @@ import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.streamshub.console.api.v1alpha1.spec.TrustStore;
 import io.streamshub.console.api.v1alpha1.spec.Value;
 
@@ -49,6 +50,19 @@ public class OIDC {
     private GrantType grantType;
     private Map<String, String> grantOptions;
     private TrustStore trustStore;
+
+    @JsonPropertyDescription("""
+            TLS protocols (e.g. `TLSv1.3`) enabled for connections to the OIDC \
+            provider. When not set, the protocols from `spec.clientTls` are used.
+            """)
+    private List<String> protocols;
+
+    @JsonPropertyDescription("""
+            TLS named groups (key exchange schemes, e.g. `X25519MLKEM768`) enabled for \
+            connections to the OIDC provider. When not set, the named groups from \
+            `spec.clientTls` are used.
+            """)
+    private List<String> namedGroups;
 
     public String getAuthServerUrl() {
         return authServerUrl;
@@ -128,5 +142,21 @@ public class OIDC {
 
     public void setTrustStore(TrustStore trustStore) {
         this.trustStore = trustStore;
+    }
+
+    public List<String> getProtocols() {
+        return protocols;
+    }
+
+    public void setProtocols(List<String> protocols) {
+        this.protocols = protocols;
+    }
+
+    public List<String> getNamedGroups() {
+        return namedGroups;
+    }
+
+    public void setNamedGroups(List<String> namedGroups) {
+        this.namedGroups = namedGroups;
     }
 }
