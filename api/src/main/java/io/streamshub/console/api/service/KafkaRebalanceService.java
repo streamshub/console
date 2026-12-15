@@ -12,8 +12,6 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import io.streamshub.console.support.Identifiers;
-
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.NotFoundException;
@@ -31,6 +29,7 @@ import io.streamshub.console.api.support.ListRequestContext;
 import io.streamshub.console.config.ConsoleConfig;
 import io.streamshub.console.config.security.Privilege;
 import io.streamshub.console.config.security.ResourceTypes;
+import io.streamshub.console.support.Identifiers;
 
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.informers.cache.Cache;

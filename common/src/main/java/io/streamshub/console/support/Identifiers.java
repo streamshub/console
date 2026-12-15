@@ -35,7 +35,7 @@ public final class Identifiers {
 
     public static String[] decode(String value) {
         if (value == null || value.isEmpty()) {
-            throw new InvalidResourceIdException("Invalid resource identifier");
+            throw new InvalidResourceIdException();
         }
 
         List<String> decoded = new ArrayList<>();
@@ -43,13 +43,13 @@ public final class Identifiers {
         try {
             for (String v : value.split(Pattern.quote(","), -1)) {
                 if (v.isEmpty()) {
-                    throw new InvalidResourceIdException("Invalid resource identifier");
+                    throw new InvalidResourceIdException();
                 }
 
                 decoded.add(new String(DECODER.decode(v), StandardCharsets.UTF_8));
             }
         } catch (IllegalArgumentException e) {
-            throw new InvalidResourceIdException("Invalid resource identifier", e);
+            throw new InvalidResourceIdException(e);
         }
         return decoded.toArray(String[]::new);
     }

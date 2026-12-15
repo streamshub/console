@@ -1,12 +1,19 @@
 package io.streamshub.console.support;
 
 public class InvalidResourceIdException extends RuntimeException {
-    
-    public InvalidResourceIdException(String message) {
-        this(message, null);
+
+    private static final long serialVersionUID = 1L;
+
+    public InvalidResourceIdException() {
+        this(null);
     }
-    
-    public InvalidResourceIdException(String message, Throwable cause) {
-        super(message, cause);
+
+    public InvalidResourceIdException(Throwable cause) {
+        super("Invalid resource identifier", cause);
+    }
+
+    @Override
+    public synchronized Throwable fillInStackTrace() {
+        return this;
     }
 }
