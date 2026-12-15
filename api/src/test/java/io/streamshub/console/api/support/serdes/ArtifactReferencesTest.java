@@ -1,6 +1,7 @@
 package io.streamshub.console.api.support.serdes;
 
 import java.util.Base64;
+
 import jakarta.ws.rs.NotFoundException;
 
 import org.junit.jupiter.api.Test;
