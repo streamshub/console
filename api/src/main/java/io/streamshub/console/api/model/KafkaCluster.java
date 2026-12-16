@@ -1,12 +1,16 @@
 package io.streamshub.console.api.model;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import jakarta.json.Json;
 import jakarta.json.JsonObject;
+import jakarta.json.JsonObjectBuilder;
 
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
@@ -62,6 +66,8 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
         public static final String NAME = "name";
         public static final String NAMESPACE = "namespace";
         public static final String CREATION_TIMESTAMP = "creationTimestamp";
+        public static final String KIND = "kind";
+        public static final String CLUSTER_TYPE = "clusterType";
         public static final String NODES = "nodes";
         public static final String AUTHORIZED_OPERATIONS = "authorizedOperations";
         public static final String LISTENERS = "listeners";
@@ -80,7 +86,8 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
                         Map.of("id", ID_COMPARATOR,
                                 NAME, comparing(KafkaCluster::name),
                                 NAMESPACE, comparing(KafkaCluster::namespace),
-                                CREATION_TIMESTAMP, comparing(KafkaCluster::creationTimestamp)));
+                                CREATION_TIMESTAMP, comparing(KafkaCluster::creationTimestamp),
+                                CLUSTER_TYPE, comparing(KafkaCluster::clusterType)));
 
         public static final ComparatorBuilder<KafkaCluster> COMPARATOR_BUILDER =
                 new ComparatorBuilder<>(KafkaCluster.Fields::comparator, KafkaCluster.Fields.defaultComparator());
@@ -89,6 +96,8 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
                 NAME + ", "
                 + NAMESPACE + ", "
                 + CREATION_TIMESTAMP + ", "
+                + KIND + ", "
+                + CLUSTER_TYPE + ", "
                 + KAFKA_VERSION + ", "
                 + STATUS + ", "
                 + CONDITIONS + ", "
@@ -99,6 +108,8 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
                 NAME + ", "
                 + NAMESPACE + ", "
                 + CREATION_TIMESTAMP + ", "
+                + KIND + ", "
+                + CLUSTER_TYPE + ", "
                 + NODES + ", "
                 + AUTHORIZED_OPERATIONS + ", "
                 + LISTENERS + ", "
@@ -164,6 +175,20 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
     @JsonFilter("fieldFilter")
     static class Attributes extends KubeAttributes {
         @JsonProperty
+        @JsonInclude(value = Include.NON_NULL)
+        @Schema(description = "Kubernetes resource kind backing this Kafka cluster.",
+                implementation = ClusterKind.class)
+        ClusterKind kind;
+
+        @JsonProperty
+        @Schema(description = """
+                    The type of this cluster, `virtual` when the cluster is a Kroxylicious \
+                    virtual cluster, `kafka` otherwise.
+                    """,
+                enumeration = { CLUSTER_TYPE_KAFKA, CLUSTER_TYPE_VIRTUAL })
+        String clusterType = CLUSTER_TYPE_KAFKA;
+
+        @JsonProperty
         final List<String> authorizedOperations;
 
         @JsonProperty
@@ -217,7 +242,34 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
      * of Topic fields used to compare entities for pagination/sorting.
      */
     public static KafkaCluster fromCursor(JsonObject cursor) {
-        return PaginatedKubeResource.fromCursor(cursor, KafkaCluster::fromId);
+        KafkaCluster cluster = PaginatedKubeResource.fromCursor(cursor, KafkaCluster::fromId);
+
+        if (cluster != null) {
+            String clusterType = cursor.getJsonObject("attributes").getString(Fields.CLUSTER_TYPE, null);
+
+            if (clusterType != null) {
+                cluster.attributes.clusterType = clusterType;
+            }
+        }
+
+        return cluster;
+    }
+
+    @Override
+    public String toCursor(List<String> sortFields) {
+        String id = getId();
+
+        JsonObjectBuilder cursor = Json.createObjectBuilder()
+                .add("id", id == null ? Json.createValue("") : Json.createValue(id));
+
+        JsonObjectBuilder attrBuilder = Json.createObjectBuilder();
+        PaginatedKubeResource.maybeAddAttribute(attrBuilder, sortFields, Fields.NAME, name());
+        PaginatedKubeResource.maybeAddAttribute(attrBuilder, sortFields, Fields.NAMESPACE, namespace());
+        PaginatedKubeResource.maybeAddAttribute(attrBuilder, sortFields, Fields.CREATION_TIMESTAMP, creationTimestamp());
+        PaginatedKubeResource.maybeAddAttribute(attrBuilder, sortFields, Fields.CLUSTER_TYPE, clusterType());
+        cursor.add("attributes", attrBuilder.build());
+
+        return Base64.getUrlEncoder().encodeToString(cursor.build().toString().getBytes(StandardCharsets.UTF_8));
     }
 
     @Override
@@ -236,27 +288,29 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
                 .orElse(null);
     }
 
+    /**
+     * Set the kind of this cluster. The kind is exposed in the {@code kind} attribute
+     * and, until it is removed, mirrored in {@code meta.kind}. The {@code clusterType}
+     * attribute is derived from the kind.
+     */
     public void kind(ClusterKind kind) {
         ((Meta) getOrCreateMeta()).kind = kind;
+        attributes.kind = kind;
+        attributes.clusterType = ClusterKind.KROXYLICIOUS_VIRTUAL_KAFKA_CLUSTER == kind
+                ? CLUSTER_TYPE_VIRTUAL
+                : CLUSTER_TYPE_KAFKA;
     }
 
     public ClusterKind kind() {
-        return Optional.ofNullable(meta())
-                .map(Meta.class::cast)
-                .map(meta -> meta.kind)
-                .orElse(null);
+        return attributes.kind;
     }
 
     /**
      * The cluster's type - {@value #CLUSTER_TYPE_VIRTUAL} for virtual clusters,
      * {@value #CLUSTER_TYPE_KAFKA} otherwise ("Kafka cluster" in the UI's terms).
-     * Not serialized - used by the {@code filter[type]} parameter.
      */
-    @JsonIgnore
     public String clusterType() {
-        return ClusterKind.KROXYLICIOUS_VIRTUAL_KAFKA_CLUSTER == kind()
-                ? CLUSTER_TYPE_VIRTUAL
-                : CLUSTER_TYPE_KAFKA;
+        return attributes.clusterType;
     }
 
     public JsonApiRelationshipToMany nodes() {
