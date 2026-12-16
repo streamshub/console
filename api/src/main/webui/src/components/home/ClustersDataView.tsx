@@ -1,81 +1,87 @@
 import { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  Tooltip,
-  Truncate,
-} from '@patternfly/react-core';
+import { Button, Label, Tooltip, Truncate } from '@patternfly/react-core';
 import { ThProps } from '@patternfly/react-table';
-import { KafkaCluster, ListResponse } from '@/api/types';
+import {
+  ClusterSearchParams,
+  KafkaCluster,
+  KafkaProxy,
+  ListResponse,
+} from '@/api/types';
 import { ResourceListParams } from '@/api/hooks/useResourceList';
 import {
   ResourceListDataView,
   ResourceListDataViewColumnMapper,
-  ResourceListDataViewRowMapper
+  ResourceListDataViewRowMapper,
 } from '../common/ResourceListDataView';
 import { UseQueryResult } from '@tanstack/react-query';
-import { KafkaAuthShowLoginModalType, useKafkaAuthContext } from '@/components/auth/KafkaAuthProvider';
+import {
+  KafkaAuthShowLoginModalType,
+  useKafkaAuthContext,
+} from '@/components/auth/KafkaAuthProvider';
 import { apiClient, ApiError } from '@/api/client';
 import { HelpIcon } from '@patternfly/react-icons';
-import { KroxyliciousClusterLabel } from '@/components/kafka/KroxyliciousClusterLabel';
-
-const columnNames = ['name', 'namespace', 'version', 'status'];
+import { CLUSTER_TYPE_COLOR, isVirtualCluster } from '@/utils/virtualCluster';
+import { ClustersAdvancedSearch } from './ClustersAdvanceSearch';
+import { matchProxyForCluster } from '@/utils/proxy';
 
 interface ClustersDataViewProps {
   clusterResult: UseQueryResult<ListResponse<KafkaCluster>, Error>;
   onDataViewChange: (params: ResourceListParams) => void;
+  filters: ClusterSearchParams;
+  onSearch: (filters: ClusterSearchParams) => void;
+  namespaces: string[];
+  hasVirtualClusters: boolean;
+  proxies: KafkaProxy[];
+  proxyOptions: { id: string; name: string }[];
+  paramPrefix?: string;
 }
 
-async function handleViewCluster(cluster: KafkaCluster, showLoginModal: KafkaAuthShowLoginModalType, navigate: ReturnType<typeof useNavigate>) {
-  // Check if cluster requires authentication (basic or oauth)
-    const requiresAuth = cluster.meta?.authentication?.method === 'basic' ||
-                         cluster.meta?.authentication?.method === 'oauth';
+async function handleViewCluster(
+  cluster: KafkaCluster,
+  showLoginModal: KafkaAuthShowLoginModalType,
+  navigate: ReturnType<typeof useNavigate>,
+) {
+  const requiresAuth =
+    cluster.meta?.authentication?.method === 'basic' ||
+    cluster.meta?.authentication?.method === 'oauth';
 
-    if (requiresAuth) {
-      // Try to access the cluster to check if authentication is needed
-      try {
-        await apiClient.get(`/api/kafkas/${cluster.id}`);
-        // If successful, navigate to the cluster
-        navigate(`/kafka/${cluster.id}`);
-      } catch (error) {
-        // If 401, show login modal
-        if (error instanceof ApiError && error.status === 401) {
-          showLoginModal(
-            cluster.id,
-            cluster.attributes.name,
-            cluster.meta?.authentication?.method,
-            `/kafka/${cluster.id}`
-          );
-        } else {
-          // For other errors, just navigate (let the cluster page handle it)
-          navigate(`/kafka/${cluster.id}`);
-        }
-      }
-    } else {
-      // No authentication required, navigate directly
+  if (requiresAuth) {
+    try {
+      await apiClient.get(`/api/kafkas/${cluster.id}`);
       navigate(`/kafka/${cluster.id}`);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        showLoginModal(
+          cluster.id,
+          cluster.attributes.name,
+          cluster.meta?.authentication?.method,
+          `/kafka/${cluster.id}`,
+        );
+      } else {
+        navigate(`/kafka/${cluster.id}`);
+      }
     }
+  } else {
+    navigate(`/kafka/${cluster.id}`);
+  }
 }
 
 export function ClustersDataView({
   clusterResult,
   onDataViewChange,
+  filters,
+  onSearch,
+  namespaces,
+  hasVirtualClusters,
+  proxies,
+  proxyOptions,
+  paramPrefix = 'clusters',
 }: ClustersDataViewProps) {
-
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { showLoginModal } = useKafkaAuthContext();
-
-  // Memoized sort handler to avoid recreating on every render
-  const handleSort = useCallback((
-    onSort: ((event: React.MouseEvent, sortBy: string, direction: 'asc' | 'desc') => void) | undefined,
-    event: React.MouseEvent,
-    columnIndex: number,
-    direction: 'asc' | 'desc'
-  ) => {
-    onSort?.(event, columnNames[columnIndex], direction);
-  }, []);
 
   const colMapper: ResourceListDataViewColumnMapper = useCallback(
     (sortBy, direction, onSort) => [
@@ -85,135 +91,186 @@ export function ClustersDataView({
           width: 25,
           sort: {
             sortBy: {
-              index: sortBy ? columnNames.indexOf(sortBy) : undefined,
-              direction: direction,
+              index: sortBy === 'name' ? 0 : undefined,
+              direction,
             },
             columnIndex: 0,
-            onSort: (event, columnIndex, direction) =>
-              handleSort(onSort, event, columnIndex, direction),
+            onSort: (event, _columnIndex, dir) =>
+              onSort?.(event, 'name', dir),
           } as ThProps['sort'],
         },
       },
+      { cell: t('kafka.version'), props: { width: 10 } },
       {
-        cell: t('kafka.namespace'),
+        cell: (
+          <>
+            {t('kafka.clusterType')}{' '}
+            <Tooltip content={t('kafka.clusterTypeTooltip')}>
+              <HelpIcon />
+            </Tooltip>
+          </>
+        ),
       },
-      {
-        cell: t('kafka.version'),
-      },
-      {
-        cell: t('kafka.status'),
-      },
-      {
-        cell: t('kafka.authentication'),
-      },
-      {
-        cell: t('common.actions'),
-        props: {
-          modifier: 'fitContent',
-        },
-      },
+      ...(hasVirtualClusters
+        ? [
+            {
+              cell: (
+                <>
+                  {t('kafka.kroxyliciousProxy')}{' '}
+                  <Tooltip content={t('kafka.kroxyliciousProxyTooltip')}>
+                    <HelpIcon />
+                  </Tooltip>
+                </>
+              ),
+              props: { width: 15 as const },
+            },
+          ]
+        : []),
+      { cell: t('kafka.namespace') },
+      { cell: t('kafka.status') },
+      { cell: t('kafka.authentication') },
+      { cell: t('common.actions'), props: { modifier: 'fitContent' } },
     ],
-    [t, handleSort]
+    [t, hasVirtualClusters],  
   );
 
-  const colProvider = useMemo(() => ({
-    dependencies: [t, handleSort],
-    callback: colMapper,
-  }), [colMapper, t, handleSort]);
+  const colProvider = useMemo(
+    () => ({
+      dependencies: [t, hasVirtualClusters],  
+      callback: colMapper,
+    }),
+    [colMapper, t, hasVirtualClusters],
+  );
 
   const rowMapper: ResourceListDataViewRowMapper<KafkaCluster> = useCallback(
-    (cluster) => ({
-      id: cluster.id,
-      row: [
-        {
-          cell: (
-            <>
-              <Button variant="link" isInline onClick={() => handleViewCluster(cluster, showLoginModal, navigate)}>
+    (cluster) => {
+      const virtual = isVirtualCluster(cluster);
+      const proxy = virtual
+        ? matchProxyForCluster(cluster, proxies)
+        : undefined;
+
+      return {
+        id: cluster.id,
+        row: [
+          {
+            cell: (
+              <Button
+                variant="link"
+                isInline
+                onClick={() =>
+                  handleViewCluster(cluster, showLoginModal, navigate)
+                }
+              >
                 <Truncate content={cluster.attributes.name} />
               </Button>
-              <KroxyliciousClusterLabel cluster={cluster} />
-            </>
-          ),
-          props: {
-            dataLabel: t('kafka.name'),
+            ),
+            props: { dataLabel: t('kafka.name') },
           },
-        },
-        {
-          cell: cluster.attributes.namespace || t('common.notAvailable', 'N/A'),
-          props: {
-            dataLabel: t('kafka.namespace'),
-          },
-        },
-        {
-          cell: cluster.attributes.kafkaVersion 
-            ? (<>
+          {
+            cell: cluster.attributes.kafkaVersion ? (
+              <>
                 {cluster.attributes.kafkaVersion}
                 {!cluster.meta?.managed && (
                   <>
-                    {" "}
-                    <Tooltip content={t("ClustersTable.version_derived")}>
+                    {' '}
+                    <Tooltip content={t('ClustersTable.version_derived')}>
                       <HelpIcon />
                     </Tooltip>
                   </>
                 )}
-              </>)
-            : t('common.notAvailable', 'N/A'),
-          props: {
-            dataLabel: t('kafka.version'),
+              </>
+            ) : (
+              t('common.notAvailable', 'N/A')
+            ),
+            props: { dataLabel: t('kafka.version') },
           },
-        },
-        {
-          cell: cluster.attributes.status || t('common.notAvailable', 'N/A'),
-          props: {
-            dataLabel: t('kafka.status'),
+          {
+            cell: virtual ? (
+              <Label color={CLUSTER_TYPE_COLOR.virtual} isCompact>
+                {t('kafka.virtualCluster')}
+              </Label>
+            ) : (
+              <Label color={CLUSTER_TYPE_COLOR.kafka} isCompact>
+                {t('kafka.kafkaCluster')}
+              </Label>
+            ),
+            props: { dataLabel: t('kafka.clusterType') },
           },
-        },
-        {
-          cell: {
-            basic: t("ClustersTable.authentication_basic"),
-            oauth: t("ClustersTable.authentication_oauth"),
-            anonymous: t("ClustersTable.authentication_anonymous"),
-          }[cluster.meta?.authentication?.method ?? "anonymous"]
-        },
-        {
-          cell: (
-            <Button
-              variant="primary"
-              onClick={() => handleViewCluster(cluster, showLoginModal, navigate)}
-            >
-              {t('common.view')}
-            </Button>
-          ),
-          props: {
-            dataLabel: t('common.actions'),
-            modifier: 'fitContent',
+          ...(hasVirtualClusters
+            ? [
+                {
+                  // TODO(#3175): link to `/kroxylicious/${proxy.id}/overview` once that page exists
+                  // <Link to={`/kroxylicious/${proxy.id}/overview`}>
+                  //   {proxy.attributes.name}
+                  // </Link>
+                  cell: proxy ? proxy.attributes.name : '-',
+                  props: { dataLabel: t('kafka.kroxyliciousProxy') },
+                },
+              ]
+            : []),
+          {
+            cell:
+              cluster.attributes.namespace || t('common.notAvailable', 'N/A'),
+            props: { dataLabel: t('kafka.namespace') },
           },
-        },
-      ],
-    }),
-    [t, showLoginModal, navigate]
+          {
+            cell: cluster.attributes.status || t('common.notAvailable', 'N/A'),
+            props: { dataLabel: t('kafka.status') },
+          },
+          {
+            cell: {
+              basic: t('ClustersTable.authentication_basic'),
+              oauth: t('ClustersTable.authentication_oauth'),
+              anonymous: t('ClustersTable.authentication_anonymous'),
+            }[cluster.meta?.authentication?.method ?? 'anonymous'],
+            props: { dataLabel: t('kafka.authentication') },
+          },
+          {
+            cell: (
+              <Button
+                variant="primary"
+                onClick={() =>
+                  handleViewCluster(cluster, showLoginModal, navigate)
+                }
+              >
+                {t('common.view')}
+              </Button>
+            ),
+            props: { dataLabel: t('common.actions'), modifier: 'fitContent' },
+          },
+        ],
+      };
+    },
+    [t, showLoginModal, navigate, proxies, hasVirtualClusters],
   );
 
-  const rowProvider = useMemo(() => ({
-    dependencies: [navigate, t],
-    callback: rowMapper,
-  }), [rowMapper, navigate, t]);
+  const rowProvider = useMemo(
+    () => ({
+      dependencies: [navigate, t, proxies, hasVirtualClusters],
+      callback: rowMapper,
+    }),
+    [rowMapper, navigate, t, proxies, hasVirtualClusters],
+  );
 
   return (
-    <ResourceListDataView
-      resourceResult={clusterResult}
-      onDataViewChange={onDataViewChange}
-      ariaLabel={t('kafka.clusterList')}
-      ouiaIdPrefix='kafka-clusters'
-      dataFilters={{
-        name: {
-          type: 'text',
-          title: t('kafka.name'),
-          placeholder: t('kafka.filterByName'),
-        },
-      }}
-      columnProvider={colProvider}
-      rowProvider={rowProvider}
+    <>
+      <ClustersAdvancedSearch
+        filters={filters}
+        onSearch={onSearch}
+        namespaces={namespaces}
+        hasVirtualClusters={hasVirtualClusters}
+        proxies={proxyOptions}
       />
+      <ResourceListDataView
+        paramPrefix={paramPrefix}
+        resetKey={JSON.stringify(filters)}
+        resourceResult={clusterResult}
+        onDataViewChange={onDataViewChange}
+        ariaLabel={t('kafka.clusterList')}
+        ouiaIdPrefix="kafka-clusters"
+        columnProvider={colProvider}
+        rowProvider={rowProvider}
+      />
+    </>
   );
 }

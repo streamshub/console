@@ -829,3 +829,44 @@ export interface OffsetResetResult {
   offset: number | null;
   metadata?: string;
 }
+
+export type ClusterType = 'kafka' | 'virtual';
+
+export type ClusterSearchParams = {
+  name?: string;
+  type?: ClusterType;
+  namespace?: string;
+  proxy?: string;
+};
+
+export interface ProxyResourceQuantities {
+  cpu?: string | null;
+  memory?: string | null;
+}
+
+export interface ProxyResources {
+  limits?: ProxyResourceQuantities | null;
+  requests?: ProxyResourceQuantities | null;
+}
+
+export interface ProxyVirtualCluster {
+  name: string;
+  ready?: boolean | null;
+}
+
+export interface KafkaProxy extends Resource {
+  id: string;
+  type: 'kafkaProxies'; 
+  attributes: {
+    name: string;
+    namespace: string;
+    creationTimestamp?: string;
+    conditions?: KafkaClusterCondition[] | null; 
+    replicas?: number | null;
+    virtualClusters?: ProxyVirtualCluster[] | null;
+    serviceAccountName?: string | null;
+    resources?: ProxyResources | null;
+    manifest?: string;
+  };
+  meta?: AbstractMeta & MetaWithPrivileges;
+}
