@@ -157,7 +157,7 @@ class KafkaClustersAutoMarkingIT {
     void typeFilterReturnsOnlyMarkedVirtualClusters() {
         // Before the matching VKC exists, the cluster is unmarked and therefore `kafka`
         whenRequesting(req -> req
-                .queryParam("filter[type]", "eq,virtual")
+                .queryParam("filter[clusterType]", "eq,virtual")
                 .queryParam("fields[kafkas]", "name")
                 .get())
             .assertThat()
@@ -167,7 +167,7 @@ class KafkaClustersAutoMarkingIT {
         createAcceptedVkc(NO_KIND_NO_NS_BOOTSTRAP, FALLBACK_NAMESPACE);
 
         whenRequesting(req -> req
-                .queryParam("filter[type]", "eq,virtual")
+                .queryParam("filter[clusterType]", "eq,virtual")
                 .queryParam("fields[kafkas]", "name,namespace")
                 .get())
             .assertThat()
@@ -181,7 +181,7 @@ class KafkaClustersAutoMarkingIT {
         createAcceptedVkc(NO_KIND_NO_NS_BOOTSTRAP, FALLBACK_NAMESPACE);
 
         whenRequesting(req -> req
-                .queryParam("filter[type]", "eq,kafka")
+                .queryParam("filter[clusterType]", "eq,kafka")
                 .queryParam("fields[kafkas]", "name")
                 .get())
             .assertThat()
@@ -194,7 +194,7 @@ class KafkaClustersAutoMarkingIT {
     @Test
     void typeFilterInOperatorMatchesAllTypes() {
         whenRequesting(req -> req
-                .queryParam("filter[type]", "in,kafka,virtual")
+                .queryParam("filter[clusterType]", "in,kafka,virtual")
                 .queryParam("fields[kafkas]", "name")
                 .get())
             .assertThat()
@@ -208,7 +208,7 @@ class KafkaClustersAutoMarkingIT {
         createAcceptedVkc(NO_KIND_NO_NS_BOOTSTRAP, FALLBACK_NAMESPACE);
 
         whenRequesting(req -> req
-                .queryParam("filter[type]", "eq,virtual")
+                .queryParam("filter[clusterType]", "eq,virtual")
                 .queryParam("filter[namespace]", "eq," + FALLBACK_NAMESPACE)
                 .queryParam("fields[kafkas]", "name")
                 .get())
@@ -218,7 +218,7 @@ class KafkaClustersAutoMarkingIT {
 
         whenRequesting(req -> req
                 .queryParam("filter[name]", "eq,marking-no-kind-no-namespace")
-                .queryParam("filter[type]", "eq,virtual")
+                .queryParam("filter[clusterType]", "eq,virtual")
                 .queryParam("fields[kafkas]", "name")
                 .get())
             .assertThat()

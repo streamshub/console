@@ -1,14 +1,11 @@
 package io.streamshub.console.api.model;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 
@@ -245,10 +242,10 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
         KafkaCluster cluster = PaginatedKubeResource.fromCursor(cursor, KafkaCluster::fromId);
 
         if (cluster != null) {
-            String clusterType = cursor.getJsonObject("attributes").getString(Fields.CLUSTER_TYPE, null);
+            JsonObject attr = cursor.getJsonObject("attributes");
 
-            if (clusterType != null) {
-                cluster.attributes.clusterType = clusterType;
+            if (attr.containsKey(Fields.CLUSTER_TYPE) && !attr.isNull(Fields.CLUSTER_TYPE)) {
+                cluster.attributes.clusterType = attr.getString(Fields.CLUSTER_TYPE);
             }
         }
 
@@ -256,20 +253,8 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
     }
 
     @Override
-    public String toCursor(List<String> sortFields) {
-        String id = getId();
-
-        JsonObjectBuilder cursor = Json.createObjectBuilder()
-                .add("id", id == null ? Json.createValue("") : Json.createValue(id));
-
-        JsonObjectBuilder attrBuilder = Json.createObjectBuilder();
-        PaginatedKubeResource.maybeAddAttribute(attrBuilder, sortFields, Fields.NAME, name());
-        PaginatedKubeResource.maybeAddAttribute(attrBuilder, sortFields, Fields.NAMESPACE, namespace());
-        PaginatedKubeResource.maybeAddAttribute(attrBuilder, sortFields, Fields.CREATION_TIMESTAMP, creationTimestamp());
+    public void addCursorAttributes(JsonObjectBuilder attrBuilder, List<String> sortFields) {
         PaginatedKubeResource.maybeAddAttribute(attrBuilder, sortFields, Fields.CLUSTER_TYPE, clusterType());
-        cursor.add("attributes", attrBuilder.build());
-
-        return Base64.getUrlEncoder().encodeToString(cursor.build().toString().getBytes(StandardCharsets.UTF_8));
     }
 
     @Override
