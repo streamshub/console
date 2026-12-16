@@ -26,14 +26,15 @@ import io.streamshub.console.support.Identifiers;
 
 @Schema(
     name = "ProxyFilter",
-    description = "An entry in a virtual cluster's filter chain. Restricted entries have a placeholder id and no attribute values.",
+    description = "An entry in a virtual cluster's filter chain. Restricted entries have a placeholder id and no attribute values. "
+            + "A filter referenced more than once by the virtual cluster appears once per reference, with the same id in each position.",
     properties = {
         @SchemaProperty(name = "type", enumeration = ProxyFilter.API_TYPE),
         @SchemaProperty(name = "meta", implementation = ProxyFilter.Meta.class)
     })
 public class ProxyFilter extends JsonApiResource<ProxyFilter.Attributes, None> {
 
-    public static final String API_TYPE = "filters";
+    public static final String API_TYPE = "kafkaProxyFilters";
     public static final String FIELDS_PARAM = "fields[" + API_TYPE + "]";
     public static final String RESTRICTED = "restricted";
     public static final String RESTRICTED_ID_PREFIX = "restricted-";

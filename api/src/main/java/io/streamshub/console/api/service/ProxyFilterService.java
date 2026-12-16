@@ -71,49 +71,60 @@ public class ProxyFilterService {
      * collected in list order whatever order the individual reads finish in.
      *
      * @param listMeta the document-level meta object, holding the user's privileges
-     * @return a future completed with the chain entries
+     * @return a future completed with the chain entries, or an exception when the
+     *         current cluster is not a virtual cluster
      */
     public CompletionStage<List<ProxyFilter>> listFilters(Map<String, Object> listMeta) {
-        VirtualKafkaCluster vkc = requireVirtualKafkaCluster();
-        permissionService.addPrivileges(listMeta, ResourceTypes.Kafka.FILTERS, null);
+        try {
+            VirtualKafkaCluster vkc = requireVirtualKafkaCluster();
+            permissionService.addPrivileges(listMeta, ResourceTypes.Kafka.FILTERS, null);
 
-        String namespace = vkc.getMetadata().getNamespace();
-        boolean manifestRequested = fieldFilter.isIncluded(ProxyFilter.FIELDS_PARAM, ProxyFilter.Fields.MANIFEST);
-        Executor executor = executorProvider.currentContextExecutor();
+            String namespace = vkc.getMetadata().getNamespace();
+            boolean manifestRequested = fieldFilter.isIncluded(ProxyFilter.FIELDS_PARAM, ProxyFilter.Fields.MANIFEST);
+            Executor executor = executorProvider.currentContextExecutor();
 
-        List<String> names = filterNames(vkc);
-        List<CompletableFuture<ProxyFilter>> entries = new ArrayList<>(names.size());
+            List<String> names = filterNames(vkc);
+            List<CompletableFuture<ProxyFilter>> entries = new ArrayList<>(names.size());
 
-        for (int i = 0; i < names.size(); i++) {
-            entries.add(entry(vkc, namespace, names.get(i), i, Privilege.LIST, manifestRequested, executor));
+            for (int i = 0; i < names.size(); i++) {
+                entries.add(entry(vkc, namespace, names.get(i), i, Privilege.LIST, manifestRequested, executor));
+            }
+
+            return CompletableFuture.allOf(entries.toArray(CompletableFuture[]::new))
+                    .thenApply(ignored -> entries.stream().map(CompletableFuture::join).toList());
+        } catch (NotFoundException e) {
+            return CompletableFuture.failedStage(e);
         }
-
-        return CompletableFuture.allOf(entries.toArray(CompletableFuture[]::new))
-                .thenApply(ignored -> entries.stream().map(CompletableFuture::join).toList());
     }
 
     /**
-     * Describe a single filter of the current request's virtual cluster.
+     * Describe a single filter of the current request's virtual cluster. A filter referenced
+     * more than once by the virtual cluster resolves to its first position in the chain.
      *
      * @param filterId the encoded filter identifier
      * @return a future completed with the filter entry, or an exception when the
-     *         current cluster is not a virtual cluster or does not reference the filter
+     *         current cluster is not a virtual cluster, does not reference the filter,
+     *         or the identifier is malformed
      */
     public CompletionStage<ProxyFilter> describeFilter(String filterId) {
-        String[] idParts = ProxyFilter.decodeId(filterId);
-        VirtualKafkaCluster vkc = requireVirtualKafkaCluster();
-        String namespace = vkc.getMetadata().getNamespace();
-        String name = idParts[1];
-        int position = filterNames(vkc).indexOf(name);
+        try {
+            String[] idParts = ProxyFilter.decodeId(filterId);
+            VirtualKafkaCluster vkc = requireVirtualKafkaCluster();
+            String namespace = vkc.getMetadata().getNamespace();
+            String name = idParts[1];
+            int position = filterNames(vkc).indexOf(name);
 
-        if (!namespace.equals(idParts[0]) || position < 0) {
-            throw new NotFoundException("No such filter");
+            if (!namespace.equals(idParts[0]) || position < 0) {
+                throw new NotFoundException("No such filter");
+            }
+
+            boolean manifestRequested = fieldFilter.isIncluded(ProxyFilter.FIELDS_PARAM, ProxyFilter.Fields.MANIFEST);
+
+            return entry(vkc, namespace, name, position, Privilege.GET, manifestRequested,
+                    executorProvider.currentContextExecutor());
+        } catch (NotFoundException e) {
+            return CompletableFuture.failedStage(e);
         }
-
-        boolean manifestRequested = fieldFilter.isIncluded(ProxyFilter.FIELDS_PARAM, ProxyFilter.Fields.MANIFEST);
-
-        return entry(vkc, namespace, name, position, Privilege.GET, manifestRequested,
-                executorProvider.currentContextExecutor());
     }
 
     /**
