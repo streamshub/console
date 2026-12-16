@@ -19,7 +19,8 @@ public class KroxyliciousCrdResourceManager extends CrdResourceManagerBase {
 
     private static final List<String> CRD_RESOURCES = List.of(
             "/META-INF/fabric8/kafkaproxies.kroxylicious.io-v1.yml",
-            "/META-INF/fabric8/virtualkafkaclusters.kroxylicious.io-v1.yml");
+            "/META-INF/fabric8/virtualkafkaclusters.kroxylicious.io-v1.yml",
+            "/META-INF/fabric8/kafkaprotocolfilters.kroxylicious.io-v1.yml");
 
     @Override
     public Map<String, String> start() {

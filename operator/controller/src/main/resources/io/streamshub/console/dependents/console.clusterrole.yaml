@@ -42,6 +42,14 @@ rules:
     resources:
       - kafkaproxies
       - virtualkafkaclusters
+  # API reads the KafkaProtocolFilter resources referenced by a virtual cluster, one `get` per filter when
+  # its filters are viewed. No list/watch: filter configuration can hold sensitive values and is not cached.
+  - verbs:
+      - get
+    apiGroups:
+      - kroxylicious.io
+    resources:
+      - kafkaprotocolfilters
   # API must list pods to obtain the Kafka version annotation set by Strimzi
   - verbs:
       - get

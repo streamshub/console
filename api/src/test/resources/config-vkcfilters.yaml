@@ -1,0 +1,22 @@
+kubernetes:
+  enabled: true
+
+kafka:
+  clusters:
+    - name: filters-vkc
+      namespace: filters-ns
+      id: filters-virtual-id
+      kind: virtualkafkaclusters.kroxylicious.io
+      properties:
+        bootstrap.servers: localhost:59994
+        request.timeout.ms: "2000"
+        default.api.timeout.ms: "2000"
+
+    - name: filters-plain
+      namespace: default
+      id: filters-plain-id
+      kind: kafkas.kafka.strimzi.io
+      properties:
+        bootstrap.servers: localhost:59995
+        request.timeout.ms: "2000"
+        default.api.timeout.ms: "2000"
