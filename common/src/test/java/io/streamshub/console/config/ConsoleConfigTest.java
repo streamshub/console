@@ -374,6 +374,25 @@ class ConsoleConfigTest {
     }
 
     @Test
+    void testFilterResourceTypesPassValidation() {
+        config.getKafka().getClusters().add(new KafkaClusterConfigBuilder()
+                .withName("kafka1")
+                .withNewSecurity()
+                    .addNewRole()
+                        .withName("role1")
+                        .addNewRule()
+                            .withResources(ResourceTypes.Kafka.FILTERS.value(), ResourceTypes.Kafka.FILTER_CONFIGS.value())
+                            .withPrivileges(Privilege.forValue("*"))
+                        .endRule()
+                    .endRole()
+                .endSecurity()
+            .build());
+
+        var violations = validator.validate(config);
+        assertTrue(violations.isEmpty(), () -> String.valueOf(violations));
+    }
+
+    @Test
     void testKnownResourceTypesFailValidation() {
         String unknownResource = "unknown";
 

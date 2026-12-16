@@ -149,6 +149,7 @@ spec:
                   - groups
                   - nodes/metrics
                   - rebalances
+                  - filters
                 privileges:
                   - GET
                   - LIST
@@ -164,6 +165,8 @@ spec:
                   - nodes
                   - nodes/configs
                   - nodes/metrics
+                  - filters
+                  - filters/configs
                 privileges:
                   - GET
                   - LIST
@@ -176,6 +179,27 @@ spec:
 
 NOTE: Use `groups` instead of the deprecated `consumerGroups` resource name.
 `consumerGroups` is still supported for existing configurations but will be removed in a future release.
+
+== Authorizing virtual cluster filters
+
+The filters of a Kroxylicious virtual cluster are protected by two Kafka-level resource types:
+
+* `filters` grants access to the virtual cluster's filter chain (`LIST`) and to a single filter (`GET`).
+* `filters/configs` additionally grants access to a filter's YAML.
+Without it, the filter's name and type are shown but its YAML is not.
+On its own, `filters/configs` grants nothing.
+
+`security.roles.rules.resourceNames` identifies a filter by its name (`metadata.name`), for example `acl-rules`.
+
+A filter the user can't access still appears in its position in the chain, as a restricted entry with no name or type, so that the chain's order and length stay visible.
+
+These resource types control which users may see filters.
+Separately, the console-server service account must be allowed to `get` `kafkaprotocolfilters` resources in Kubernetes; when that permission is missing, each filter is shown as an error in its position in the chain.
+See xref:ref-virtual-kafka-clusters-{context}[Adding virtual Kafka clusters].
+
+NOTE: Authorization is default-deny when any role is defined.
+After upgrading, users don't see any filters until a role grants `filters`.
+A rule with `resources: ["*"]` does not grant `filters` or `filters/configs`.
 
 == Authorizing Kafka proxies
 

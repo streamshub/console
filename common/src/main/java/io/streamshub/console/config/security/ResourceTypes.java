@@ -73,6 +73,9 @@ public class ResourceTypes {
     }
 
     public enum Kafka implements ResourceType<Kafka> {
+        FILTERS("filters"),
+        FILTER_CONFIGS("filters/configs"),
+        //
         GROUPS("groups") {
             @Override
             public boolean includes(String value) {

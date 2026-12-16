@@ -24,6 +24,7 @@ import org.jboss.logging.Logger;
 import io.streamshub.console.api.ClientFactory;
 import io.streamshub.console.api.model.Group;
 import io.streamshub.console.api.model.kafkaproxy.Proxy;
+import io.streamshub.console.api.model.kafkaproxy.ProxyFilter;
 import io.streamshub.console.api.service.TopicDescribeService;
 import io.streamshub.console.api.support.KafkaContext;
 import io.streamshub.console.config.security.ResourceTypes;
@@ -165,6 +166,9 @@ public class AuthorizationInterceptor {
             } else {
                 if (s == 2) {
                     switch (ResourceTypes.forValue(segment, Kafka.class)) {
+                        case FILTERS:
+                            converter = ProxyFilter::nameFromId;
+                            break;
                         case GROUPS:
                             converter = Group::decodeGroupId;
                             break;

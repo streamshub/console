@@ -278,6 +278,15 @@ rules:
       - kafkaproxies
       - virtualkafkaclusters
 
+  # Granted to Console instances to read the filters referenced by a virtual cluster (get only).
+  # The operator must hold this permission itself in order to grant it (RBAC escalation prevention).
+  - verbs:
+      - get
+    apiGroups:
+      - kroxylicious.io
+    resources:
+      - kafkaprotocolfilters
+
   # Granted to console API for listing pods to obtain the Kafka version annotation set by Strimzi
   - verbs:
       - get
