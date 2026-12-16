@@ -25,14 +25,14 @@ export function KroxyliciousClusterLabel({
   }
 
   return (
-    <Tooltip content={t('KroxyliciousCluster.tooltip')}>
+    <Tooltip content={t('kroxyliciousCluster.tooltip')}>
       <Label
         isCompact
         color="blue"
         icon={<InfoCircleIcon />}
         className="pf-v6-u-ml-sm"
       >
-        {t('KroxyliciousCluster.label')}
+        {t('kroxyliciousCluster.label')}
       </Label>
     </Tooltip>
   );
