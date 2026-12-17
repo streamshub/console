@@ -402,4 +402,42 @@ class KroxyliciousResourceServiceTest {
 
         verify(logger, never()).errorf(any(Throwable.class), anyString(), any());
     }
+
+    @Test
+    void testVirtualKafkaClusterProblemUnavailableWithoutInformer() {
+        service.virtualKafkaClusterInformer = Holder.empty();
+
+        assertEquals(KroxyliciousResourceService.VirtualKafkaClusterProblem.UNAVAILABLE,
+                service.virtualKafkaClusterProblem());
+    }
+
+    @Test
+    void testVirtualKafkaClusterProblemNotReadableWhenInformerNeverSynced() {
+        service.virtualKafkaClusterInformer = Holder.of(vkcInformer);
+        when(vkcInformer.hasSynced()).thenReturn(false);
+        when(vkcInformer.isRunning()).thenReturn(true);
+
+        assertEquals(KroxyliciousResourceService.VirtualKafkaClusterProblem.NOT_READABLE,
+                service.virtualKafkaClusterProblem());
+    }
+
+    @Test
+    void testVirtualKafkaClusterProblemNotReadableWhenInformerStopped() {
+        service.virtualKafkaClusterInformer = Holder.of(vkcInformer);
+        when(vkcInformer.hasSynced()).thenReturn(true);
+        when(vkcInformer.isRunning()).thenReturn(false);
+
+        assertEquals(KroxyliciousResourceService.VirtualKafkaClusterProblem.NOT_READABLE,
+                service.virtualKafkaClusterProblem());
+    }
+
+    @Test
+    void testVirtualKafkaClusterProblemNotFoundWhenSyncedAndRunning() {
+        service.virtualKafkaClusterInformer = Holder.of(vkcInformer);
+        when(vkcInformer.hasSynced()).thenReturn(true);
+        when(vkcInformer.isRunning()).thenReturn(true);
+
+        assertEquals(KroxyliciousResourceService.VirtualKafkaClusterProblem.NOT_FOUND,
+                service.virtualKafkaClusterProblem());
+    }
 }

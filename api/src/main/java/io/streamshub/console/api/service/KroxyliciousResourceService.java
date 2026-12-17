@@ -245,6 +245,37 @@ public class KroxyliciousResourceService {
                 .orElseGet(Optional::empty);
     }
 
+    /**
+     * Why no VirtualKafkaCluster can be read for a virtual cluster.
+     */
+    public enum VirtualKafkaClusterProblem {
+        /** There is no informer: the Kubernetes integration is disabled, or the Kroxylicious API was not served when the console started. */
+        UNAVAILABLE,
+        /** The informer has never synced (for example, the console lacks permission to list and watch the resources), or it has stopped. */
+        NOT_READABLE,
+        /** The informer is synced and running, and no VirtualKafkaCluster matches the cluster's configuration. */
+        NOT_FOUND
+    }
+
+    /**
+     * Explains an empty result from {@link #resolveVirtualKafkaCluster(KafkaContext)} for a
+     * virtual cluster. Informer health is checked before "not found", so that a permission
+     * problem is not reported as a wrong name.
+     */
+    public VirtualKafkaClusterProblem virtualKafkaClusterProblem() {
+        if (!virtualKafkaClusterInformer.isPresent()) {
+            return VirtualKafkaClusterProblem.UNAVAILABLE;
+        }
+
+        SharedIndexInformer<VirtualKafkaCluster> informer = virtualKafkaClusterInformer.get();
+
+        if (!informer.hasSynced() || !informer.isRunning()) {
+            return VirtualKafkaClusterProblem.NOT_READABLE;
+        }
+
+        return VirtualKafkaClusterProblem.NOT_FOUND;
+    }
+
     private Optional<VirtualKafkaCluster> resolveByBootstrapAddress(
             SharedIndexInformer<VirtualKafkaCluster> informer,
             KafkaClusterConfig config,

@@ -65,6 +65,8 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
         public static final String NODES = "nodes";
         public static final String AUTHORIZED_OPERATIONS = "authorizedOperations";
         public static final String LISTENERS = "listeners";
+        public static final String GATEWAYS = "gateways";
+        public static final String TARGET_CLUSTERS = "targetClusters";
         public static final String METRICS = "metrics";
         public static final String KAFKA_VERSION = "kafkaVersion";
         public static final String STATUS = "status";
@@ -102,6 +104,8 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
                 + NODES + ", "
                 + AUTHORIZED_OPERATIONS + ", "
                 + LISTENERS + ", "
+                + GATEWAYS + ", "
+                + TARGET_CLUSTERS + ", "
                 + KAFKA_VERSION + ", "
                 + STATUS + ", "
                 + CONDITIONS + ", "
@@ -170,12 +174,38 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
         List<KafkaListener> listeners; // Strimzi Kafka CR only
 
         @JsonProperty
+        @Schema(nullable = true, description = """
+                    The addresses clients connect to: the Kroxylicious ingresses reported in the \
+                    VirtualKafkaCluster's status. Virtual clusters only. An empty list means the proxy \
+                    has not reported them yet.
+                    """)
+        List<Gateway> gateways; // VirtualKafkaCluster only
+
+        @JsonProperty
+        @Schema(nullable = true, description = """
+                    The Kafka clusters behind this virtual cluster, one entry for each Kroxylicious \
+                    KafkaService the VirtualKafkaCluster targets. Virtual clusters only.
+                    """)
+        List<TargetCluster> targetClusters; // VirtualKafkaCluster only
+
+        @JsonProperty
         String kafkaVersion;
 
         @JsonProperty
+        @Schema(nullable = true, description = """
+                    Ready or NotReady. For a Strimzi cluster, from the Kafka resource's conditions. For a \
+                    virtual cluster, Ready when its VirtualKafkaCluster's Accepted and ResolvedRefs conditions \
+                    are both True and its KafkaProxy has at least one ready replica. Empty when there is no \
+                    resource to read.
+                    """)
         String status;
 
         @JsonProperty
+        @Schema(nullable = true, description = """
+                    For a Strimzi cluster, the Kafka resource's conditions. For a virtual cluster, its \
+                    VirtualKafkaCluster's conditions, unchanged; when the VirtualKafkaCluster can't be read, \
+                    one condition of type VirtualKafkaClusterResolved with status False, whose reason says why.
+                    """)
         List<Condition> conditions;
 
         @JsonProperty
@@ -273,6 +303,22 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
 
     public void listeners(List<KafkaListener> listeners) {
         attributes.listeners = listeners;
+    }
+
+    public List<Gateway> gateways() {
+        return attributes.gateways;
+    }
+
+    public void gateways(List<Gateway> gateways) {
+        attributes.gateways = gateways;
+    }
+
+    public List<TargetCluster> targetClusters() {
+        return attributes.targetClusters;
+    }
+
+    public void targetClusters(List<TargetCluster> targetClusters) {
+        attributes.targetClusters = targetClusters;
     }
 
     public String kafkaVersion() {

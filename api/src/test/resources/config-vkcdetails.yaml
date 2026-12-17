@@ -1,0 +1,41 @@
+kubernetes:
+  enabled: true
+
+# vcdetails-ns is in the scan scope so that vc-marked stays marked virtual
+# if marking is limited to the autodiscovery namespaces
+autodiscovery:
+  namespaces:
+    - vcdetails-ns
+
+kafka:
+  clusters:
+    # No kind: marked virtual through its VirtualKafkaCluster, which has the same name and namespace
+    - name: vc-marked
+      namespace: vcdetails-ns
+      id: vc-marked-id
+      properties:
+        bootstrap.servers: ${console.test.external-bootstrap}
+
+    # Explicit kind, in a namespace outside the autodiscovery namespaces
+    - name: vc-explicit
+      namespace: vcdetails-other
+      id: vc-explicit-id
+      kind: virtualkafkaclusters.kroxylicious.io
+      properties:
+        bootstrap.servers: ${console.test.external-bootstrap}
+
+    # Explicit kind; no VirtualKafkaCluster is ever created for it
+    - name: vc-missing
+      namespace: vcdetails-ns
+      id: vc-missing-id
+      kind: virtualkafkaclusters.kroxylicious.io
+      properties:
+        bootstrap.servers: ${console.test.external-bootstrap}
+
+    # A target, backed by the Strimzi Kafka target-kafka that the tests create
+    - name: target-kafka
+      namespace: vcdetails-ns
+      id: target-kafka-id
+      kind: kafkas.kafka.strimzi.io
+      properties:
+        bootstrap.servers: ${console.test.external-bootstrap}

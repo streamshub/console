@@ -64,6 +64,7 @@ import io.strimzi.api.kafka.model.kafka.listener.GenericKafkaListenerConfigurati
 import io.strimzi.api.kafka.model.kafka.listener.KafkaListenerAuthenticationCustom;
 import io.strimzi.api.kafka.model.kafka.listener.KafkaListenerType;
 import io.strimzi.api.kafka.model.kafka.listener.ListenerStatus;
+import io.kroxylicious.kubernetes.api.v1alpha1.VirtualKafkaCluster;
 
 import static io.streamshub.console.api.BlockingSupplier.get;
 
@@ -100,6 +101,9 @@ public class KafkaClusterService {
     KroxyliciousResourceService kroxyliciousResourceService;
 
     @Inject
+    VirtualKafkaClusterService virtualKafkaClusterService;
+
+    @Inject
     ConsoleConfig consoleConfig;
 
     @Inject
@@ -134,6 +138,10 @@ public class KafkaClusterService {
                 .filter(includeAll.or(KafkaCluster::isConfigured))
                 .toList();
 
+        // Resolve each configured cluster's VirtualKafkaCluster once and start the KafkaProxy
+        // reads for all of them together
+        VirtualKafkaClusterService.Reads virtualReads = virtualKafkaClusterService.startReads(kafkaContexts.values());
+
         Map<String, KafkaCluster> configuredClusters = kafkaContexts
                 .entrySet()
                 .stream()
@@ -144,9 +152,9 @@ public class KafkaClusterService {
                     return kafkaResources.stream()
                         .filter(k -> Objects.equals(k.name(), config.getName()))
                         .filter(k -> Objects.equals(k.namespace(), config.getNamespace()))
-                        .map(k -> addKafkaContextData(k, ctx.getValue()))
+                        .map(k -> addKafkaContextData(k, ctx.getValue(), virtualReads))
                         .findFirst()
-                        .orElseGet(() -> addKafkaContextData(KafkaCluster.fromId(id), ctx.getValue()));
+                        .orElseGet(() -> addKafkaContextData(KafkaCluster.fromId(id), ctx.getValue(), virtualReads));
                 })
                 .collect(Collectors.toMap(KafkaCluster::getId, Function.identity()));
 
@@ -170,6 +178,7 @@ public class KafkaClusterService {
     }
 
     public CompletionStage<KafkaCluster> describeCluster(List<String> fields, Integer durationMinutes) {
+        VirtualKafkaClusterService.Reads virtualReads = virtualKafkaClusterService.startReads(List.of(kafkaContext));
         Admin adminClient = kafkaContext.admin();
         DescribeClusterOptions options = new DescribeClusterOptions()
                 .includeAuthorizedOperations(fields.contains(KafkaCluster.Fields.AUTHORIZED_OPERATIONS));
@@ -186,8 +195,10 @@ public class KafkaClusterService {
             .thenComposeAsync(
                     cluster -> addNodes(cluster, clusterResult, quorumResult),
                     executorProvider.currentContextExecutor())
-            .thenApplyAsync(this::addKafkaContextData, executorProvider.currentContextExecutor())
+            .thenApplyAsync(cluster -> addKafkaContextData(cluster, kafkaContext, virtualReads),
+                    executorProvider.currentContextExecutor())
             .thenApply(this::addKafkaResourceData)
+            .thenCompose(cluster -> addTargetClusters(cluster, fields, virtualReads))
             .thenCompose(cluster -> addMetrics(cluster, fields, durationMinutes))
             .thenApply(this::setManaged)
             .thenApplyAsync(
@@ -252,27 +263,33 @@ public class KafkaClusterService {
         return cluster;
     }
 
-    KafkaCluster addKafkaContextData(KafkaCluster cluster, KafkaContext kafkaContext) {
+    KafkaCluster addKafkaContextData(KafkaCluster cluster, KafkaContext kafkaContext,
+            VirtualKafkaClusterService.Reads virtualReads) {
+
         var config = kafkaContext.clusterConfig();
         cluster.setConfigured(true);
         cluster.name(config.getName());
         cluster.namespace(config.getNamespace());
         cluster.kind(config.getKind());
 
-        // If kind isn't set - compares it's configured bootstrap with those from real VKC fetched by informer
-        // If one address matches, its kind is set to virtualkafkaclusters.kroxylicious.io
-        if (config.getKind() == null) {
-            kroxyliciousResourceService.resolveVirtualKafkaCluster(kafkaContext)
-                    .ifPresent(vkc -> {
-                        cluster.kind(ClusterKind.KROXYLICIOUS_VIRTUAL_KAFKA_CLUSTER);
+        Optional<VirtualKafkaCluster> vkc = virtualReads.vkc(kafkaContext);
 
-                        // Namespace fallback: use the VirtualKafkaCluster's namespace when
-                        // none is configured, so the displayed namespace and the filter agree
-                        if (config.getNamespace() == null) {
-                            cluster.namespace(vkc.getMetadata().getNamespace());
-                            cluster.setNamespaceDerived(true);
-                        }
-                    });
+        // A cluster with no configured kind is marked virtual when a VirtualKafkaCluster is resolved for it
+        if (config.getKind() == null) {
+            vkc.ifPresent(resolved -> {
+                cluster.kind(ClusterKind.KROXYLICIOUS_VIRTUAL_KAFKA_CLUSTER);
+
+                // Namespace fallback: use the VirtualKafkaCluster's namespace when
+                // none is configured, so the displayed namespace and the filter agree
+                if (config.getNamespace() == null) {
+                    cluster.namespace(resolved.getMetadata().getNamespace());
+                    cluster.setNamespaceDerived(true);
+                }
+            });
+        }
+
+        if (ClusterKind.KROXYLICIOUS_VIRTUAL_KAFKA_CLUSTER == cluster.kind()) {
+            virtualKafkaClusterService.addVirtualClusterData(cluster, vkc, virtualReads);
         }
 
         if (config.getId() != null) {
@@ -331,10 +348,6 @@ public class KafkaClusterService {
         }
     }
 
-    KafkaCluster addKafkaContextData(KafkaCluster cluster) {
-        return addKafkaContextData(cluster, kafkaContext);
-    }
-
     void addAuthenticationMethod(KafkaCluster cluster, KafkaContext kafkaContext) {
         switch (kafkaContext.saslMechanism(Admin.class)) {
             case KafkaConfigs.MECHANISM_OAUTHBEARER:
@@ -354,6 +367,23 @@ public class KafkaClusterService {
     KafkaCluster addKafkaResourceData(KafkaCluster cluster) {
         findCluster(cluster).ifPresent(kafka -> setKafkaClusterProperties(cluster, kafka));
         return cluster;
+    }
+
+    CompletionStage<KafkaCluster> addTargetClusters(KafkaCluster cluster, List<String> fields,
+            VirtualKafkaClusterService.Reads virtualReads) {
+
+        if (!fields.contains(KafkaCluster.Fields.TARGET_CLUSTERS)
+                || ClusterKind.KROXYLICIOUS_VIRTUAL_KAFKA_CLUSTER != cluster.kind()) {
+            return CompletableFuture.completedStage(cluster);
+        }
+
+        return virtualReads.vkc(kafkaContext)
+                .map(vkc -> virtualKafkaClusterService.targetClusters(vkc, virtualReads)
+                        .thenApply(targets -> {
+                            cluster.targetClusters(targets);
+                            return cluster;
+                        }))
+                .orElseGet(() -> CompletableFuture.completedStage(cluster));
     }
 
     void setKafkaClusterProperties(KafkaCluster cluster, Kafka kafka) {

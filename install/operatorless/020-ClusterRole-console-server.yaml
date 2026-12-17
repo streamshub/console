@@ -45,6 +45,14 @@ rules:
       - kroxylicious.io
     resources:
       - kafkaprotocolfilters
+  # API reads the KafkaService targeted by a virtual cluster, one `get` when the virtual cluster is viewed.
+  # No list/watch: the service is read on demand and not cached.
+  - verbs:
+      - get
+    apiGroups:
+      - kroxylicious.io
+    resources:
+      - kafkaservices
   # API must list pods to obtain the Kafka version annotation set by Strimzi
   - verbs:
       - get

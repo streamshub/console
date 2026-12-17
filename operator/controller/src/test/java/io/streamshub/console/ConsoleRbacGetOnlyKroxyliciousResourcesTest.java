@@ -6,7 +6,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.fabric8.kubernetes.api.model.HasMetadata;
 import io.fabric8.kubernetes.api.model.KubernetesResource;
@@ -20,25 +21,27 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Checks every ClusterRole that grants the console server access to
- * {@code kafkaprotocolfilters}: exactly one rule grants it, and that rule grants
- * only {@code get}. The filters API reads filters one at a time when they are
- * viewed; {@code list} and {@code watch} are deliberately not granted, because
- * filter configuration can hold sensitive values and is not cached.
+ * {@code kafkaprotocolfilters} and {@code kafkaservices}: exactly one rule
+ * grants each, and that rule grants only {@code get}. The filters API reads
+ * filters one at a time when they are viewed; {@code list} and {@code watch}
+ * are deliberately not granted, because filter configuration can hold
+ * sensitive values and is not cached. The virtual cluster API likewise reads
+ * the KafkaService a VirtualKafkaCluster targets only when the virtual
+ * cluster is viewed, and does not cache it.
  */
-class ConsoleRbacKafkaProtocolFilterTest {
+class ConsoleRbacGetOnlyKroxyliciousResourcesTest {
 
-    static final String FILTER_RESOURCE = "kafkaprotocolfilters";
-
-    @Test
-    void consoleServerRolesGrantGetOnlyOnKafkaProtocolFilters() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = { "kafkaprotocolfilters", "kafkaservices" })
+    void consoleServerRolesGrantGetOnly(String resource) throws Exception {
         assertGetOnlyRole(loadRole(getClass().getResourceAsStream(
-                "/io/streamshub/console/dependents/console.clusterrole.yaml")));
+                "/io/streamshub/console/dependents/console.clusterrole.yaml")), resource);
 
         assertGetOnlyRole(findRole(Path.of("src/main/kubernetes/kubernetes.yml"),
-                "streamshub-consolereconciler-additional-cluster-role"));
+                "streamshub-consolereconciler-additional-cluster-role"), resource);
 
         assertGetOnlyRole(loadRole(Files.newInputStream(
-                Path.of("../../install/operatorless/020-ClusterRole-console-server.yaml"))));
+                Path.of("../../install/operatorless/020-ClusterRole-console-server.yaml"))), resource);
     }
 
     private ClusterRole loadRole(InputStream stream) {
@@ -76,18 +79,18 @@ class ConsoleRbacKafkaProtocolFilterTest {
         throw new AssertionError("Unexpected document structure in " + file);
     }
 
-    private void assertGetOnlyRole(ClusterRole role) {
-        List<PolicyRule> filterRules = role.getRules().stream()
+    private void assertGetOnlyRole(ClusterRole role, String resource) {
+        List<PolicyRule> resourceRules = role.getRules().stream()
                 .filter(rule -> rule.getResources() != null
-                        && rule.getResources().contains(FILTER_RESOURCE))
+                        && rule.getResources().contains(resource))
                 .toList();
 
-        assertEquals(1, filterRules.size(), () -> "Expected exactly one rule granting " + FILTER_RESOURCE
+        assertEquals(1, resourceRules.size(), () -> "Expected exactly one rule granting " + resource
                 + " in " + role.getMetadata().getName());
 
-        PolicyRule rule = filterRules.get(0);
+        PolicyRule rule = resourceRules.get(0);
         assertThat(rule.getApiGroups(), contains("kroxylicious.io"));
-        assertThat(rule.getResources(), contains(FILTER_RESOURCE));
+        assertThat(rule.getResources(), contains(resource));
         assertThat(rule.getVerbs(), contains("get"));
     }
 }
