@@ -106,6 +106,7 @@ export interface KafkaCluster extends Resource {
     cruiseControlEnabled?: boolean;
     listeners?: KafkaClusterListener[];
     conditions?: KafkaClusterCondition[];
+    gateways?: VirtualClusterGateway[] | null;
   };
   meta?: AbstractMeta & MetaWithPrivileges & {
     authentication?: {
@@ -869,4 +870,31 @@ export interface KafkaProxy extends Resource {
     manifest?: string;
   };
   meta?: AbstractMeta & MetaWithPrivileges;
+}
+
+export interface ProxyResourceQuantities {
+  cpu?: string | null;
+  memory?: string | null;
+}
+
+export interface ProxyResources {
+  limits?: ProxyResourceQuantities | null;
+  requests?: ProxyResourceQuantities | null;
+}
+
+export interface ProxyVirtualCluster {
+  name: string;
+  ready?: boolean | null;
+}
+
+export interface VirtualClusterGateway {
+  name: string;
+  bootstrapServers?: string | null;
+  tls?: boolean | null; // null/undefined = unknown
+}
+
+export interface ProxyFilter {
+  name: string;
+  type: string;
+  manifest?: string;
 }

@@ -47,6 +47,7 @@ import { hasPrivilege } from '@/utils/privileges';
 import { ReconciliationModal } from './ReconciliationModal';
 import { ErrorsAndWarnings } from './ErrorsAndWarnings';
 import { formatDistanceToNow } from 'date-fns';
+import { isVirtualCluster } from '@/utils/virtualCluster';
 
 export interface ClusterCardProps {
   cluster: KafkaCluster | undefined;
@@ -54,6 +55,7 @@ export interface ClusterCardProps {
   brokersOnline: number;
   brokersTotal: number;
   isLoading: boolean;
+  targetCluster?: { id: string; name: string };
 }
 
 const OUIA_ID = 'cluster-card';
@@ -64,6 +66,7 @@ export function ClusterCard({
   brokersOnline,
   brokersTotal,
   isLoading,
+  targetCluster
 }: ClusterCardProps) {
   const { t } = useTranslation();
   const [isModalOpen, setIsModalOpen] = React.useState(false);
@@ -71,6 +74,8 @@ export function ClusterCard({
   const status =
     cluster?.attributes.status ??
     (brokersOnline === brokersTotal ? 'Ready' : 'Not Available');
+
+  const isVirtual = cluster ? isVirtualCluster(cluster) : false;
 
   const isManaged = cluster?.meta?.managed;
   const isReconciliationPaused = cluster?.meta?.reconciliationPaused ?? false;
@@ -121,7 +126,9 @@ export function ClusterCard({
         >
           <FlexItem>
             <Title headingLevel="h2">
-              {t('ClusterCard.Kafka_cluster_details')}
+               {isVirtual
+                ? t('ClusterCard.virtual_cluster_details')
+                : t('ClusterCard.Kafka_cluster_details')}
             </Title>
           </FlexItem>
           {isManaged && canUpdate && (
@@ -197,7 +204,26 @@ export function ClusterCard({
               flex={{ default: 'flex_1' }}
               style={{ minWidth: '200px', textAlign: 'center' }}
             >
-              <Grid>
+              {isVirtual ? (
+                <div>
+                  <div className="pf-v6-u-font-size-xl">
+                    {isLoading ? (
+                      <Skeleton />
+                    ) : targetCluster ? (
+                      <Link to={`/kafka/${targetCluster.id}`}>
+                        {targetCluster.name}
+                      </Link>
+                    ) : (
+                      t('ClustersTable.not_available')
+                    )}
+                  </div>
+                  <Content>
+                    <Content component="small">
+                      {t('ClusterCard.targetCluster')}
+                    </Content>
+                  </Content>
+                </div>
+              ) : (<Grid>
                 {/* Online Brokers */}
                 <GridItem span={12} xl={4}>
                   <Link
@@ -281,7 +307,7 @@ export function ClusterCard({
                     </Content>
                   </Content>
                 </GridItem>
-              </Grid>
+              </Grid>)}
             </Flex>
           </Flex>
 

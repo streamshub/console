@@ -1,18 +1,36 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { AppLayoutProvider } from '@/components/app/AppLayoutProvider';
 import { KafkaClusterSidebar } from './KafkaClusterSidebar';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // Renders the sidebar at a given URL so the matching item is highlighted
-const withRoute = (path: string) => (Story: React.ComponentType) =>
-  (
-    <MemoryRouter initialEntries={[path]}>
-      <AppLayoutProvider>
-        <Story />
-      </AppLayoutProvider>
-    </MemoryRouter>
-  );
+const withRoute = (path: string) => (Story: React.ComponentType) => {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
 
+  return (
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route
+            path="/kafka/:kafkaId/*"
+            element={
+              <AppLayoutProvider>
+                <Story />
+              </AppLayoutProvider>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
 const meta = {
   component: KafkaClusterSidebar,
 } satisfies Meta<typeof KafkaClusterSidebar>;

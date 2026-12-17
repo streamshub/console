@@ -3,10 +3,12 @@
  * Provides navigation for individual Kafka cluster pages
  */
 
-import { Nav, NavItem, NavList, PageSidebar, PageSidebarBody } from '@patternfly/react-core';
+import { Content, Flex, FlexItem, Label, Nav, NavItem, NavList, PageSidebar, PageSidebarBody, Truncate } from '@patternfly/react-core';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useParams, useLocation } from 'react-router';
 import { useAppLayout } from '@/components/app/AppLayoutProvider';
+import { useKafkaCluster } from '@/api/hooks/useKafkaClusters';
+import { CLUSTER_TYPE_COLOR, isVirtualCluster } from '@/utils/virtualCluster';
 
 interface NavItemConfig {
   id: string;
@@ -20,6 +22,13 @@ export function KafkaClusterSidebar() {
   const { sidebarExpanded } = useAppLayout();
   const location = useLocation();
 
+  const { data } = useKafkaCluster(kafkaId, {
+    fields:
+      'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions,gateways',
+  });
+  const kafkaCluster = data?.data;
+  const isVirtual = kafkaCluster ? isVirtualCluster(kafkaCluster) : false;
+
   const navItems: NavItemConfig[] = [
     {
       id: 'overview',
@@ -31,21 +40,34 @@ export function KafkaClusterSidebar() {
       label: t('kafka.topics'),
       path: `/kafka/${kafkaId}/topics`,
     },
+    ...(isVirtual
+      ? [
+          {
+            id: 'filters',
+            label: t('kafka.filters'),
+            path: `/kafka/${kafkaId}/filters`,
+          },
+        ]
+      : []),
     {
       id: 'nodes',
       label: t('kafka.nodes'),
       path: `/kafka/${kafkaId}/nodes`,
     },
-    {
-      id: 'connect',
-      label: t('kafka.connect.title'),
-      path: `/kafka/${kafkaId}/connect`,
-    },
-    {
-      id: 'users',
-      label: t('kafka.users'),
-      path: `/kafka/${kafkaId}/users`,
-    },
+    ...(isVirtual
+      ? []
+      : [
+          {
+            id: 'connect',
+            label: t('kafka.connect.title'),
+            path: `/kafka/${kafkaId}/connect`,
+          },
+          {
+            id: 'users',
+            label: t('kafka.users'),
+            path: `/kafka/${kafkaId}/users`,
+          },
+        ]),
     {
       id: 'groups',
       label: t('kafka.groups'),
@@ -72,7 +94,27 @@ export function KafkaClusterSidebar() {
 
   return (
     <PageSidebar isSidebarOpen={sidebarExpanded}>
-      <PageSidebarBody>{navigation}</PageSidebarBody>
+        <PageSidebarBody>
+          <Flex
+            direction={{ default: 'column' }}
+            flexWrap={{ default: 'nowrap' }}
+            spaceItems={{ default: 'spaceItemsSm' }}
+          >
+            <FlexItem style={{ minWidth: 0 }}>
+              <Content component="h2">
+                <Truncate content={kafkaCluster?.attributes.name ?? kafkaId ?? ''} />
+              </Content>
+            </FlexItem>
+            {isVirtual && (
+              <FlexItem>
+                <Label color={CLUSTER_TYPE_COLOR.virtual} isCompact>
+                  {t('kafka.virtualCluster')}
+                </Label>
+              </FlexItem>
+            )}
+          </Flex>
+          {navigation}
+        </PageSidebarBody>
     </PageSidebar>
   );
 }

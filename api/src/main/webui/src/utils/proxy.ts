@@ -21,3 +21,10 @@ export function matchProxyForCluster(
       p.attributes.virtualClusters?.some((vc) => vc.name === cluster.attributes.name),
   );
 }
+
+/** Maps a filter type to the suffix of its `filters.type.*` / `filters.descriptions.*` i18n keys. */
+export const FILTER_TYPE_KEYS: Record<string, string> = {
+  RecordValidation: 'recordValidation',
+  OauthBearerValidation: 'oauthBearerValidation',
+  RecordEncryption: 'recordEncryption',
+};

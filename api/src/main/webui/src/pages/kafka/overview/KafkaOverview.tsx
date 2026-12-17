@@ -31,7 +31,14 @@ import { ClusterChartsCard } from '@/components/kafka/overview/ClusterChartsCard
 import { RecentTopicsCard } from '@/components/kafka/overview/RecentTopicsCard';
 import { TopicsPartitionsCard } from '@/components/kafka/overview/TopicsPartitionsCard';
 import { TopicChartsCard } from '@/components/kafka/overview/TopicChartsCard';
+import { UpstreamKafkaDetailsCard } from '@/components/kafka/overview/UpstreamKafkaDetailsCard';
+import { FilterCard } from '@/components/kafka/overview/FilterCard';
 import { ClusterConnectionProvider } from '@/components/kafka/overview/ClusterConnectionProvider';
+import {
+  useTargetCluster,
+  useVirtualClusterFilters,
+} from '@/api/hooks/useVirtualCluster';
+import { isVirtualCluster as checkIsVirtualCluster } from '@/utils/virtualCluster';
 import { ClusterConnectionDrawer } from '@/components/kafka/overview/ClusterConnectionDrawer';
 import { useOpenClusterConnectionPanel } from '@/components/kafka/overview/ClusterConnectionContext';
 import type { Node, Topic, TopicListMeta } from '@/api/types';
@@ -48,10 +55,12 @@ function KafkaOverviewContent() {
     kafkaId,
     {
       fields:
-        'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions',
+        'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions,gateways',
     }
   );
   const cluster = clusterData?.data;
+
+  const isVirtualCluster = cluster ? checkIsVirtualCluster(cluster) : false;
 
   // Fetch topics summary for partition counts
   const { data: topicsSummaryData, isLoading: topicsSummaryLoading } =
@@ -128,10 +137,43 @@ function KafkaOverviewContent() {
     (topicsMeta?.summary?.statuses?.PartiallyOffline ?? 0);
   const offline = topicsMeta?.summary?.statuses?.Offline ?? 0;
 
-  // Check if metrics are available (virtual clusters don't have metrics)
-  const isVirtualCluster =
-    cluster?.meta?.kind === 'virtualkafkaclusters.kroxylicious.io';
+  // Virtual clusters don't report broker metrics.
   const metricsAvailable = !isVirtualCluster;
+
+  // Data for the virtual-cluster-only overview cards.
+  const targetCluster = useTargetCluster(cluster);
+  const { data: filtersData, isLoading: filtersLoading } =
+    useVirtualClusterFilters(isVirtualCluster ? kafkaId : undefined);
+  const filters = filtersData?.data ?? [];
+
+  // Broker and group counts for the upstream (target) Kafka cluster.
+  const { data: targetNodesData, isLoading: targetNodesLoading } = useNodes(
+    targetCluster?.id,
+    { fields: 'roles,broker', page: { size: 100 } }
+  );
+  const { data: targetGroupsData, isLoading: targetGroupsLoading } = useGroups(
+    targetCluster?.id,
+    { fields: 'groupId', page: { size: 1 } }
+  );
+  const targetBrokersTotal = useMemo(
+    () =>
+      targetNodesData?.data?.filter((node: Node) =>
+        node.attributes.roles?.includes('broker')
+      ).length ?? 0,
+    [targetNodesData?.data]
+  );
+  const targetBrokersOnline = useMemo(
+    () =>
+      targetNodesData?.data?.filter(
+        (node: Node) =>
+          node.attributes.roles?.includes('broker') &&
+          node.attributes.broker?.status === 'Running'
+      ).length ?? targetBrokersTotal,
+    [targetNodesData?.data, targetBrokersTotal]
+  );
+  const targetGroupsCount = targetGroupsData?.meta?.page?.total;
+  const targetLoading =
+    targetNodesLoading || targetGroupsLoading;
 
   // Prepare nodes list for charts
   const nodes = useMemo(
@@ -191,7 +233,28 @@ function KafkaOverviewContent() {
             brokersOnline={brokersOnline}
             brokersTotal={brokersTotal}
             isLoading={isLoading}
+            targetCluster={
+              targetCluster
+                ? { id: targetCluster.id, name: targetCluster.attributes.name }
+                : undefined
+            }
           />
+        }
+        upstreamKafkaDetailsCard={
+          isVirtualCluster ? (
+            <UpstreamKafkaDetailsCard
+              cluster={targetCluster}
+              groupsCount={targetGroupsCount}
+              brokersOnline={targetBrokersOnline}
+              brokersTotal={targetBrokersTotal}
+              isLoading={isLoading || targetLoading}
+            />
+          ) : undefined
+        }
+        filterCard={
+          isVirtualCluster ? (
+            <FilterCard filters={filters} isLoading={filtersLoading} />
+          ) : undefined
         }
         clusterChartsCard={
           <ClusterChartsCard
