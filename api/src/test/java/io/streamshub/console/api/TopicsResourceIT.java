@@ -1422,6 +1422,16 @@ class TopicsResourceIT {
     }
 
     @Test
+    void testDescribeTopicWithInvalidTopicId() {
+        whenRequesting(req -> req.get("{topicId}", clusterId1, "!!!"))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+            .body("errors.size()", is(1))
+            .body("errors.status", contains("404"))
+            .body("errors.code", contains("4041"));
+    }
+
+    @Test
     void testDescribeTopicWithOfflinePartition() {
         String topicName = UUID.randomUUID().toString();
         Map<String, String> topicIds = topicUtils.createTopics(List.of(topicName), 2);

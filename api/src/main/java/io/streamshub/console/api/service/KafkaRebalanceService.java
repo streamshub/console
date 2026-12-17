@@ -29,6 +29,7 @@ import io.streamshub.console.api.support.ListRequestContext;
 import io.streamshub.console.config.ConsoleConfig;
 import io.streamshub.console.config.security.Privilege;
 import io.streamshub.console.config.security.ResourceTypes;
+import io.streamshub.console.support.Identifiers;
 
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.informers.cache.Cache;
@@ -222,10 +223,15 @@ public class KafkaRebalanceService {
     }
 
     private Optional<io.strimzi.api.kafka.model.rebalance.KafkaRebalance> findRebalance(String id) {
-        String decodedId = new String(Base64.getUrlDecoder().decode(id));
-        String[] idElements = decodedId.split("/");
+        String[] decodedParts = Identifiers.decode(id);
 
-        if (idElements.length != 2) {
+        if (decodedParts.length != 1) {
+            return Optional.empty();
+        }
+
+        String[] idElements = decodedParts[0].split("/", -1);
+
+        if (idElements.length != 2 || idElements[0].isEmpty() || idElements[1].isEmpty()) {
             return Optional.empty();
         }
 
