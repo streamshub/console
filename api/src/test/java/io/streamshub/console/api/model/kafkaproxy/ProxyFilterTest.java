@@ -1,10 +1,10 @@
 package io.streamshub.console.api.model.kafkaproxy;
 
+import jakarta.ws.rs.NotFoundException;
+
 import org.junit.jupiter.api.Test;
 
 import io.streamshub.console.support.Identifiers;
-
-import jakarta.ws.rs.NotFoundException;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;

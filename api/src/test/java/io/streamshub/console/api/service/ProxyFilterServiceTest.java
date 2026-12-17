@@ -7,10 +7,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 import jakarta.ws.rs.ForbiddenException;
@@ -43,6 +46,7 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -197,8 +201,8 @@ class ProxyFilterServiceTest {
         when(kroxyliciousService.resolveVirtualKafkaCluster(kafkaContext)).thenReturn(Optional.empty());
         requestFields(ProxyFilter.Fields.LIST_DEFAULT);
 
-        assertThrows(NotFoundException.class, () -> service.listFilters(new LinkedHashMap<>()));
-        assertThrows(NotFoundException.class, () -> service.describeFilter(ProxyFilter.id(NAMESPACE, "a")));
+        assertCompletesNotFound(() -> service.listFilters(new LinkedHashMap<>()));
+        assertCompletesNotFound(() -> service.describeFilter(ProxyFilter.id(NAMESPACE, "a")));
     }
 
     @Test
@@ -408,13 +412,11 @@ class ProxyFilterServiceTest {
         assertThat(filter.manifest().getPrimary().get("spec").get("type").asText(), is("Authorization"));
 
         // Not referenced by the VKC
-        assertThrows(NotFoundException.class,
-                () -> service.describeFilter(ProxyFilter.id(NAMESPACE, "ghost")));
+        assertCompletesNotFound(() -> service.describeFilter(ProxyFilter.id(NAMESPACE, "ghost")));
         // Another namespace
-        assertThrows(NotFoundException.class,
-                () -> service.describeFilter(ProxyFilter.id("other-ns", "a")));
+        assertCompletesNotFound(() -> service.describeFilter(ProxyFilter.id("other-ns", "a")));
         // Malformed id
-        assertThrows(NotFoundException.class, () -> service.describeFilter("%%%"));
+        assertCompletesNotFound(() -> service.describeFilter("%%%"));
 
         verify(reader, never()).read(anyString(), eq("ghost"));
         verify(reader, never()).read(eq("other-ns"), anyString());
@@ -497,5 +499,16 @@ class ProxyFilterServiceTest {
         }
 
         return builder.endSpec().build();
+    }
+
+    /**
+     * The service completes its stage with the not-found failure instead of throwing
+     * synchronously, so the exception surfaces from {@code join} as the cause of a
+     * {@link CompletionException}.
+     */
+    private static void assertCompletesNotFound(Supplier<CompletionStage<?>> stage) {
+        var thrown = assertThrows(CompletionException.class, () -> stage.get().toCompletableFuture().join());
+
+        assertInstanceOf(NotFoundException.class, thrown.getCause());
     }
 }

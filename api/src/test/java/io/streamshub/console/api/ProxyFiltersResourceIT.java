@@ -93,7 +93,7 @@ class ProxyFiltersResourceIT {
                     ProxyFilter.id(NAMESPACE, FILTER_B),
                     ProxyFilter.id(NAMESPACE, FILTER_C)))
             .body("data.attributes.manifest", everyItem(nullValue()))
-            .body("data.type", everyItem(is("filters")));
+            .body("data.type", everyItem(is("kafkaProxyFilters")));
     }
 
     @Test
@@ -103,7 +103,7 @@ class ProxyFiltersResourceIT {
         createFilter(FILTER_C, TYPE_C);
         createVkc(FILTER_A, FILTER_B, FILTER_C);
 
-        whenRequesting(req -> req.queryParam("fields[filters]", "name,filterType,manifest").get("", CLUSTER_ID))
+        whenRequesting(req -> req.queryParam("fields[kafkaProxyFilters]", "name,filterType,manifest").get("", CLUSTER_ID))
             .assertThat()
             .statusCode(is(Status.OK.getStatusCode()))
             .body("data.attributes.manifest.spec.configTemplate.rules", everyItem(contains("allow")))
@@ -192,7 +192,7 @@ class ProxyFiltersResourceIT {
         createFilter(FILTER_A, TYPE_A);
         createVkc(FILTER_A, FILTER_B, FILTER_C);
 
-        whenRequesting(req -> req.queryParam("fields[filters]", "bogus").get("", CLUSTER_ID))
+        whenRequesting(req -> req.queryParam("fields[kafkaProxyFilters]", "bogus").get("", CLUSTER_ID))
             .assertThat()
             .statusCode(is(Status.BAD_REQUEST.getStatusCode()))
             .body("errors.size()", equalTo(1));
