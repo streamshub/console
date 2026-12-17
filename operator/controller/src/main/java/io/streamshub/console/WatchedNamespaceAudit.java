@@ -1,23 +1,189 @@
 package io.streamshub.console;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
+
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBinding;
+import io.fabric8.kubernetes.client.KubernetesClient;
+import io.javaoperatorsdk.operator.Operator;
+import io.quarkus.runtime.ShutdownEvent;
+import io.quarkus.runtime.StartupEvent;
 import io.streamshub.console.api.v1alpha1.Console;
 import io.streamshub.console.api.v1alpha1.status.Condition;
 import io.streamshub.console.api.v1alpha1.status.ConsoleStatus;
+import io.streamshub.console.dependents.ConsoleResource;
 import io.streamshub.console.dependents.ConsoleServiceAccount;
 import io.streamshub.console.dependents.PrometheusServiceAccount;
 
 /**
  * Reports {@link Console} resources and {@link ClusterRoleBinding} resources that belong to
  * namespaces outside the namespaces watched by the operator's controllers.
+ *
+ * <p>The watched namespaces come from each controller's effective configuration, not from
+ * re-reading {@code CONSOLE_WATCH_NAMESPACES}, so any controller-level override is reflected
+ * in what this audit reports.</p>
  */
-class WatchedNamespaceAudit {
+@ApplicationScoped
+public class WatchedNamespaceAudit {
+
+    static final String AUDIT_LOG_LINE = "Controller %s watching namespaces %s";
+
+    @ConfigProperty(name = "console.audit.interval", defaultValue = "10m")
+    Duration interval;
+
+    @ConfigProperty(name = "console.selector")
+    Optional<String> selector;
+
+    @Inject
+    Logger logger;
+
+    @Inject
+    Operator operator;
+
+    @Inject
+    KubernetesClient client;
+
+    private ScheduledExecutorService scheduler;
+    boolean firstRun = true;
+    private Set<String> reported = Set.of();
+
+    void onStart(@Observes StartupEvent event) {
+        scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "console-watched-namespace-audit");
+            t.setDaemon(true);
+            return t;
+        });
+        scheduler.scheduleWithFixedDelay(this::runSafely, 0, interval.toMillis(), TimeUnit.MILLISECONDS);
+    }
+
+    void onStop(@Observes ShutdownEvent event) {
+        if (scheduler != null) {
+            scheduler.shutdownNow();
+        }
+    }
+
+    /**
+     * scheduleWithFixedDelay cancels all future runs if a task throws, so nothing may escape.
+     */
+    void runSafely() {
+        try {
+            audit();
+        } catch (Throwable t) {
+            logger.errorf(t, "Watched namespace audit could NOT run: ClusterRoleBindings and Consoles outside "
+                    + "the watched namespaces were not checked. It will be retried in %s.", interval);
+        } finally {
+            firstRun = false;
+        }
+    }
+
+    void audit() {
+        var watched = new HashSet<String>();
+        var activeSelector = selector.filter(s -> !s.isBlank());
+
+        for (var controller : operator.getRegisteredControllers()) {
+            var config = controller.getConfiguration();
+
+            if (config.getInformerConfig().watchAllNamespaces()) {
+                if (firstRun) {
+                    logger.warnf("Controller %s watches all namespaces. Consoles in every namespace will be "
+                            + "reconciled, including the cluster-scoped RBAC created for them. Use "
+                            + "CONSOLE_WATCH_NAMESPACES to restrict this.", config.getName());
+                }
+                return;
+            }
+
+            watched.addAll(config.getEffectiveNamespaces());
+
+            if (firstRun) {
+                logger.infof(AUDIT_LOG_LINE, config.getName(), config.getEffectiveNamespaces());
+            }
+        }
+
+        var bindings = unwatchedBindings(client.rbac().clusterRoleBindings()
+                .withLabel(ConsoleResource.MANAGED_BY_LABEL, ConsoleResource.MANAGER)
+                .list()
+                .getItems(), watched);
+
+        var consoleQuery = client.resources(Console.class).inAnyNamespace();
+        var consoles = activeSelector.map(consoleQuery::withLabelSelector).orElse(consoleQuery)
+                .list()
+                .getItems()
+                .stream()
+                .filter(console -> !watched.contains(console.getMetadata().getNamespace()))
+                .toList();
+
+        var bindingsToReport = bindingsToReport(bindings, consoles, activeSelector.isPresent());
+
+        var current = new HashSet<String>();
+        bindingsToReport.forEach(crb -> current.add("ClusterRoleBinding " + crb.getMetadata().getName()));
+        consoles.forEach(console -> current.add("Console "
+                + console.getMetadata().getNamespace() + "/" + console.getMetadata().getName()));
+
+        var diff = diffFindings(reported, current);
+
+        bindingsToReport.stream()
+                .filter(crb -> diff.added().contains("ClusterRoleBinding " + crb.getMetadata().getName()))
+                .forEach(this::logUnwatchedBinding);
+
+        diff.resolved().stream()
+                .filter(key -> key.startsWith("ClusterRoleBinding "))
+                .forEach(key -> logger.infof("%s is no longer outside the watched namespaces", key));
+
+        for (var console : consoles) {
+            var key = "Console " + console.getMetadata().getNamespace() + "/" + console.getMetadata().getName();
+            var consoleBindings = bindingsFor(console, bindings);
+            var message = message(console, consoleBindings);
+
+            if (diff.added().contains(key)) {
+                logger.warnf("Console %s/%s is outside the watched namespaces %s. %s",
+                        console.getMetadata().getNamespace(), console.getMetadata().getName(), watched, message);
+            }
+
+            try {
+                if (needsUpdate(console.getStatus(), message)) {
+                    client.resource(console).editStatus(c -> {
+                        applyNotWatched(c, message);
+                        return c;
+                    });
+                }
+            } catch (RuntimeException e) {
+                // One failure must not stop the audit for the other Consoles
+                logger.warnf(e, "Unable to update the status of %s", key);
+            }
+        }
+
+        diff.resolved().stream()
+                .filter(key -> key.startsWith("Console "))
+                .forEach(key -> logger.infof("%s is no longer outside the watched namespaces", key));
+
+        reported = current;
+    }
+
+    private void logUnwatchedBinding(ClusterRoleBinding crb) {
+        logger.warnf("ClusterRoleBinding %s (role %s, subjects %s) belongs to a namespace outside the watched "
+                + "namespaces and is no longer managed by the operator.",
+                crb.getMetadata().getName(),
+                crb.getRoleRef().getName(),
+                crb.getSubjects().stream()
+                        .map(s -> s.getKind() + " " + s.getNamespace() + "/" + s.getName())
+                        .toList());
+    }
 
     /**
      * Bindings with any ServiceAccount subject in a namespace no controller watches.
