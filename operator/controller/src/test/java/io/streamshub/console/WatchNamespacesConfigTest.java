@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URL;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.smallrye.config.EnvConfigSource;
 import io.smallrye.config.PropertiesConfigSource;
@@ -33,28 +36,35 @@ class WatchNamespacesConfigTest {
                 .build();
     }
 
-    private static String resolve(Map<String, String> env) throws Exception {
-        return config("prod", env).getOptionalValue(PROPERTY, String.class).orElse(null);
+    /**
+     * Resolves the property as a list, which is how the Quarkus Operator SDK reads it. A
+     * missing list makes it watch all namespaces, so null here means "fails open".
+     */
+    private static List<String> resolve(Map<String, String> env) throws Exception {
+        return config("prod", env).getOptionalValues(PROPERTY, String.class).orElse(null);
     }
 
     @Test
     void unsetDefaultsToCurrent() throws Exception {
-        assertEquals("JOSDK_WATCH_CURRENT", resolve(Map.of()));
+        assertEquals(List.of("JOSDK_WATCH_CURRENT"), resolve(Map.of()));
     }
 
-    @Test
-    void emptyFailsClosed() throws Exception {
-        assertEquals("JOSDK_WATCH_CURRENT", resolve(Map.of("CONSOLE_WATCH_NAMESPACES", "")));
+    @ParameterizedTest
+    @ValueSource(strings = { "", " ", ",", " , ", ",," })
+    void noNamespaceFailsClosed(String value) throws Exception {
+        assertEquals(List.of("JOSDK_WATCH_CURRENT"), resolve(Map.of("CONSOLE_WATCH_NAMESPACES", value)));
     }
 
-    @Test
-    void listPassesThrough() throws Exception {
-        assertEquals("a,b", resolve(Map.of("CONSOLE_WATCH_NAMESPACES", "a,b")));
+    @ParameterizedTest
+    @ValueSource(strings = { "a,b", "a, b", " a , b ", "a,,b", "a,b," })
+    void listIsTrimmed(String value) throws Exception {
+        assertEquals(List.of("a", "b"), resolve(Map.of("CONSOLE_WATCH_NAMESPACES", value)));
     }
 
     @Test
     void allNamespacesExplicit() throws Exception {
-        assertEquals("JOSDK_ALL_NAMESPACES", resolve(Map.of("CONSOLE_WATCH_NAMESPACES", "JOSDK_ALL_NAMESPACES")));
+        assertEquals(List.of("JOSDK_ALL_NAMESPACES"),
+                resolve(Map.of("CONSOLE_WATCH_NAMESPACES", "JOSDK_ALL_NAMESPACES")));
     }
 
     @Test
