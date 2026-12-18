@@ -1,0 +1,149 @@
+:_mod-docs-content-type: REFERENCE
+
+// Module included in the following assemblies:
+//
+// assembly-deploying.adoc
+
+[id='ref-namespace-not-watched-{context}']
+= Troubleshooting NamespaceNotWatched
+
+[role="_abstract"]
+A `Console` resource reports `Ready=False` with reason `NamespaceNotWatched` when the operator does not watch the namespace the `Console` was created in.
+The operator reports these consoles so that you can decide whether to keep managing them or remove them.
+
+== What NamespaceNotWatched means
+
+The operator manages `Console` resources only in the namespaces listed in the `CONSOLE_WATCH_NAMESPACES` setting.
+By default this is the operator's own namespace.
+
+A `Console` that reports `NamespaceNotWatched` keeps running as it was, but the operator no longer reconciles it:
+
+* It does not pick up spec changes, and it does not receive newer console images when the operator is upgraded.
+* The resources created for it remain in place, including its ServiceAccounts and the ClusterRoleBindings that grant its cluster-wide permissions.
+* A `Console` that an earlier operator version reconciled keeps the permissions that version granted, which can be broader than what the current version grants, until it is managed again or removed.
+
+The message on the condition names the ClusterRoleBindings that remain, when there are any, so you can see exactly which access still exists.
+
+To list every ClusterRoleBinding the operator created, with the namespace of the ServiceAccount each one grants access to, run:
+
+[source,shell]
+----
+oc get clusterrolebinding -l app.kubernetes.io/managed-by=streamshub-console-operator \
+  -o custom-columns='NAME:.metadata.name,ROLE:.roleRef.name,SA_NAMESPACE:.subjects[0].namespace,SA:.subjects[0].name'
+----
+
+== Ways forward
+
+To keep the console working as a managed resource, add its namespace to `CONSOLE_WATCH_NAMESPACES` and restart the operator.
+The next reconciliation sets `Ready=True` again.
+
+To remove the console, delete it:
+
+[source,shell]
+----
+oc delete consoles.console.streamshub.github.com <name> -n <namespace>
+----
+
+The operator finds the deleted `Console` on its next periodic check, removes the ClusterRoleBindings and ClusterRoles created for it and then removes its finalizer.
+The ServiceAccounts and other namespaced resources are then removed by Kubernetes garbage collection.
+Until the check runs the `Console` stays in the cluster marked for deletion, so the wait can be as long as `CONSOLE_AUDIT_INTERVAL`, which is 10 minutes by default.
+Use `oc delete --wait=false` if you do not want the command to wait.
+
+The operator only removes a ClusterRoleBinding when every subject in it is one of the ServiceAccounts of the deleted `Console`.
+It logs a warning for a binding that also names other subjects and leaves it in place.
+It only removes a ClusterRole it created and that no other binding still refers to.
+
+The same applies when you delete the namespace: the namespace finishes deleting once the operator has removed the finalizers of the `Console` resources in it.
+
+== Removing a Console by hand
+
+Remove a `Console` by hand when the operator cannot do it, for example when the operator is stopped, when it is a version without the cleanup described above or when the `Console` matches no operator instance's `CONSOLE_SELECTOR`.
+
+Delete the ClusterRoleBindings before you remove the finalizer.
+A `Console` without the finalizer disappears straight away, but the bindings created for it stay in place and keep granting access.
+
+The commands use `jq`.
+Set the namespace and name of the `Console` first:
+
+[source,shell]
+----
+NS=<console-namespace>
+NAME=<console-name>
+SEL=app.kubernetes.io/managed-by=streamshub-console-operator
+FINALIZER=consoles.console.streamshub.github.com/finalizer
+----
+
+. Find the bindings created for the `Console` by their subjects.
+Do not select them by name, because names of the form `<namespace>-<name>-...` can also match a `Console` in another namespace.
++
+[source,shell]
+----
+oc get clusterrolebinding -l "$SEL" -o json | jq -r --arg ns "$NS" --arg n "$NAME" '
+  .items[]
+  | select((.subjects // []) | length > 0 and all(.[];
+      .kind == "ServiceAccount" and .namespace == $ns
+      and (.name == ($n + "-console-serviceaccount") or .name == ($n + "-prometheus-serviceaccount"))))
+  | "\(.metadata.name) \(.roleRef.name)"' > console-bindings.txt
+cat console-bindings.txt
+----
+
+. Delete the bindings:
++
+[source,shell]
+----
+awk '{print $1}' console-bindings.txt | xargs -r oc delete clusterrolebinding
+----
+
+. Delete each ClusterRole the operator created, unless another binding still refers to it.
+Built-in roles such as `cluster-monitoring-view` are skipped.
++
+[source,shell]
+----
+for ROLE in $(awk '{print $2}' console-bindings.txt | sort -u); do
+  [ "$(oc get clusterrole "$ROLE" -o jsonpath='{.metadata.labels.app\.kubernetes\.io/managed-by}')" = streamshub-console-operator ] || continue
+  oc get clusterrolebinding -o json | jq -e --arg r "$ROLE" 'any(.items[]; .roleRef.name == $r)' >/dev/null && continue
+  oc delete clusterrole "$ROLE"
+done
+----
+
+. Delete the `Console` and remove only the operator's finalizer.
+Other finalizers are left in place.
++
+[source,shell]
+----
+oc delete consoles.console.streamshub.github.com "$NAME" -n "$NS" --wait=false
+IDX=$(oc get consoles.console.streamshub.github.com "$NAME" -n "$NS" -o json | jq --arg f "$FINALIZER" '(.metadata.finalizers // []) | index($f)')
+[ "$IDX" != null ] && oc patch consoles.console.streamshub.github.com "$NAME" -n "$NS" --type=json \
+  -p "[{\"op\":\"test\",\"path\":\"/metadata/finalizers/$IDX\",\"value\":\"$FINALIZER\"},{\"op\":\"remove\",\"path\":\"/metadata/finalizers/$IDX\"}]"
+----
++
+The ServiceAccounts and other namespaced resources are then removed by garbage collection.
+
+. Check that the ServiceAccount has no cluster-wide access left. The command prints `no`:
++
+[source,shell]
+----
+oc auth can-i list kafkas.kafka.strimzi.io -A --as="system:serviceaccount:$NS:$NAME-console-serviceaccount"
+----
+
+== Ready alternates between True and NamespaceNotWatched
+
+A `Console` whose `Ready` condition keeps switching between `True` and `False` with reason `NamespaceNotWatched` is handled by two operator instances.
+One reconciles it, and the other reports it as outside its own watched namespaces.
+This happens when an operator instance runs without `CONSOLE_SELECTOR` or when the selectors of two instances match the same `Console`.
+See xref:ref-operator-multiple-instances-{context}[Running more than one operator instance] for the rules.
+
+== Deleting a Console does not complete
+
+A `Console` outside the watched namespaces is removed on the operator's next periodic check, so a wait of up to `CONSOLE_AUDIT_INTERVAL` is expected.
+If it is still there after that, check the operator log for a warning that names the `Console`.
+
+If the operator log does not mention the `Console`, it matches no operator instance's `CONSOLE_SELECTOR`, so no instance removes it.
+Either give it a label that one instance's selector matches, or remove it by hand as described in <<Removing a Console by hand>>.
+
+== The all-namespaces warning
+
+When the operator watches every namespace, either because `CONSOLE_WATCH_NAMESPACES` is set to `JOSDK_ALL_NAMESPACES` or because a per-controller Quarkus Operator SDK setting widens the scope, the operator logs a warning at startup.
+The warning names the setting to use to restrict what the operator watches.
+
+See xref:ref-operator-configuration-{context}[Configuring the console operator] for the full description of `CONSOLE_WATCH_NAMESPACES` and `CONSOLE_AUDIT_INTERVAL`.

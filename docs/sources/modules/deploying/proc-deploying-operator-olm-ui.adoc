@@ -50,7 +50,9 @@ The operator is located in the *Streaming & Messaging* category.
 
 * *Installation Mode*: Install the operator to all namespaces in the OpenShift cluster.
 +
-A single instance of the operator will watch and manage consoles created throughout the OpenShift cluster.
+The operator is installed cluster-wide but manages `Console` resources only in its own namespace unless `CONSOLE_WATCH_NAMESPACES` says otherwise.
+With the default configuration, create `Console` resources in the namespace where the operator is installed, which for an all-namespaces install is `openshift-operators`.
+See xref:ref-operator-configuration-{context}[Configuring the console operator] for how to manage `Console` resources in other namespaces.
 
 * *Update approval*: By default, the StreamsHub Console operator is automatically upgraded to the latest console version by the Operator Lifecycle Manager (OLM). Optionally, select *Manual* if you want to manually approve future upgrades. For more information on operators, see the {OpenShiftDocs}.
 
