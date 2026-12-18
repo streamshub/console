@@ -57,6 +57,27 @@ class ConsoleReconcilerWatchedNamespacesSelectorTest extends ConsoleReconcilerTe
     }
 
     @Test
+    void controllerIgnoresConsoleNotMatchingSelector() {
+        // console.selector reaches the controller, so an unlabelled Console in a watched
+        // namespace is not reconciled
+        createConsole(consoleBuilder(null), KAFKA_NS);
+
+        await().atMost(Duration.ofSeconds(4))
+                .pollInterval(Duration.ofMillis(250))
+                .during(Duration.ofSeconds(3))
+                .untilAsserted(() -> {
+                    var console = client.resources(Console.class)
+                            .inNamespace(KAFKA_NS)
+                            .withName(CONSOLE_NAME)
+                            .get();
+
+                    assertTrue(console.getMetadata().getFinalizers().isEmpty() && console.getStatus() == null,
+                            () -> "Unexpected reconciliation: " + console.getMetadata().getFinalizers()
+                                    + " " + console.getStatus());
+                });
+    }
+
+    @Test
     void consoleNotMatchingSelectorIsIgnored() {
         createConsole(consoleBuilder(null), CONSOLE_NS);
 
