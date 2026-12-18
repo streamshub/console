@@ -2,10 +2,12 @@ package io.streamshub.console;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -19,8 +21,12 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
+import io.fabric8.kubernetes.api.model.HasMetadata;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBinding;
 import io.fabric8.kubernetes.client.KubernetesClient;
+import io.fabric8.kubernetes.client.KubernetesClientException;
+import io.fabric8.kubernetes.client.dsl.base.PatchContext;
+import io.fabric8.kubernetes.client.dsl.base.PatchType;
 import io.javaoperatorsdk.operator.Operator;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
@@ -38,11 +44,18 @@ import io.streamshub.console.dependents.PrometheusServiceAccount;
  * <p>The watched namespaces come from each controller's effective configuration, not from
  * re-reading {@code CONSOLE_WATCH_NAMESPACES}, so any controller-level override is reflected
  * in what this audit reports.</p>
+ *
+ * <p>When such a Console is deleted, the audit finishes its cleanup: it removes the
+ * ClusterRoleBindings and ClusterRoles created for it and then the operator's finalizer.
+ * Status writes and cleanup only ever act on Consoles matching {@code console.selector},
+ * so other operator instances' Consoles are left alone when every instance sets one.</p>
  */
 @ApplicationScoped
 public class WatchedNamespaceAudit {
 
     static final String AUDIT_LOG_LINE = "Controller %s watching namespaces %s";
+    private static final String CONSOLE_KEY = "Console ";
+    private static final String BINDING_KEY = "ClusterRoleBinding ";
 
     @ConfigProperty(name = "console.audit.interval", defaultValue = "10m")
     Duration interval;
@@ -94,6 +107,7 @@ public class WatchedNamespaceAudit {
 
     void audit() {
         var watched = new HashSet<String>();
+        var finalizers = new HashSet<String>();
         var activeSelector = selector.filter(s -> !s.isBlank());
 
         for (var controller : operator.getRegisteredControllers()) {
@@ -109,16 +123,18 @@ public class WatchedNamespaceAudit {
             }
 
             watched.addAll(config.getEffectiveNamespaces());
+            finalizers.add(config.getFinalizerName());
 
             if (firstRun) {
                 logger.infof(AUDIT_LOG_LINE, config.getName(), config.getEffectiveNamespaces());
             }
         }
 
-        var bindings = unwatchedBindings(client.rbac().clusterRoleBindings()
+        var labelledBindings = client.rbac().clusterRoleBindings()
                 .withLabel(ConsoleResource.MANAGED_BY_LABEL, ConsoleResource.MANAGER)
                 .list()
-                .getItems(), watched);
+                .getItems();
+        var bindings = unwatchedBindings(labelledBindings, watched);
 
         var consoleQuery = client.resources(Console.class).inAnyNamespace();
         var consoles = activeSelector.map(consoleQuery::withLabelSelector).orElse(consoleQuery)
@@ -131,28 +147,30 @@ public class WatchedNamespaceAudit {
         var bindingsToReport = bindingsToReport(bindings, consoles, activeSelector.isPresent());
 
         var current = new HashSet<String>();
-        bindingsToReport.forEach(crb -> current.add("ClusterRoleBinding " + crb.getMetadata().getName()));
-        consoles.forEach(console -> current.add("Console "
+        bindingsToReport.forEach(crb -> current.add(BINDING_KEY + crb.getMetadata().getName()));
+        consoles.forEach(console -> current.add(CONSOLE_KEY
                 + console.getMetadata().getNamespace() + "/" + console.getMetadata().getName()));
 
         var diff = diffFindings(reported, current);
 
         bindingsToReport.stream()
-                .filter(crb -> diff.added().contains("ClusterRoleBinding " + crb.getMetadata().getName()))
+                .filter(crb -> diff.added().contains(BINDING_KEY + crb.getMetadata().getName()))
                 .forEach(this::logUnwatchedBinding);
 
-        diff.resolved().stream()
-                .filter(key -> key.startsWith("ClusterRoleBinding "))
-                .forEach(key -> logger.infof("%s is no longer outside the watched namespaces", key));
-
         for (var console : consoles) {
-            var key = "Console " + console.getMetadata().getNamespace() + "/" + console.getMetadata().getName();
+            var key = CONSOLE_KEY + console.getMetadata().getNamespace() + "/" + console.getMetadata().getName();
             var consoleBindings = bindingsFor(console, bindings);
             var message = message(console, consoleBindings);
 
             if (diff.added().contains(key)) {
                 logger.warnf("Console %s/%s is outside the watched namespaces %s. %s",
                         console.getMetadata().getNamespace(), console.getMetadata().getName(), watched, message);
+            }
+
+            if (console.getMetadata().getDeletionTimestamp() != null) {
+                // Deleted: finish the cleanup the reconciler would have done. No status write.
+                removeDeletedConsole(console, key, labelledBindings, finalizers);
+                continue;
             }
 
             try {
@@ -168,11 +186,144 @@ public class WatchedNamespaceAudit {
             }
         }
 
-        diff.resolved().stream()
-                .filter(key -> key.startsWith("Console "))
-                .forEach(key -> logger.infof("%s is no longer outside the watched namespaces", key));
+        logResolved(diff.resolved(), activeSelector.isPresent());
 
         reported = current;
+    }
+
+    /**
+     * Explains why findings disappeared. The watched namespaces are fixed for the life of
+     * the pod, so a finding can only go away because the object was deleted or changed, or
+     * because a Console stopped matching {@code console.selector}.
+     */
+    private void logResolved(Set<String> resolved, boolean selectorSet) {
+        for (var key : resolved.stream().sorted().toList()) {
+            if (key.startsWith(CONSOLE_KEY)) {
+                var namespacedName = key.substring(CONSOLE_KEY.length());
+                var separator = namespacedName.indexOf('/');
+                var stillExists = selectorSet && client.resources(Console.class)
+                        .inNamespace(namespacedName.substring(0, separator))
+                        .withName(namespacedName.substring(separator + 1))
+                        .get() != null;
+
+                if (stillExists) {
+                    logger.warnf("Console %s no longer matches console.selector, so this operator no longer "
+                            + "audits it. Resources previously created for it remain.", namespacedName);
+                } else {
+                    logger.infof("Console %s was deleted", namespacedName);
+                }
+            } else {
+                var name = key.substring(BINDING_KEY.length());
+
+                if (client.rbac().clusterRoleBindings().withName(name).get() == null) {
+                    logger.infof("ClusterRoleBinding %s was deleted", name);
+                } else if (selectorSet) {
+                    logger.warnf("ClusterRoleBinding %s still exists but no longer belongs to a Console this "
+                            + "operator audits. Its Console no longer matches console.selector, or was removed "
+                            + "without cleaning up.", name);
+                } else {
+                    logger.infof("ClusterRoleBinding %s changed and no longer grants access to a namespace "
+                            + "outside the watched namespaces", name);
+                }
+            }
+        }
+    }
+
+    /**
+     * Finishes the cleanup for a Console deleted in a namespace no controller watches. The
+     * reconciler never sees it, so without this the delete would hang on the finalizer and
+     * the cluster-scoped resources created for it (which have no owner references) would
+     * remain. Only deletes, and only resources attributed to this Console by their subjects.
+     * The finalizer is removed only when every delete succeeded; otherwise the next run
+     * retries. Namespaced resources are garbage collected through their owner references.
+     */
+    private void removeDeletedConsole(Console console, String key, List<ClusterRoleBinding> labelledBindings,
+            Set<String> finalizers) {
+        var current = Optional.ofNullable(console.getMetadata().getFinalizers()).orElseGet(List::of);
+
+        if (current.stream().noneMatch(finalizers::contains)) {
+            // not ours to finish; it is removed without the operator
+            return;
+        }
+
+        var deletable = deletableBindings(console, labelledBindings);
+
+        bindingsFor(console, labelledBindings).stream()
+                .filter(Predicate.not(deletable::contains))
+                .forEach(crb -> logger.warnf("ClusterRoleBinding %s refers to %s but also to other subjects, so it "
+                        + "was not removed. Remove it or its other subjects by hand.",
+                        crb.getMetadata().getName(), key));
+
+        boolean complete = true;
+
+        for (var crb : deletable) {
+            complete &= delete(crb, key);
+        }
+
+        var candidateRoles = candidateRoles(deletable, deletable.isEmpty()
+                ? List.of()
+                : client.rbac().clusterRoleBindings().list().getItems());
+
+        for (var roleName : candidateRoles) {
+            var role = client.rbac().clusterRoles().withName(roleName).get();
+
+            if (role != null && createdByOperator(role)) {
+                complete &= delete(role, key);
+            }
+        }
+
+        if (!complete) {
+            logger.warnf("Not all resources created for %s could be removed. Retrying in %s.", key, interval);
+            return;
+        }
+
+        // Only the finalizer list is changed. An update of the whole object would also write back
+        // the spec as the client model serializes it, which can differ from what is stored.
+        try {
+            client.resource(console).patch(PatchContext.of(PatchType.JSON), finalizerRemovalPatch(current, finalizers));
+            logger.infof("Removed the finalizer from %s, which was deleted outside the watched namespaces",
+                    key.substring(CONSOLE_KEY.length()));
+        } catch (RuntimeException e) {
+            logger.warnf(e, "Unable to remove the finalizer from %s. Retrying in %s.", key, interval);
+        }
+    }
+
+    /**
+     * A JSON patch removing the given finalizers from the list. Each removal is preceded by a
+     * test of the value at that index, so the patch fails, and is retried on the next run, when
+     * the list changed since it was read. Indexes are removed from the end so that earlier
+     * ones stay valid. Only the operator's own finalizer names, which are qualified names,
+     * appear in the patch.
+     */
+    static String finalizerRemovalPatch(List<String> current, Set<String> remove) {
+        List<String> ops = new ArrayList<>();
+
+        for (int i = current.size() - 1; i >= 0; i--) {
+            var finalizer = current.get(i);
+
+            if (remove.contains(finalizer)) {
+                ops.add("{\"op\":\"test\",\"path\":\"/metadata/finalizers/%d\",\"value\":\"%s\"}".formatted(i, finalizer));
+                ops.add("{\"op\":\"remove\",\"path\":\"/metadata/finalizers/%d\"}".formatted(i));
+            }
+        }
+
+        return ops.stream().collect(Collectors.joining(",", "[", "]"));
+    }
+
+    private boolean delete(HasMetadata resource, String consoleKey) {
+        try {
+            client.resource(resource).delete();
+            logger.infof("Deleted %s %s, created for %s, which was deleted outside the watched namespaces",
+                    resource.getKind(), resource.getMetadata().getName(), consoleKey);
+            return true;
+        } catch (KubernetesClientException e) {
+            if (e.getCode() == 404) {
+                return true;
+            }
+            logger.warnf(e, "Unable to delete %s %s, created for %s", resource.getKind(),
+                    resource.getMetadata().getName(), consoleKey);
+            return false;
+        }
     }
 
     private void logUnwatchedBinding(ClusterRoleBinding crb) {
@@ -203,15 +354,65 @@ public class WatchedNamespaceAudit {
      */
     static List<ClusterRoleBinding> bindingsFor(Console console, List<ClusterRoleBinding> bindings) {
         var namespace = console.getMetadata().getNamespace();
-        var serviceAccounts = Set.of(
-                console.getMetadata().getName() + "-" + ConsoleServiceAccount.NAME,
-                console.getMetadata().getName() + "-" + PrometheusServiceAccount.NAME);
+        var serviceAccounts = serviceAccountNames(console);
 
         return bindings.stream()
                 .filter(crb -> crb.getSubjects().stream()
                         .anyMatch(s -> namespace.equals(s.getNamespace())
                                 && serviceAccounts.contains(s.getName())))
                 .toList();
+    }
+
+    private static Set<String> serviceAccountNames(Console console) {
+        return Set.of(
+                console.getMetadata().getName() + "-" + ConsoleServiceAccount.NAME,
+                console.getMetadata().getName() + "-" + PrometheusServiceAccount.NAME);
+    }
+
+    /**
+     * Bindings that may be deleted for a deleted Console: created by the operator (managed-by
+     * label), with at least one subject, and every subject one of this Console's
+     * ServiceAccounts in its namespace. Matched on subjects only, never on the binding name,
+     * which is ambiguous across hyphens. A binding with any other subject is left alone, in
+     * case an admin added that subject by hand.
+     */
+    static List<ClusterRoleBinding> deletableBindings(Console console, List<ClusterRoleBinding> bindings) {
+        var namespace = console.getMetadata().getNamespace();
+        var serviceAccounts = serviceAccountNames(console);
+
+        return bindings.stream()
+                .filter(WatchedNamespaceAudit::createdByOperator)
+                .filter(crb -> crb.getSubjects() != null && !crb.getSubjects().isEmpty())
+                .filter(crb -> crb.getSubjects().stream()
+                        .allMatch(s -> "ServiceAccount".equals(s.getKind())
+                                && namespace.equals(s.getNamespace())
+                                && serviceAccounts.contains(s.getName())))
+                .toList();
+    }
+
+    /**
+     * ClusterRoles referenced by the deleted bindings that no other binding in
+     * {@code allBindings} still references. Callers must still check that a candidate was
+     * created by the operator, which keeps built-in roles such as cluster-monitoring-view.
+     */
+    static Set<String> candidateRoles(List<ClusterRoleBinding> deleted, List<ClusterRoleBinding> allBindings) {
+        var deletedNames = deleted.stream().map(crb -> crb.getMetadata().getName()).collect(Collectors.toSet());
+        var stillReferenced = allBindings.stream()
+                .filter(crb -> !deletedNames.contains(crb.getMetadata().getName()))
+                .filter(crb -> "ClusterRole".equals(crb.getRoleRef().getKind()))
+                .map(crb -> crb.getRoleRef().getName())
+                .collect(Collectors.toSet());
+
+        return deleted.stream()
+                .filter(crb -> "ClusterRole".equals(crb.getRoleRef().getKind()))
+                .map(crb -> crb.getRoleRef().getName())
+                .filter(Predicate.not(stillReferenced::contains))
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    static boolean createdByOperator(HasMetadata resource) {
+        var labels = resource.getMetadata().getLabels();
+        return labels != null && ConsoleResource.MANAGER.equals(labels.get(ConsoleResource.MANAGED_BY_LABEL));
     }
 
     /**
@@ -238,7 +439,7 @@ public class WatchedNamespaceAudit {
         var prefix = "Namespace %s is not in CONSOLE_WATCH_NAMESPACES, so this Console is no longer reconciled. "
                 .formatted(console.getMetadata().getNamespace());
         var remedy = "Add the namespace to CONSOLE_WATCH_NAMESPACES to manage it again. To remove it, delete "
-                + "the Console, then temporarily add the namespace so the operator can clean up.";
+                + "the Console and the operator removes the resources created for it.";
 
         if (bindings.isEmpty()) {
             return prefix + "No resources were created for it. " + remedy;
