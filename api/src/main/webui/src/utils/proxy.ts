@@ -28,3 +28,13 @@ export const FILTER_TYPE_KEYS: Record<string, string> = {
   OauthBearerValidation: 'oauthBearerValidation',
   RecordEncryption: 'recordEncryption',
 };
+
+/**
+ * The display part of a filter's `spec.type`, which the API returns exactly as
+ * written: either a short name (`RecordEncryption`) or a class name
+ * (`io.kroxylicious.filter.encryption.RecordEncryption`). A class name is
+ * shortened to its simple name.
+ */
+export function shortFilterType(filterType: string): string {
+  return filterType.slice(filterType.lastIndexOf('.') + 1);
+}

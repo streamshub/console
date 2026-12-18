@@ -62,6 +62,18 @@ export const ClusterUnavailable: Story = {
   },
 };
 
+/** The target is not a console cluster: show the KafkaService name only. */
+export const TargetNotInConsole: Story = {
+  args: {
+    cluster: undefined,
+    targetName: 'kafka-us',
+    groupsCount: undefined,
+    brokersOnline: 0,
+    brokersTotal: 0,
+    isLoading: false,
+  },
+};
+
 export const KafkaVersionUnavailable: Story = {
   args: {
     cluster: {

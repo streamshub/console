@@ -169,7 +169,7 @@
       "namespace": "Namespace",
       "all": "All"
     },
-    "upstreamKafkaDetailsTooltip": "A virtual cluster is a proxy for a kafka cluster, if the target cluster for this proxy is connected to the console you can navigate to it here",
+    "upstreamKafkaDetailsTooltip": "A virtual cluster is a proxy for a Kafka cluster. If the target cluster is connected to the console, you can navigate to it here.",
     "upstreamKafkaDetails": "Upstream Kafka details",
     "filters": "Filters"
   },
@@ -825,12 +825,17 @@
   "ingressMetricsCard": {
     "title": "Ingress metrics",
     "description": "Metrics for traffic entering the virtual cluster through its gateways.",
-    "unavailable": "Metrics are not available for virtual clusters"
+    "unavailable": "Connection metrics are not available for this virtual cluster yet."
   },
   "filterCard": {
     "activeFilters": "Active filters",
-    "activeFiltersTooltip": "Virtual clusters can have filters which apply some logic or transformation to kafka protocol messages. Filters running in this virtual cluster are listed here.",
-    "activeFiltersDescription": "filters running in this virtual clusters are listed here in the order they are applied",
+    "activeFiltersTooltip": "Virtual clusters can have filters which apply some logic or transformation to Kafka protocol messages. Filters running in this virtual cluster are listed here.",
+    "activeFiltersDescription": "Filters running in this virtual cluster are listed here in the order they are applied to requests.",
+    "restricted": "Restricted",
+    "restrictedTooltip": "You do not have permission to view this filter. It still applies to messages in this position.",
+    "typeUnavailable": "Type unavailable",
+    "errorTitle": "Unable to load filters",
+    "errorDescription": "The filters of this virtual cluster could not be loaded. This is not the same as having no filters.",
     "noFilters": "There are no filters running in this Virtual cluster",
     "learnMore": "Learn more about filters",
     "learnMoreLink": "https://kroxylicious.io/documentation/0.25.1/html/kroxylicious-proxy/#assembly-built-in-filters-proxy"

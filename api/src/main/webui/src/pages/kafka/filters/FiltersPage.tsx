@@ -3,21 +3,42 @@
  *
  * The full Filters page (with the selected filter shown) is tracked separately
  * in #3177. This placeholder keeps the "Filters" navigation item and the
- * "Active filters" card links from pointing at a missing route.
+ * "Active filters" card links from pointing at a missing route. The card
+ * links pass the selected filter as the `filter` search parameter.
  */
 
-import { useParams } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { PageSection, Title } from '@patternfly/react-core';
+import { useKafkaCluster } from '@/api/hooks/useKafkaClusters';
 import { useVirtualClusterFilters } from '@/api/hooks/useVirtualCluster';
 import { FilterCard } from '@/components/kafka/overview/FilterCard';
+import { isVirtualCluster } from '@/utils/virtualCluster';
 
 export function FiltersPage() {
   const { t } = useTranslation();
   const { kafkaId } = useParams<{ kafkaId: string }>();
 
-  const { data, isLoading } = useVirtualClusterFilters(kafkaId);
+  // Same fields as KafkaLayout, so both share one cached request
+  const { data: clusterData, isLoading: clusterLoading } = useKafkaCluster(
+    kafkaId,
+    {
+      fields:
+        'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions',
+    }
+  );
+  const cluster = clusterData?.data;
+  const isVirtual = cluster ? isVirtualCluster(cluster) : false;
+
+  const { data, isLoading, isError } = useVirtualClusterFilters(
+    isVirtual ? kafkaId : undefined
+  );
   const filters = data?.data ?? [];
+
+  // Filters only exist for virtual clusters
+  if (cluster && !isVirtual) {
+    return <Navigate to={`/kafka/${kafkaId}/overview`} replace />;
+  }
 
   return (
     <>
@@ -27,7 +48,11 @@ export function FiltersPage() {
         </Title>
       </PageSection>
       <PageSection isFilled>
-        <FilterCard filters={filters} isLoading={isLoading} />
+        <FilterCard
+          filters={filters}
+          isLoading={clusterLoading || isLoading}
+          isError={isError}
+        />
       </PageSection>
     </>
   );

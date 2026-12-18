@@ -1,6 +1,10 @@
 /**
  * Filter Card Component
  *
+ * Lists the filters of a virtual cluster in the order they are applied to
+ * requests. The chain may contain restricted entries (filters the user is not
+ * permitted to see) and entries whose type could not be read; neither may be
+ * dropped, because the chain's order and completeness matter.
  */
 
 import { useState } from 'react';
@@ -26,18 +30,33 @@ import {
 import { HelpIcon, ExternalLinkAltIcon } from '@patternfly/react-icons';
 import { useShowLearning } from '@/hooks/useShowLearning';
 import { ProxyFilter } from '@/api/types';
-import { FILTER_TYPE_KEYS } from '@/utils/proxy';
+import { FILTER_TYPE_KEYS, shortFilterType } from '@/utils/proxy';
+import { isJsonApiError } from '@/api/hooks/useVirtualCluster';
 import { Table, Tbody, Td, Tr } from '@patternfly/react-table';
 
 export interface FilterCardProps {
   filters: ProxyFilter[];
   isLoading?: boolean;
+  /** The filters could not be loaded. Never shown as an empty chain. */
+  isError?: boolean;
 }
 
-export function FilterCard({ filters, isLoading = false }: FilterCardProps) {
+export function FilterCard({
+  filters,
+  isLoading = false,
+  isError = false,
+}: FilterCardProps) {
   const { t } = useTranslation();
   const [isExpanded, setIsExpanded] = useState(true);
   const showLearning = useShowLearning();
+
+  const typeLabel = (filter: ProxyFilter) => {
+    const filterType = filter.attributes.filterType;
+    if (isJsonApiError(filterType)) return t('filterCard.typeUnavailable');
+    if (!filterType) return null;
+    const key = FILTER_TYPE_KEYS[shortFilterType(filterType)];
+    return key ? t(`filters.type.${key}`) : shortFilterType(filterType);
+  };
 
   return (
     <Card component='div' isFullHeight isExpanded={isExpanded} isCompact>
@@ -64,6 +83,15 @@ export function FilterCard({ filters, isLoading = false }: FilterCardProps) {
                 {t('common.loading')}
               </Title>
             </EmptyState>
+          ) : isError ? (
+            <EmptyState
+              variant='xs'
+              status='danger'
+              titleText={t('filterCard.errorTitle')}
+              headingLevel='h4'
+            >
+              <EmptyStateBody>{t('filterCard.errorDescription')}</EmptyStateBody>
+            </EmptyState>
           ) : filters.length === 0 ? (
             <EmptyState variant='xs'>
               <EmptyStateBody>{t('filterCard.noFilters')}</EmptyStateBody>
@@ -87,25 +115,48 @@ export function FilterCard({ filters, isLoading = false }: FilterCardProps) {
               <Divider />
               <Table aria-label={t('filterCard.activeFilters')} variant='compact'>
                 <Tbody>
-                  {filters.map((filter, index) => (
-                    <Tr key={`${index}-${filter.name}`}>
-                      <Td>
-                        <Link
-                          to='../filters'
-                          style={{ textDecoration: 'none' }}
-                        >
-                          <Truncate content={filter.name} />
-                        </Link>
-                      </Td>
-                      <Td>
-                        <Label isCompact color='blue'>
-                          {FILTER_TYPE_KEYS[filter.type]
-                            ? t(`filters.type.${FILTER_TYPE_KEYS[filter.type]}`)
-                            : filter.type}
-                        </Label>
-                      </Td>
-                    </Tr>
-                  ))}
+                  {filters.map((filter, index) => {
+                    // The same filter can appear more than once in a chain, so
+                    // the id alone is not a unique key.
+                    const key = `${index}-${filter.id}`;
+
+                    if (filter.meta?.restricted) {
+                      return (
+                        <Tr key={key}>
+                          <Td>
+                            <Tooltip content={t('filterCard.restrictedTooltip')}>
+                              <span>{t('filterCard.restricted')}</span>
+                            </Tooltip>
+                          </Td>
+                          <Td />
+                        </Tr>
+                      );
+                    }
+
+                    const label = typeLabel(filter);
+
+                    return (
+                      <Tr key={key}>
+                        <Td>
+                          <Link
+                            to={`../filters?filter=${encodeURIComponent(filter.id)}`}
+                            style={{ textDecoration: 'none' }}
+                          >
+                            <Truncate
+                              content={filter.attributes.name ?? filter.id}
+                            />
+                          </Link>
+                        </Td>
+                        <Td>
+                          {label && (
+                            <Label isCompact color='blue'>
+                              {label}
+                            </Label>
+                          )}
+                        </Td>
+                      </Tr>
+                    );
+                  })}
                 </Tbody>
               </Table>
             </>

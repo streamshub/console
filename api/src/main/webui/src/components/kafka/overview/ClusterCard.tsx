@@ -66,16 +66,36 @@ export function ClusterCard({
   brokersOnline,
   brokersTotal,
   isLoading,
-  targetCluster
+  targetCluster,
 }: ClusterCardProps) {
   const { t } = useTranslation();
   const [isModalOpen, setIsModalOpen] = React.useState(false);
 
-  const status =
-    cluster?.attributes.status ??
-    (brokersOnline === brokersTotal ? 'Ready' : 'Not Available');
-
   const isVirtual = cluster ? isVirtualCluster(cluster) : false;
+
+  // A virtual cluster's status comes from its VirtualKafkaCluster and managing
+  // proxy: `Ready`, `NotReady`, or empty when there is nothing to read. Its own
+  // broker counts say nothing about it, so they are never used as a fallback.
+  const status = isVirtual
+    ? (cluster?.attributes.status ?? t('ClustersTable.not_available'))
+    : (cluster?.attributes.status ??
+      (brokersOnline === brokersTotal ? 'Ready' : 'Not Available'));
+  const statusIcon =
+    isVirtual && cluster?.attributes.status !== 'Ready' ? (
+      cluster?.attributes.status === 'NotReady' ? (
+        <Icon status="danger">
+          <ExclamationCircleIcon />
+        </Icon>
+      ) : (
+        <Icon status="warning">
+          <ExclamationTriangleIcon />
+        </Icon>
+      )
+    ) : (
+      <Icon status="success">
+        <CheckCircleIcon />
+      </Icon>
+    );
 
   const isManaged = cluster?.meta?.managed;
   const isReconciliationPaused = cluster?.meta?.reconciliationPaused ?? false;
@@ -155,7 +175,7 @@ export function ClusterCard({
         >
           <FlexItem>
             <Title headingLevel="h2">
-               {isVirtual
+              {isVirtual
                 ? t('ClusterCard.virtual_cluster_details')
                 : t('ClusterCard.Kafka_cluster_details')}
             </Title>
@@ -210,9 +230,7 @@ export function ClusterCard({
                   </>
                 ) : (
                   <>
-                    <Icon status="success">
-                      <CheckCircleIcon />
-                    </Icon>
+                    {statusIcon}
                     <Title headingLevel="h2">
                       {cluster?.attributes.name ?? 'n/a'}
                     </Title>

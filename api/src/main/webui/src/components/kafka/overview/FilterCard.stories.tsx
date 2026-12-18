@@ -1,23 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { expect, within } from 'storybook/test';
 import { MemoryRouter } from 'react-router';
-import type { ProxyFilter } from '@/api/types';
 import { FilterCard } from './FilterCard';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-
-const filters: ProxyFilter[] = [
-  {
-    name: 'record-validation-filter',
-    type: 'RecordValidation',
-  },
-  {
-    name: 'oauth-bearer-validation-filter',
-    type: 'OauthBearerValidation',
-  },
-  {
-    name: 'record-encryption-filter',
-    type: 'RecordEncryption',
-  },
-];
+import {
+  MOCK_FILTERS,
+  missingFilter,
+  restrictedFilter,
+  unreadableFilter,
+} from '@/api/mocks/kroxylicious';
 
 const meta = {
   component: FilterCard,
@@ -40,7 +31,7 @@ const meta = {
     layout: 'padded',
   },
   args: {
-    filters,
+    filters: MOCK_FILTERS,
     isLoading: false,
   },
 } satisfies Meta<typeof FilterCard>;
@@ -67,6 +58,78 @@ export const NoFilters: Story = {
 
 export const SingleFilter: Story = {
   args: {
-    filters: [filters[0]],
+    filters: [MOCK_FILTERS[0]],
+  },
+};
+
+/** A failed request must not look like a chain with no filters. */
+export const LoadError: Story = {
+  args: {
+    filters: [],
+    isError: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.queryByText(/no filters running/i),
+    ).not.toBeInTheDocument();
+  },
+};
+
+/** Filters the user may not see keep their position in the chain. */
+export const WithRestrictedFilter: Story = {
+  args: {
+    filters: [MOCK_FILTERS[0], restrictedFilter(1), MOCK_FILTERS[2]],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Restricted')).toBeInTheDocument();
+    // Restricted entries are not links
+    await expect(canvas.getAllByRole('link')).toHaveLength(2);
+  },
+};
+
+export const UnreadableFilterType: Story = {
+  args: {
+    filters: [MOCK_FILTERS[0], unreadableFilter('broken-filter')],
+  },
+};
+
+/** A referenced filter that does not exist keeps its position, with an error. */
+export const MissingFilter: Story = {
+  args: {
+    filters: [MOCK_FILTERS[0], missingFilter('deleted-filter'), MOCK_FILTERS[2]],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('deleted-filter')).toBeInTheDocument();
+    await expect(canvas.getByText('Type unavailable')).toBeInTheDocument();
+  },
+};
+
+/** `spec.type` may be a class name and may not be a known type. */
+export const ClassNameAndUnknownTypes: Story = {
+  args: {
+    filters: [
+      {
+        ...MOCK_FILTERS[2],
+        attributes: {
+          name: 'encrypt-by-class',
+          filterType: 'io.kroxylicious.filter.encryption.RecordEncryption',
+        },
+      },
+      {
+        ...MOCK_FILTERS[0],
+        id: 'a3JveHlsaWNpb3VzLGF1dGh6',
+        attributes: { name: 'acl-rules', filterType: 'Authorization' },
+      },
+    ],
+  },
+};
+
+/** A filter used twice appears once per use, with the same id. */
+export const RepeatedFilter: Story = {
+  args: {
+    filters: [MOCK_FILTERS[0], MOCK_FILTERS[1], MOCK_FILTERS[0]],
   },
 };

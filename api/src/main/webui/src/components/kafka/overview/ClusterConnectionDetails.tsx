@@ -20,7 +20,6 @@ import {
 } from '@patternfly/react-core';
 import { ExternalLinkAltIcon } from '@patternfly/react-icons';
 import { KafkaCluster } from '@/api/types';
-import { useVirtualClusterGateways } from '@/api/hooks/useVirtualCluster';
 import { isVirtualCluster } from '@/utils/virtualCluster';
 import { VirtualClusterGateways } from './VirtualClusterGateway';
 
@@ -43,12 +42,9 @@ export function ClusterConnectionDetails({
 
   const isVirtual = cluster ? isVirtualCluster(cluster) : false;
 
-  // Gateways come from the cluster when the API provides them; otherwise fall
-  // back to the mocked gateway data until the live API is available.
-  const { data: gatewaysData } = useVirtualClusterGateways(
-    isVirtual ? cluster?.id : undefined
-  );
-  const gateways = cluster?.attributes.gateways ?? gatewaysData?.data ?? [];
+  // Gateways are an attribute of the cluster (`fields[kafkas]=gateways`).
+  // An empty list means the proxy has not reported them yet.
+  const gateways = cluster?.attributes.gateways ?? [];
 
   return (
     <Stack hasGutter>

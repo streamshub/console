@@ -21,6 +21,11 @@ export interface UpstreamKafkaDetailsCardProps {
   brokersOnline: number;
   brokersTotal: number;
   isLoading: boolean;
+  /**
+   * Name of the target's Kroxylicious KafkaService. Shown when the target is
+   * not a console cluster the user can view (`cluster` is undefined).
+   */
+  targetName?: string | null;
 }
 
 export function UpstreamKafkaDetailsCard({
@@ -29,9 +34,14 @@ export function UpstreamKafkaDetailsCard({
   brokersOnline,
   brokersTotal,
   isLoading,
+  targetName,
 }: UpstreamKafkaDetailsCardProps) {
   const { t } = useTranslation();
   const isManaged = cluster?.meta?.managed;
+  // The target is not a console cluster, or cannot be read: its broker and
+  // group counts are unknown, which is not the same as zero.
+  const isUnknown = !isLoading && !cluster;
+  const notAvailable = t('ClustersTable.not_available');
 
   const COLS = { span: 12, md: 6, xl: 3 } as const;
 
@@ -46,10 +56,14 @@ export function UpstreamKafkaDetailsCard({
     isLoading ? (
       <Skeleton width='60%' />
     ) : (
-      <Truncate content={cluster?.attributes.name ?? 'N/A'} />
+      <Truncate
+        content={cluster?.attributes.name ?? targetName ?? notAvailable}
+      />
     ),
     isLoading ? (
       <Skeleton width='40%' />
+    ) : isUnknown ? (
+      notAvailable
     ) : (
       <>
         {brokersOnline}/{brokersTotal}
@@ -57,8 +71,11 @@ export function UpstreamKafkaDetailsCard({
     ),
     isLoading ? (
       <Skeleton width='40%' />
+    ) : isUnknown ? (
+      notAvailable
     ) : (
-      <Link to='../groups'>{groupsCount ?? 0}</Link>
+      // The count is the upstream cluster's, so link to the upstream cluster
+      <Link to={`/kafka/${cluster?.id}/groups`}>{groupsCount ?? 0}</Link>
     ),
     isLoading ? (
       <Skeleton width='50%' />
@@ -75,7 +92,7 @@ export function UpstreamKafkaDetailsCard({
         )}
       </>
     ) : (
-      t('ClustersTable.not_available')
+      notAvailable
     ),
   ];
 

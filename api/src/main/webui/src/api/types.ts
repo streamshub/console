@@ -908,9 +908,26 @@ export interface ProxyVirtualCluster {
 }
 
 
-
-export interface ProxyFilter {
-  name: string;
-  type: string;
-  manifest?: string;
+/**
+ * An entry in a virtual cluster's filter chain, as returned by
+ * `GET /api/kafkas/{clusterId}/filters`.
+ *
+ * A filter the user may not see stays in its position as a "restricted"
+ * entry: `meta.restricted` is true, it has a placeholder id and no attribute
+ * values. A filter used more than once appears once per use, with the same id.
+ */
+export interface ProxyFilter extends Resource {
+  id: string;
+  type: 'kafkaProxyFilters';
+  attributes: {
+    name?: string | null;
+    /** `spec.type` exactly as written (short name or class name), or an error. */
+    filterType?: string | JsonApiError | null;
+    /**
+     * The filter's manifest as an object, or an error. Not returned by the
+     * list endpoint unless requested; returned by default when describing.
+     */
+    manifest?: Record<string, unknown> | JsonApiError | null;
+  };
+  meta?: MetaWithPrivileges & { restricted?: boolean };
 }

@@ -22,12 +22,16 @@ export function KafkaClusterSidebar() {
   const { sidebarExpanded } = useAppLayout();
   const location = useLocation();
 
+  // Same fields as KafkaLayout, so both share one cached request
   const { data } = useKafkaCluster(kafkaId, {
     fields:
-      'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions,gateways,targetClusters',
+      'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions',
   });
   const kafkaCluster = data?.data;
   const isVirtual = kafkaCluster ? isVirtualCluster(kafkaCluster) : false;
+  // Kafka Connect and Kafka Users only apply to Kafka clusters. Wait for the
+  // cluster to load so they do not flash up for a virtual cluster.
+  const isKafka = kafkaCluster !== undefined && !isVirtual;
 
   const navItems: NavItemConfig[] = [
     {
@@ -54,9 +58,8 @@ export function KafkaClusterSidebar() {
       label: t('kafka.nodes'),
       path: `/kafka/${kafkaId}/nodes`,
     },
-    ...(isVirtual
-      ? []
-      : [
+    ...(isKafka
+      ? [
           {
             id: 'connect',
             label: t('kafka.connect.title'),
@@ -67,7 +70,8 @@ export function KafkaClusterSidebar() {
             label: t('kafka.users'),
             path: `/kafka/${kafkaId}/users`,
           },
-        ]),
+        ]
+      : []),
     {
       id: 'groups',
       label: t('kafka.groups'),
@@ -94,7 +98,8 @@ export function KafkaClusterSidebar() {
 
   return (
     <PageSidebar isSidebarOpen={sidebarExpanded}>
-        <PageSidebarBody>
+      <PageSidebarBody>
+        {isVirtual && (
           <Flex
             direction={{ default: 'column' }}
             flexWrap={{ default: 'nowrap' }}
@@ -102,19 +107,20 @@ export function KafkaClusterSidebar() {
           >
             <FlexItem style={{ minWidth: 0 }}>
               <Content component="h2">
-                <Truncate content={kafkaCluster?.attributes.name ?? kafkaId ?? ''} />
+                <Truncate
+                  content={kafkaCluster?.attributes.name ?? kafkaId ?? ''}
+                />
               </Content>
             </FlexItem>
-            {isVirtual && (
-              <FlexItem>
-                <Label color={CLUSTER_TYPE_COLOR.virtual} isCompact>
-                  {t('kafka.virtualCluster')}
-                </Label>
-              </FlexItem>
-            )}
+            <FlexItem>
+              <Label color={CLUSTER_TYPE_COLOR.virtual} isCompact>
+                {t('kafka.virtualCluster')}
+              </Label>
+            </FlexItem>
           </Flex>
-          {navigation}
-        </PageSidebarBody>
+        )}
+        {navigation}
+      </PageSidebarBody>
     </PageSidebar>
   );
 }

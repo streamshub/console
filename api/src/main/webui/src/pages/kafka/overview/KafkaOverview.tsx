@@ -33,6 +33,7 @@ import { TopicsPartitionsCard } from '@/components/kafka/overview/TopicsPartitio
 import { TopicChartsCard } from '@/components/kafka/overview/TopicChartsCard';
 import { UpstreamKafkaDetailsCard } from '@/components/kafka/overview/UpstreamKafkaDetailsCard';
 import { FilterCard } from '@/components/kafka/overview/FilterCard';
+import { IngressMetricsCard } from '@/components/kafka/overview/IngressMetricsCard';
 import { ClusterConnectionProvider } from '@/components/kafka/overview/ClusterConnectionProvider';
 import {
   useTargetCluster,
@@ -139,11 +140,13 @@ function KafkaOverviewContent() {
     (topicsMeta?.summary?.statuses?.PartiallyOffline ?? 0);
   const offline = topicsMeta?.summary?.statuses?.Offline ?? 0;
 
-  // Virtual clusters don't report broker metrics.
+  // The Kafka metrics queries are written for Strimzi brokers, so virtual
+  // clusters must not run them (#3244): until they have queries of their own,
+  // the charts show their empty state.
   const metricsAvailable = !isVirtualCluster;
 
   // Data for the virtual-cluster-only overview cards.
-  // The target comes from the cluster's `targetClusters` attribute (PR #3304).
+  // The target comes from the cluster's `targetClusters` attribute (#3270).
   const targetCluster = useTargetCluster(cluster);
   // Fetch the console cluster behind the target when its id resolved; a null
   // or error clusterId means there is no cluster to link to / read.
@@ -157,8 +160,11 @@ function KafkaOverviewContent() {
     targetCluster && !isJsonApiError(targetCluster.clusterId)
       ? targetCluster.name
       : undefined;
-  const { data: filtersData, isLoading: filtersLoading } =
-    useVirtualClusterFilters(isVirtualCluster ? kafkaId : undefined);
+  const {
+    data: filtersData,
+    isLoading: filtersLoading,
+    isError: filtersError,
+  } = useVirtualClusterFilters(isVirtualCluster ? kafkaId : undefined);
   const filters = filtersData?.data ?? [];
 
   // Broker and group counts for the upstream (target) Kafka cluster.
@@ -268,13 +274,21 @@ function KafkaOverviewContent() {
               brokersOnline={targetBrokersOnline}
               brokersTotal={targetBrokersTotal}
               isLoading={isLoading || targetLoading}
+              targetName={targetClusterLabel}
             />
           ) : undefined
         }
         filterCard={
           isVirtualCluster ? (
-            <FilterCard filters={filters} isLoading={filtersLoading} />
+            <FilterCard
+              filters={filters}
+              isLoading={filtersLoading}
+              isError={filtersError}
+            />
           ) : undefined
+        }
+        ingressMetricsCard={
+          isVirtualCluster ? <IngressMetricsCard /> : undefined
         }
         clusterChartsCard={
           <ClusterChartsCard

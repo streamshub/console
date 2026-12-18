@@ -1,105 +1,86 @@
 /**
  * Mock Kroxylicious data.
  *
- * The backend does not yet expose Kroxylicious proxies, gateways or filters,
- * so the Kroxylicious UI is built against this data. Every consumer goes
- * through the hooks in `@/api/hooks/useKafkaProxies` and
- * `@/api/hooks/useVirtualCluster`; those hooks are the only places that
- * need to change once the real API is available.
+ * The filters API (`GET /api/kafkas/{clusterId}/filters`) is not yet wired to
+ * the UI, so the Kroxylicious UI is built against this data. The mocks have
+ * the shape of the real JSON:API response, so switching to live data only
+ * means replacing the `queryFn` in `@/api/hooks/useVirtualCluster`.
  *
- * TODO(live-api): delete this module when the proxy API is available.
+ * Gateways and target clusters are not mocked here: they are attributes of
+ * the cluster resource (`fields[kafkas]=gateways,targetClusters`).
+ *
+ * TODO(live-api, #3172): delete this module when the filters API is wired up.
  */
 
-import type {
-  KafkaProxy,
-  ProxyFilter,
-  VirtualClusterGateway,
-} from '@/api/types';
+import type { JsonApiError, ProxyFilter } from '@/api/types';
 
-export const MOCK_PROXY_ID = 'a3JveHlsaWNpb3VzLG15LXByb3h5';
+const filterId = (name: string) => btoa(`kroxylicious,${name}`);
 
-export const MOCK_PROXY_MANIFEST = `apiVersion: kroxylicious.io/v1alpha1
-kind: KafkaProxy
-metadata:
-  name: my-proxy
-  namespace: kroxylicious
-spec:
-  infrastructure:
-    proxyContainer:
-      resources:
-        limits:
-          cpu: 500m
-          memory: 512Mi
-`;
+const error = (
+  status: string,
+  title: string,
+  detail: string
+): JsonApiError => ({ status, title, detail, meta: { type: 'error' } });
 
-export const MOCK_PROXIES: KafkaProxy[] = [
-  {
-    id: MOCK_PROXY_ID,
-    type: 'kafkaProxies',
-    attributes: {
-      name: 'my-proxy',
-      namespace: 'kroxylicious',
-      creationTimestamp: '2025-01-15T10:00:00Z',
-      conditions: [{ type: 'Ready', status: 'True' }],
-      replicas: 1,
-      virtualClusters: [{ name: 'my-virtual-cluster', ready: true }],
-      resources: {
-        limits: { cpu: '500m', memory: '512Mi' },
-        requests: { cpu: '250m', memory: '256Mi' },
-      },
-      manifest: MOCK_PROXY_MANIFEST,
-    },
+/**
+ * A chain entry as the list endpoint returns it: `name` and `filterType` only.
+ * The manifest is not in the list's default fields; it is returned only by
+ * the describe endpoint, or when requested with `fields[kafkaProxyFilters]`.
+ */
+const filter = (name: string, filterType: string): ProxyFilter => ({
+  id: filterId(name),
+  type: 'kafkaProxyFilters',
+  attributes: { name, filterType },
+  meta: { privileges: ['GET'] },
+});
+
+/** A chain entry the user's rules do not cover, kept in its position. */
+export const restrictedFilter = (position: number): ProxyFilter => ({
+  id: `restricted-${position}`,
+  type: 'kafkaProxyFilters',
+  attributes: {},
+  meta: { restricted: true },
+});
+
+/** A chain entry the console is not permitted to read from Kubernetes. */
+export const unreadableFilter = (name: string): ProxyFilter => ({
+  id: filterId(name),
+  type: 'kafkaProxyFilters',
+  attributes: {
+    name,
+    filterType: error(
+      '403',
+      'Unable to read filter',
+      'The console is not permitted to read this filter'
+    ),
   },
-];
+  meta: { privileges: ['GET'] },
+});
 
-export const MOCK_GATEWAYS: VirtualClusterGateway[] = [
-  {
-    name: 'default',
-    protocol: 'TCP',
-    bootstrapServer: 'my-virtual-cluster.kroxylicious.svc:9092',
+/**
+ * A filter the VirtualKafkaCluster references that does not exist. It keeps
+ * its position in the chain, with the error in place of its type.
+ */
+export const missingFilter = (name: string): ProxyFilter => ({
+  id: filterId(name),
+  type: 'kafkaProxyFilters',
+  attributes: {
+    name,
+    filterType: error(
+      '404',
+      'Filter not found',
+      `KafkaProtocolFilter ${name} in namespace kroxylicious, referenced by VirtualKafkaCluster my-virtual-cluster, does not exist`
+    ),
   },
-  {
-    name: 'external',
-    protocol: 'TLS',
-    bootstrapServer: 'my-virtual-cluster.example.com:443',
-  },
-];
+  meta: { privileges: ['GET'] },
+});
 
+/** The filter chain, in the order filters are applied to requests. */
 export const MOCK_FILTERS: ProxyFilter[] = [
-  {
-    name: 'validate-records',
-    type: 'RecordValidation',
-    manifest: `apiVersion: kroxylicious.io/v1alpha1
-kind: KafkaProtocolFilter
-metadata:
-  name: validate-records
-  namespace: kroxylicious
-spec:
-  type: RecordValidation
-`,
-  },
-  {
-    name: 'validate-oauth',
-    type: 'OauthBearerValidation',
-    manifest: `apiVersion: kroxylicious.io/v1alpha1
-kind: KafkaProtocolFilter
-metadata:
-  name: validate-oauth
-  namespace: kroxylicious
-spec:
-  type: OauthBearerValidation
-`,
-  },
-  {
-    name: 'encrypt-records',
-    type: 'RecordEncryption',
-    manifest: `apiVersion: kroxylicious.io/v1alpha1
-kind: KafkaProtocolFilter
-metadata:
-  name: encrypt-records
-  namespace: kroxylicious
-spec:
-  type: RecordEncryption
-`,
-  },
+  filter('validate-records', 'RecordValidation'),
+  filter('validate-oauth', 'OauthBearerValidation'),
+  filter('encrypt-records', 'RecordEncryption'),
 ];
+
+/** Response document for `GET /api/kafkas/{clusterId}/filters`. */
+export const MOCK_FILTERS_RESPONSE = { data: MOCK_FILTERS };
