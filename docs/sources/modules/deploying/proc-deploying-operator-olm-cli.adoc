@@ -34,7 +34,8 @@ In this example, the namespace variable is defined as `operator-namespace`.
 . Install the console operator with the OLM.
 +
 Use the sample installation files located in `install/console-operator/olm`. 
-These files install the operator with cluster-wide scope, allowing it to manage console resources across all namespaces. 
+These files install the operator with cluster-wide scope, but the operator manages `Console` resources only in its own namespace unless `CONSOLE_WATCH_NAMESPACES` says otherwise.
+See xref:ref-operator-configuration-{context}[Configuring the console operator] for how to set it through the Subscription.
 Run the following command to apply the YAML files and deploy the operator to the defined namespace:
 +
 [source,shell]
