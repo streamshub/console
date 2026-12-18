@@ -132,6 +132,34 @@ class KafkaClustersAutoMarkingIT {
     }
 
     @Test
+    void clustersSortedByClusterTypeCanBePaged() {
+        createAcceptedVkc(NO_KIND_NO_NS_BOOTSTRAP, FALLBACK_NAMESPACE);
+
+        // `virtual` sorts first when descending, so the first page's cursor carries `virtual`
+        String firstPageCursor = whenRequesting(req -> req
+                .queryParam("sort", "-clusterType,name")
+                .queryParam("page[size]", 1)
+                .queryParam("fields[kafkas]", "name")
+                .get())
+            .assertThat()
+            .statusCode(200)
+            .body("data.id", contains(NO_KIND_NO_NS_CLUSTER_ID))
+            .extract()
+            .path("data[0].meta.page.cursor");
+
+        // Without restoring clusterType from the cursor, this page would be empty
+        whenRequesting(req -> req
+                .queryParam("sort", "-clusterType,name")
+                .queryParam("page[size]", 1)
+                .queryParam("page[after]", firstPageCursor)
+                .queryParam("fields[kafkas]", "name")
+                .get())
+            .assertThat()
+            .statusCode(200)
+            .body("data.id", contains(EXPLICIT_KIND_CLUSTER_ID));
+    }
+
+    @Test
     void virtualClusterWithoutConfiguredNamespaceFallsBackToVkcNamespace() {
         createAcceptedVkc(NO_KIND_NO_NS_BOOTSTRAP, FALLBACK_NAMESPACE);
 
