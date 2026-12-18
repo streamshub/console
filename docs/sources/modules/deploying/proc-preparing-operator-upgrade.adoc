@@ -1,0 +1,109 @@
+:_mod-docs-content-type: PROCEDURE
+
+// Module included in the following assemblies:
+//
+// assembly-deploying.adoc
+
+[id='proc-preparing-operator-upgrade-{context}']
+= Preparing to upgrade the console operator
+
+[role="_abstract"]
+From this release the console operator manages `Console` resources only in the namespaces listed in the `CONSOLE_WATCH_NAMESPACES` setting.
+By default this is the operator's own namespace.
+Complete the steps in this procedure before you upgrade, so that none of your consoles are left without management.
+
+[NOTE]
+====
+You can safely set `CONSOLE_WATCH_NAMESPACES` before you upgrade.
+The operator version you are running now ignores the setting, and the upgraded operator reads it on startup.
+The same applies to `CONSOLE_AUDIT_INTERVAL`, which controls how often the operator reports consoles outside the watched namespaces.
+====
+
+.Prerequisites
+
+* You have cluster administrator access to the cluster where the console operator is installed.
+
+.Procedure
+
+. List the existing `Console` resources.
+On OpenShift the full resource name matters, because `oc get console` resolves to the cluster's own `consoles.config.openshift.io` resource:
++
+[source,shell]
+----
+oc get consoles.console.streamshub.github.com -A
+----
+
+. List the cluster-wide bindings the operator has created, with the namespace each one grants access to:
++
+[source,shell]
+----
+oc get clusterrolebinding -l app.kubernetes.io/managed-by=streamshub-console-operator \
+  -o custom-columns='NAME:.metadata.name,ROLE:.roleRef.name,SA_NAMESPACE:.subjects[0].namespace,SA:.subjects[0].name'
+----
++
+Any binding whose `SA_NAMESPACE` does not match a `Console` from the previous step is a leftover from a `Console` that no longer exists, and can be removed.
+
+. Decide which namespaces should host `Console` resources.
++
+Choose namespaces where only cluster administrators can create workloads, because each `Console` instance receives cluster-wide permissions through its ServiceAccounts.
+To check who can create workloads in a namespace, run:
++
+[source,shell]
+----
+oc adm policy who-can create serviceaccounts/token -n <namespace>
+oc adm policy who-can create pods -n <namespace>
+----
+
+. Delete any `Console` you do not want to keep, now, while the current operator still manages it.
+A normal `oc delete` lets the operator remove the resources it created straight away.
+After the upgrade, deleting a `Console` outside the watched namespaces still removes those resources, but only on the operator's next periodic check, as described in xref:ref-namespace-not-watched-{context}[Troubleshooting NamespaceNotWatched].
+
+. Set `CONSOLE_WATCH_NAMESPACES` on the Subscription before you upgrade:
++
+[source,yaml]
+----
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: streamshub-console-sub
+spec:
+  # ...
+  config:
+    env:
+      - name: CONSOLE_WATCH_NAMESPACES
+        value: "streams-console,team-a-console"
+----
++
+A merge patch of `spec.config.env` replaces the whole list, so edit the Subscription with `oc edit` or include every existing entry.
+Changing `spec.config` restarts the operator pod.
++
+For non-OLM installations, set the entry on the operator `Deployment` instead.
+Note that re-applying the new release manifest must keep that entry, because a manifest applied with the same values does not remove it, but an editor that drops the entry would.
+
+. If the operator's watched namespaces were already restricted with the Quarkus Operator SDK per-controller property (`QUARKUS_OPERATOR_SDK_CONTROLLERS_CONSOLERECONCILER_NAMESPACES`), set `CONSOLE_WATCH_NAMESPACES` to the same list and keep the existing variable until the upgrade completes.
+The existing variable still takes precedence on the upgraded operator, so keeping the two identical avoids surprises.
+Remove it after the upgrade and check the operator log again.
+
+. Consider setting `installPlanApproval: Manual` on the Subscription for this upgrade, so that you choose when it happens.
+If the upgrade happens before you complete these steps, none of your consoles are removed and the reports described in xref:ref-namespace-not-watched-{context}[Troubleshooting NamespaceNotWatched] show what needs attention.
+
+.Verification
+
+After the upgrade completes:
+
+. Check that the operator log at startup lists the namespaces each controller watches, and that they match `CONSOLE_WATCH_NAMESPACES`:
++
+[source,shell]
+----
+oc logs -n <operator-namespace> deployment/<operator-deployment> | grep "watching namespaces"
+----
+
+. Check that no `Console` reports `Ready=False` with reason `NamespaceNotWatched`:
++
+[source,shell]
+----
+oc get consoles.console.streamshub.github.com -A \
+  -o custom-columns='NAMESPACE:.metadata.namespace,NAME:.metadata.name,REASON:.status.conditions[?(@.type=="Ready")].reason'
+----
+
+. If `QUARKUS_OPERATOR_SDK_CONTROLLERS_CONSOLERECONCILER_NAMESPACES` was set, remove it from the Subscription or Deployment now and check the operator log again.
