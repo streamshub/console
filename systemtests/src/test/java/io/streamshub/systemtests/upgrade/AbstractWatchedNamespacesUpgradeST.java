@@ -2,6 +2,8 @@ package io.streamshub.systemtests.upgrade;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -29,6 +31,7 @@ import io.streamshub.systemtests.utils.resourceutils.kafka.KafkaTopicUtils;
 import io.streamshub.systemtests.utils.testchecks.TopicChecks;
 
 import io.fabric8.kubernetes.api.model.EnvVar;
+import io.fabric8.kubernetes.api.model.HasMetadata;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRole;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBinding;
 import io.fabric8.kubernetes.api.model.rbac.PolicyRule;
@@ -104,7 +107,13 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
         LOGGER.info("Installing old Console Operator watching only '{}' and '{}' after the upgrade", Constants.CO_NAMESPACE, keptNamespace);
         installOldOperator(watchedEnv);
 
-        createDefaultConsole(tcc.namespace(), FROZEN);
+        // the UI checks open the Console at the test case's default hostname
+        ConsoleInstanceSetup.setupIfNeeded(ConsoleInstanceSetup.getDefaultConsoleInstance(
+                        tcc.namespace(), FROZEN, tcc.kafkaName(), tcc.kafkaUserName())
+                .editSpec()
+                    .withHostname(ConsoleUtils.getConsoleUiHostname(tcc.consoleInstanceName()))
+                .endSpec()
+                .build());
         createDefaultConsole(tcc.namespace(), REMOVED);
         createConsoleUsingPlainListener(keptNamespace, KEPT);
         createConsoleUsingPlainListener(goneNamespace, GONE);
@@ -121,6 +130,8 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
         LOGGER.info("Upgrading the Console Operator with watched namespaces '{}' and '{}'", Constants.CO_NAMESPACE, keptNamespace);
         upgradeOperator(watchedEnv);
         awaitNewOperatorVersion();
+        // the version label changes before the new pod runs, so wait for the rollout
+        awaitOperatorRolledOut();
 
         // 3. the operator now watches exactly the configured namespaces
         var operatorLog = WatchedNamespacesUtils.getOperatorPodLog(Constants.CO_NAMESPACE,
@@ -206,9 +217,10 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
         LOGGER.info("Adding '{}' to the watched namespaces", tcc.namespace());
         consoleOperatorSetup.editEnv(env -> replaceWatchNamespaces(env, Constants.CO_NAMESPACE, keptNamespace, tcc.namespace()));
 
-        // the re-watched Consoles reconcile with exactly one Ready condition
-        awaitConsoleReady(tcc.namespace(), FROZEN);
-        awaitConsoleReady(tcc.namespace(), LATE);
+        // reconciled again with one Ready condition; readiness is not awaited because the new
+        // operator's default API image may not be pullable for a snapshot build
+        awaitConsoleReconciled(tcc.namespace(), FROZEN);
+        awaitConsoleReconciled(tcc.namespace(), LATE);
         assertEquals(1, countReadyConditions(tcc.namespace(), FROZEN));
         assertEquals(1, countReadyConditions(tcc.namespace(), LATE));
 
@@ -230,9 +242,10 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
         awaitConsoleNotWatched(tcc.namespace(), FROZEN);
         awaitConsoleNotWatched(tcc.namespace(), LATE);
 
+        // the Console in a watched namespace is not reported, whatever its readiness
         var keptReady = WatchedNamespacesUtils.getReadyCondition(keptNamespace, KEPT);
-        assertEquals("True", keptReady.getStatus());
-        assertFalse(WatchedNamespacesUtils.NAMESPACE_NOT_WATCHED.equals(keptReady.getReason()));
+        assertFalse(WatchedNamespacesUtils.NAMESPACE_NOT_WATCHED.equals(keptReady.getReason()),
+                () -> "Console in a watched namespace was reported as not watched: " + keptReady.getMessage());
 
         // 7. deleting the namespace of a frozen Console completes
         deleteNamespaceWithFrozenConsole();
@@ -276,6 +289,38 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
         for (var bindingName : goneBindings) {
             assertNull(getClusterRoleBinding(bindingName));
         }
+    }
+
+    /**
+     * Waits until the operator Deployment's latest generation is fully rolled out and the
+     * pods of earlier generations are gone, so that the operator log read next comes from
+     * the new pod.
+     */
+    private void awaitOperatorRolledOut() {
+        var deploymentName = consoleOperatorSetup.getDeploymentName();
+
+        Wait.until("Operator Deployment '%s' is rolled out".formatted(deploymentName), 1000, 300000, () -> {
+            var deployment = ResourceUtils.getKubeResource(io.fabric8.kubernetes.api.model.apps.Deployment.class,
+                    Constants.CO_NAMESPACE, deploymentName);
+            var status = deployment.getStatus();
+            int replicas = Optional.ofNullable(deployment.getSpec().getReplicas()).orElse(1);
+
+            if (status == null || status.getObservedGeneration() == null
+                    || status.getObservedGeneration() < deployment.getMetadata().getGeneration()) {
+                return false;
+            }
+
+            var pods = ResourceUtils.getKubeResourceClient(io.fabric8.kubernetes.api.model.Pod.class)
+                    .inNamespace(Constants.CO_NAMESPACE)
+                    .withLabels(deployment.getSpec().getSelector().getMatchLabels())
+                    .list()
+                    .getItems();
+
+            return Objects.equals(status.getUpdatedReplicas(), replicas)
+                    && Objects.equals(status.getAvailableReplicas(), replicas)
+                    && Objects.equals(status.getReplicas(), replicas)
+                    && pods.size() == replicas;
+        });
     }
 
     private void createDefaultConsole(String namespace, String name) {
@@ -346,6 +391,13 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
         Wait.until("Console '%s/%s' is ready".formatted(namespace, name), 1000, 300000, () -> {
             var ready = WatchedNamespacesUtils.getReadyCondition(namespace, name);
             return ready != null && "True".equals(ready.getStatus());
+        });
+    }
+
+    private void awaitConsoleReconciled(String namespace, String name) {
+        Wait.until("Console '%s/%s' is reconciled again".formatted(namespace, name), 1000, 120000, () -> {
+            var ready = WatchedNamespacesUtils.getReadyCondition(namespace, name);
+            return ready != null && !WatchedNamespacesUtils.NAMESPACE_NOT_WATCHED.equals(ready.getReason());
         });
     }
 
@@ -429,12 +481,32 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
         KafkaTopicUtils.setupTopicsIfNeededAndReturn(tcc.namespace(), tcc.kafkaName(), Constants.REPLICATED_TOPICS_PREFIX, REPLICATED_TOPICS_COUNT, 1, 1, 1);
     }
 
+    /**
+     * Deletes the Consoles while the operator still runs, so that it removes their finalizers.
+     * The resource manager deletes the upgraded operator before the Consoles, after which
+     * every Console with a finalizer waits out the deletion timeout. Finalizers still present
+     * after the wait are removed by hand.
+     */
     @AfterEach
     void testCaseTeardown() {
-        // frozen Consoles otherwise block namespace deletion
-        WatchedNamespacesUtils.removeConsoleInstancesFinalizersWithoutWait(tcc.namespace());
-        WatchedNamespacesUtils.removeConsoleInstancesFinalizersWithoutWait(keptNamespace);
-        WatchedNamespacesUtils.removeConsoleInstancesFinalizersWithoutWait(goneNamespace);
+        var namespaces = List.of(tcc.namespace(), keptNamespace, goneNamespace);
+        var client = ResourceUtils.getKubeResourceClient(Console.class);
+
+        if (ResourceUtils.getKubeResource(io.fabric8.kubernetes.api.model.apiextensions.v1.CustomResourceDefinition.class,
+                HasMetadata.getFullResourceName(Console.class)) == null) {
+            // the operator was never installed, so there are no Consoles
+            return;
+        }
+
+        namespaces.forEach(ns -> client.inNamespace(ns).delete());
+
+        long deadline = System.currentTimeMillis() + 2 * AUDIT_INTERVAL_MS + 30_000;
+        while (System.currentTimeMillis() < deadline
+                && namespaces.stream().anyMatch(ns -> !client.inNamespace(ns).list().getItems().isEmpty())) {
+            Utils.sleepWait(2000);
+        }
+
+        namespaces.forEach(WatchedNamespacesUtils::removeConsoleInstancesFinalizersWithoutWait);
     }
 
     @AfterAll
