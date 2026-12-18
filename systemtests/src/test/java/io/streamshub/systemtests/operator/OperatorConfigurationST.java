@@ -48,6 +48,7 @@ class OperatorConfigurationST extends AbstractST {
     private static final Logger LOGGER = LogWrapper.getLogger(OperatorConfigurationST.class);
     private static final String DENIED_ACTION_ENV = "env:CONSOLE_SERVICE_ACCOUNT_ACCESS_REVIEW_DENIED_ACTION:";
     private static final String NO_DEFAULT_CONSOLE_TAG = "no-default-console";
+    private static final String UNSET_ENV_TAG = "unset-env:";
     private static final String PER_CONTROLLER_NAMESPACES_ENV = "QUARKUS_OPERATOR_SDK_CONTROLLERS_CONSOLERECONCILER_NAMESPACES";
 
     protected TestCaseConfig tcc;
@@ -119,6 +120,30 @@ class OperatorConfigurationST extends AbstractST {
     @Tag("env:" + InstallConfig.AUDIT_INTERVAL_ENV + ":10s")
     @Tag(NO_DEFAULT_CONSOLE_TAG)
     void testConsoleOutsideWatchedNamespacesIsNotReconciled() {
+        assertConsoleOutsideWatchedNamespacesIsNotReconciled();
+    }
+
+    /**
+     * The setting that ships: without CONSOLE_WATCH_NAMESPACES the operator watches only its
+     * own namespace.
+     */
+    @Test
+    @Tag(UNSET_ENV_TAG + InstallConfig.WATCH_NAMESPACES_ENV)
+    @Tag("env:" + InstallConfig.AUDIT_INTERVAL_ENV + ":10s")
+    @Tag(NO_DEFAULT_CONSOLE_TAG)
+    void testDefaultWatchesOnlyTheOperatorNamespace() {
+        var operatorEnv = KubeResourceManager.get().kubeClient().getClient().apps().deployments()
+                .inNamespace(Constants.CO_NAMESPACE)
+                .withName(consoleOperatorSetup.getDeploymentName())
+                .get()
+                .getSpec().getTemplate().getSpec().getContainers().get(0).getEnv();
+        assertTrue(operatorEnv.stream().noneMatch(e -> InstallConfig.WATCH_NAMESPACES_ENV.equals(e.getName())),
+                () -> "Expected the operator to run without " + InstallConfig.WATCH_NAMESPACES_ENV + ": " + operatorEnv);
+
+        assertConsoleOutsideWatchedNamespacesIsNotReconciled();
+    }
+
+    private void assertConsoleOutsideWatchedNamespacesIsNotReconciled() {
         var consoleName = tcc.consoleInstanceName();
         // no wait for readiness: the Console is never reconciled
         KubeResourceManager.get().createResourceWithoutWait(ConsoleInstanceSetup.getDefaultConsoleInstance(
@@ -196,18 +221,26 @@ class OperatorConfigurationST extends AbstractST {
                 .filter(tag -> tag.startsWith("env:"))
                 .map(tag -> tag.substring("env:".length()).split(":"))
                 .collect(Collectors.toMap(e -> e[0], e -> e[1]));
+        var unsetEnvs = testInfo.getTags()
+                .stream()
+                .filter(tag -> tag.startsWith(UNSET_ENV_TAG))
+                .map(tag -> tag.substring(UNSET_ENV_TAG.length()))
+                .collect(Collectors.toSet());
         var tags = testInfo.getTags();
 
         // editEnv will wait until the operator deployment is ready with the variable changes
-        LOGGER.info("Setting envs on Console operator: {}", setEnvs);
+        LOGGER.info("Setting envs on Console operator: {}, removing: {}", setEnvs, unsetEnvs);
         consoleOperatorSetup.editEnv(env -> {
             var newEnv = new ArrayList<>(env);
-            // env vars applied by a previous test are reset first
-            newEnv.removeIf(e -> appliedEnvNames.contains(e.getName()) || setEnvs.containsKey(e.getName()));
+            // env vars applied or removed by a previous test are reset first
+            newEnv.removeIf(e -> appliedEnvNames.contains(e.getName())
+                    || setEnvs.containsKey(e.getName())
+                    || unsetEnvs.contains(e.getName()));
             setEnvs.forEach((k, v) -> newEnv.add(new EnvVar(k, v, null)));
 
-            // restore the all-namespaces default after a previous test replaced it
+            // restore the all-namespaces default after a previous test replaced or removed it
             if (!setEnvs.containsKey(InstallConfig.WATCH_NAMESPACES_ENV)
+                    && !unsetEnvs.contains(InstallConfig.WATCH_NAMESPACES_ENV)
                     && appliedEnvNames.contains(InstallConfig.WATCH_NAMESPACES_ENV)) {
                 newEnv.add(new EnvVar(InstallConfig.WATCH_NAMESPACES_ENV, InstallConfig.ALL_NAMESPACES, null));
             }
@@ -215,6 +248,7 @@ class OperatorConfigurationST extends AbstractST {
             return newEnv;
         });
         appliedEnvNames = new HashSet<>(setEnvs.keySet());
+        appliedEnvNames.addAll(unsetEnvs);
 
         if (!tags.contains(NO_DEFAULT_CONSOLE_TAG)) {
             this.console = ConsoleInstanceSetup.getDefaultConsoleInstance(
