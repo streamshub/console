@@ -27,7 +27,8 @@ By default the operator manages `Console` resources only in its own namespace. U
 A comma-separated list of namespaces the operator watches for `Console` resources.
 +
 --
-* When the setting is not present, or its value is empty, the operator watches its own namespace.
+* When the setting is not present, or its value names no namespace (for example an empty value or `,`), the operator watches its own namespace.
+* Spaces around namespace names are ignored, so `team-a, team-b` and `team-a,team-b` are the same.
 * To watch every namespace, set the value to `JOSDK_ALL_NAMESPACES`. The operator logs a warning at startup when it watches every namespace.
 * The special values `JOSDK_WATCH_CURRENT` and `JOSDK_ALL_NAMESPACES` cannot be combined with namespace names. To watch the operator's namespace together with others, list the operator's namespace explicitly.
 --
@@ -85,6 +86,8 @@ watches:
 `Console`, when there are any, and how to manage or remove it. See
 xref:ref-namespace-not-watched-{context}[Troubleshooting NamespaceNotWatched] for the
 full description.
+* The ClusterRoles of the embedded Prometheus instances of those `Console` resources are
+kept at the permissions the current operator version grants.
 * `Console` resources outside the watched namespaces that were deleted have the
 ClusterRoleBindings and ClusterRoles created for them removed, followed by the
 operator's finalizer, so the deletion completes. A deleted `Console` therefore waits

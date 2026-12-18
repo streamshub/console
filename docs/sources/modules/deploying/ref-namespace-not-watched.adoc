@@ -20,7 +20,8 @@ A `Console` that reports `NamespaceNotWatched` keeps running as it was, but the 
 
 * It does not pick up spec changes, and it does not receive newer console images when the operator is upgraded.
 * The resources created for it remain in place, including its ServiceAccounts and the ClusterRoleBindings that grant its cluster-wide permissions.
-* A `Console` that an earlier operator version reconciled keeps the permissions that version granted, which can be broader than what the current version grants, until it is managed again or removed.
+* The operator keeps the ClusterRole of the `Console` instance's embedded Prometheus at the permissions the current version grants.
+Its Prometheus configuration, however, still comes from the operator version that last reconciled it, so a `Console` that an earlier version reconciled can show no CPU, memory or volume metrics until it is managed again.
 
 The message on the condition names the ClusterRoleBindings that remain, when there are any, so you can see exactly which access still exists.
 
@@ -51,6 +52,7 @@ Use `oc delete --wait=false` if you do not want the command to wait.
 
 The operator only removes a ClusterRoleBinding when every subject in it is one of the ServiceAccounts of the deleted `Console`.
 It logs a warning for a binding that also names other subjects and leaves it in place.
+Such a binding keeps granting its role to every ServiceAccount name it lists, including a ServiceAccount created later with the same name, so remove it or edit its subjects by hand.
 It only removes a ClusterRole it created and that no other binding still refers to.
 
 The same applies when you delete the namespace: the namespace finishes deleting once the operator has removed the finalizers of the `Console` resources in it.
