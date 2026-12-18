@@ -1,5 +1,6 @@
 package io.streamshub.console;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -19,14 +20,16 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
 import org.jboss.logging.Logger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import io.fabric8.kubernetes.api.model.DefaultKubernetesResourceList;
 import io.fabric8.kubernetes.api.model.HasMetadata;
@@ -38,6 +41,11 @@ import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBinding;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBindingBuilder;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBindingListBuilder;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBuilder;
+import io.fabric8.kubernetes.api.model.rbac.PolicyRuleBuilder;
+import io.fabric8.kubernetes.api.model.rbac.RoleBinding;
+import io.fabric8.kubernetes.api.model.rbac.RoleBindingBuilder;
+import io.fabric8.kubernetes.api.model.rbac.RoleBindingList;
+import io.fabric8.kubernetes.api.model.rbac.RoleBindingListBuilder;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.fabric8.kubernetes.client.dsl.AnyNamespaceOperation;
@@ -76,6 +84,7 @@ class WatchedNamespaceAuditBeanTest {
     NonNamespaceOperation<ClusterRoleBinding, ?, Resource<ClusterRoleBinding>> crbOp;
     NonNamespaceOperation<ClusterRole, ?, Resource<ClusterRole>> clusterRoleOp;
     MixedOperation<Console, ?, Resource<Console>> consoleOp;
+    AnyNamespaceOperation<RoleBinding, RoleBindingList, Resource<RoleBinding>> roleBindingsQuery;
 
     @SuppressWarnings("unchecked")
     @BeforeEach
@@ -105,6 +114,11 @@ class WatchedNamespaceAuditBeanTest {
         doReturn(clusterRoleOp).when(rbac).clusterRoles();
         doReturn(crbOp).when(crbOp).withLabel(ConsoleResource.MANAGED_BY_LABEL, ConsoleResource.MANAGER);
         doReturn(new ClusterRoleBindingListBuilder().build()).when(crbOp).list();
+        var roleBindingsOp = mock(MixedOperation.class);
+        roleBindingsQuery = mock(AnyNamespaceOperation.class);
+        doReturn(roleBindingsOp).when(rbac).roleBindings();
+        doReturn(roleBindingsQuery).when(roleBindingsOp).inAnyNamespace();
+        doReturn(new RoleBindingListBuilder().build()).when(roleBindingsQuery).list();
         // roles not stubbed by a test are not found
         doReturn(mock(Resource.class)).when(clusterRoleOp).withName(anyString());
 
@@ -122,10 +136,13 @@ class WatchedNamespaceAuditBeanTest {
 
         audit = new WatchedNamespaceAudit();
         audit.interval = Duration.ofSeconds(1);
-        audit.selector = Optional.empty();
         audit.logger = logger;
         audit.operator = operator;
         audit.client = client;
+    }
+
+    private void selector(String selector) {
+        doReturn(selector).when(informerConfig).getLabelSelector();
     }
 
     private static Console console(String name) {
@@ -211,7 +228,7 @@ class WatchedNamespaceAuditBeanTest {
 
     @Test
     void selectorIsPassedToConsoleList() {
-        audit.selector = Optional.of("team=a");
+        selector("team=a");
         audit.runSafely();
 
         verify(consoleQuery).withLabelSelector("team=a");
@@ -221,7 +238,7 @@ class WatchedNamespaceAuditBeanTest {
     void blankSelectorIsNotPassedToConsoleList() {
         clearInvocations(consoleQuery);
 
-        audit.selector = Optional.of("");
+        selector("");
         audit.runSafely();
 
         verify(consoleQuery, never()).withLabelSelector(anyString());
@@ -229,7 +246,7 @@ class WatchedNamespaceAuditBeanTest {
 
     @Test
     void consoleLeavingTheSelectorIsLoggedAtWarn() {
-        audit.selector = Optional.of("team=a");
+        selector("team=a");
         audit.runSafely();
 
         // gone from the selector-filtered list, but still present
@@ -246,10 +263,29 @@ class WatchedNamespaceAuditBeanTest {
         verify(logger, never()).infof(contains("was deleted"), any(String.class));
     }
 
+    @SuppressWarnings("unchecked")
+    @Test
+    void differentControllerSelectorsStopTheAudit() {
+        selector("team=a");
+        var other = mock(RegisteredController.class, RETURNS_DEEP_STUBS);
+        var otherInformer = mock(InformerConfiguration.class);
+        var otherConfiguration = other.getConfiguration();
+        doReturn(otherInformer).when(otherConfiguration).getInformerConfig();
+        doReturn("team=b").when(otherInformer).getLabelSelector();
+        var controllers = new LinkedHashSet<>(operator.getRegisteredControllers());
+        controllers.add(other);
+        when(operator.getRegisteredControllers()).thenReturn(controllers);
+
+        audit.runSafely();
+
+        verify(logger).errorf(any(Throwable.class), contains("could NOT run"), any(Duration.class));
+        verify(consoleResourceA, never()).editStatus(any());
+    }
+
     @Test
     void setBasedSelectorIsPassedUnchanged() {
         doReturn(consoleQuery).when(consoleQuery).withLabelSelector("team in (a,b)");
-        audit.selector = Optional.of("team in (a,b)");
+        selector("team in (a,b)");
 
         audit.runSafely();
 
@@ -335,6 +371,119 @@ class WatchedNamespaceAuditBeanTest {
 
         verify(bindingResource, never()).delete();
         verify(deletedResource, never()).patch(any(PatchContext.class), anyString());
+    }
+
+    @Test
+    void roleStillBoundByRoleBindingIsKept() {
+        var deleted = deletedConsole(FINALIZER);
+        var binding = labelledBinding("b-console", "other-console-a-console-clusterrole",
+                "console-a-console-serviceaccount");
+        stubBindings(binding);
+        doReturn(consoleListOf(deleted)).when(consoleQuery).list();
+        doReturn(new RoleBindingListBuilder()
+                .addToItems(new RoleBindingBuilder()
+                        .withNewMetadata().withNamespace("elsewhere").withName("by-hand").endMetadata()
+                        .withNewRoleRef("rbac.authorization.k8s.io", "ClusterRole", "other-console-a-console-clusterrole")
+                        .build())
+                .build())
+            .when(roleBindingsQuery).list();
+
+        var ourRole = role("other-console-a-console-clusterrole", true);
+        var ourRoleResource = resourceFor(ourRole);
+        var deletedResource = resourceFor(deleted);
+        resourceFor(binding);
+
+        audit.runSafely();
+
+        verify(ourRoleResource, never()).delete();
+        verify(deletedResource).patch(any(PatchContext.class), anyString());
+    }
+
+    @Test
+    void unwatchedPrometheusRoleIsRestrictedToCurrentRules() {
+        var role = prometheusRole("other-console-a-prometheus-clusterrole", true, "nodes/proxy");
+        stubBindings(labelledBinding("b-prometheus", name(role), "console-a-prometheus-serviceaccount"));
+        var byName = roleByName(role);
+
+        audit.runSafely();
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<UnaryOperator<ClusterRole>> edit = ArgumentCaptor.forClass(UnaryOperator.class);
+        verify(byName).edit(edit.capture());
+        assertEquals(WatchedNamespaceAudit.PROMETHEUS_RULES, edit.getValue().apply(role).getRules());
+        assertEquals(name(role), edit.getValue().apply(role).getMetadata().getName());
+    }
+
+    @Test
+    void currentOrUnlabelledPrometheusRoleIsNotChanged() {
+        var current = new ClusterRoleBuilder(prometheusRole("current-role", true))
+                .withRules(WatchedNamespaceAudit.PROMETHEUS_RULES)
+                .build();
+        var unlabelled = prometheusRole("unlabelled-role", false, "nodes/proxy");
+        stubBindings(
+                labelledBinding("b-current", name(current), "console-a-prometheus-serviceaccount"),
+                labelledBinding("b-unlabelled", name(unlabelled), "console-b-prometheus-serviceaccount"));
+        var currentByName = roleByName(current);
+        var unlabelledByName = roleByName(unlabelled);
+
+        audit.runSafely();
+
+        verify(currentByName, never()).edit(any(UnaryOperator.class));
+        verify(unlabelledByName, never()).edit(any(UnaryOperator.class));
+    }
+
+    @Test
+    void orphanedPrometheusRoleIsNotChangedWhenSelectorSet() {
+        // with a selector set, a binding without an audited Console may belong to another instance
+        selector("team=a");
+        doReturn(consoleListOf()).when(consoleQuery).list();
+        var role = prometheusRole("orphan-role", true, "nodes/proxy");
+        stubBindings(labelledBinding("b-orphan", name(role), "gone-prometheus-serviceaccount"));
+        var byName = roleByName(role);
+
+        audit.runSafely();
+
+        verify(byName, never()).edit(any(UnaryOperator.class));
+    }
+
+    @Test
+    void failedPrometheusRoleUpdateDoesNotStopTheAudit() {
+        var role = prometheusRole("other-console-a-prometheus-clusterrole", true, "nodes/proxy");
+        stubBindings(labelledBinding("b-prometheus", name(role), "console-a-prometheus-serviceaccount"));
+        var byName = roleByName(role);
+        doThrow(new KubernetesClientException("mock forbidden", 403, new StatusBuilder().withCode(403).build()))
+                .when(byName).edit(any(UnaryOperator.class));
+
+        audit.runSafely();
+
+        verify(logger).warnf(any(Throwable.class), contains("Unable to update the rules"), any(String.class),
+                any(Duration.class));
+        verify(consoleResourceA).editStatus(any());
+    }
+
+    private static String name(HasMetadata resource) {
+        return resource.getMetadata().getName();
+    }
+
+    private static ClusterRole prometheusRole(String name, boolean createdByOperator, String... extraResources) {
+        var resources = new ArrayList<>(List.of("nodes", "nodes/metrics", "pods"));
+        resources.addAll(List.of(extraResources));
+
+        return new ClusterRoleBuilder(role(name, createdByOperator))
+                .withRules(new PolicyRuleBuilder()
+                        .withApiGroups("")
+                        .withResources(resources)
+                        .withVerbs("get", "list", "watch")
+                        .build())
+                .build();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Resource<ClusterRole> roleByName(ClusterRole role) {
+        var byName = (Resource<ClusterRole>) mock(Resource.class);
+        doReturn(byName).when(clusterRoleOp).withName(role.getMetadata().getName());
+        doReturn(role).when(byName).get();
+        return byName;
     }
 
     private static Console deletedConsole(String... finalizers) {

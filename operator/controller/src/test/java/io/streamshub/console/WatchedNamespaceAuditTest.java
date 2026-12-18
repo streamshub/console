@@ -13,6 +13,7 @@ import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBuilder;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBinding;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBindingBuilder;
+import io.fabric8.kubernetes.api.model.rbac.RoleBindingBuilder;
 import io.fabric8.kubernetes.api.model.rbac.RoleRefBuilder;
 import io.fabric8.kubernetes.api.model.rbac.Subject;
 import io.fabric8.kubernetes.api.model.rbac.SubjectBuilder;
@@ -122,31 +123,31 @@ class WatchedNamespaceAuditTest {
 
     @Test
     void messageWithoutBindings() {
-        var console = console("tenant-a", "c1");
+        var console = console("team-a", "c1");
 
-        assertEquals("Namespace tenant-a is not in CONSOLE_WATCH_NAMESPACES, so this Console is no longer "
+        assertEquals("Namespace team-a is not in CONSOLE_WATCH_NAMESPACES, so this Console is no longer "
                 + "reconciled. No resources were created for it. " + REMEDY,
                 WatchedNamespaceAudit.message(console, List.of()));
     }
 
     @Test
     void messageNamesBindingsSorted() {
-        var console = console("tenant-a", "c1");
-        var prometheus = binding("tenant-a-c1-prometheus-clusterrolebinding",
-                serviceAccount("tenant-a", "c1-prometheus-serviceaccount"));
-        var consoleBinding = binding("tenant-a-c1-console-clusterrolebinding",
-                serviceAccount("tenant-a", "c1-console-serviceaccount"));
+        var console = console("team-a", "c1");
+        var prometheus = binding("team-a-c1-prometheus-clusterrolebinding",
+                serviceAccount("team-a", "c1-prometheus-serviceaccount"));
+        var consoleBinding = binding("team-a-c1-console-clusterrolebinding",
+                serviceAccount("team-a", "c1-console-serviceaccount"));
 
-        assertEquals("Namespace tenant-a is not in CONSOLE_WATCH_NAMESPACES, so this Console is no longer "
+        assertEquals("Namespace team-a is not in CONSOLE_WATCH_NAMESPACES, so this Console is no longer "
                 + "reconciled. Resources previously created for it remain, including ClusterRoleBindings "
-                + "tenant-a-c1-console-clusterrolebinding, tenant-a-c1-prometheus-clusterrolebinding. "
+                + "team-a-c1-console-clusterrolebinding, team-a-c1-prometheus-clusterrolebinding. "
                 + REMEDY,
                 WatchedNamespaceAudit.message(console, List.of(prometheus, consoleBinding)));
     }
 
     @Test
     void needsUpdateFalseWhenIdentical() {
-        var message = "Namespace tenant-a is not in CONSOLE_WATCH_NAMESPACES, so this Console is no longer "
+        var message = "Namespace team-a is not in CONSOLE_WATCH_NAMESPACES, so this Console is no longer "
                 + "reconciled. No resources were created for it. " + REMEDY;
         var status = new ConsoleStatusBuilder()
                 .withConditions(new ConditionBuilder()
@@ -170,8 +171,8 @@ class WatchedNamespaceAuditTest {
 
     @Test
     void applyNotWatchedOnConsoleWithoutStatus() {
-        var consoleA = console("tenant-a", "c1");
-        String message = "Namespace tenant-a is not in CONSOLE_WATCH_NAMESPACES, so this Console is no longer "
+        var consoleA = console("team-a", "c1");
+        String message = "Namespace team-a is not in CONSOLE_WATCH_NAMESPACES, so this Console is no longer "
                 + "reconciled. No resources were created for it. " + REMEDY;
 
         WatchedNamespaceAudit.applyNotWatched(consoleA, message);
@@ -187,7 +188,7 @@ class WatchedNamespaceAuditTest {
 
     @Test
     void applyNotWatchedKeepsTransitionTimeOnMessageChange() {
-        var consoleA = console("tenant-a", "c1");
+        var consoleA = console("team-a", "c1");
         consoleA.setStatus(new ConsoleStatusBuilder()
                 .withConditions(new ConditionBuilder()
                         .withType(Condition.Types.READY)
@@ -197,7 +198,7 @@ class WatchedNamespaceAuditTest {
                         .withLastTransitionTime("2026-12-17T00:00:00Z")
                         .build())
                 .build());
-        String newMessage = "Namespace tenant-a is not in CONSOLE_WATCH_NAMESPACES, so this Console is no longer "
+        String newMessage = "Namespace team-a is not in CONSOLE_WATCH_NAMESPACES, so this Console is no longer "
                 + "reconciled. No resources were created for it. " + REMEDY;
 
         WatchedNamespaceAudit.applyNotWatched(consoleA, newMessage);
@@ -213,7 +214,7 @@ class WatchedNamespaceAuditTest {
 
     @Test
     void applyNotWatchedReplacesReadyTrue() {
-        var consoleA = console("tenant-a", "c1");
+        var consoleA = console("team-a", "c1");
         consoleA.setStatus(new ConsoleStatusBuilder()
                 .withConditions(new ConditionBuilder()
                         .withType(Condition.Types.READY)
@@ -223,7 +224,7 @@ class WatchedNamespaceAuditTest {
                         .withLastTransitionTime("2026-12-01T00:00:00Z")
                         .build())
                 .build());
-        String message = "Namespace tenant-a is not in CONSOLE_WATCH_NAMESPACES, so this Console is no longer "
+        String message = "Namespace team-a is not in CONSOLE_WATCH_NAMESPACES, so this Console is no longer "
                 + "reconciled. No resources were created for it. " + REMEDY;
 
         WatchedNamespaceAudit.applyNotWatched(consoleA, message);
@@ -335,7 +336,7 @@ class WatchedNamespaceAuditTest {
         other.getRoleRef().setName("role-2");
 
         assertEquals(Set.of("role-1"),
-                WatchedNamespaceAudit.candidateRoles(List.of(b1, b2), List.of(b1, b2, other)));
+                WatchedNamespaceAudit.candidateRoles(List.of(b1, b2), List.of(b1, b2, other), List.of()));
     }
 
     @Test
@@ -346,7 +347,44 @@ class WatchedNamespaceAuditTest {
 
         // cluster-monitoring-view is a candidate here; createdByOperator keeps it
         assertEquals(Set.of("role-1", "cluster-monitoring-view"),
-                WatchedNamespaceAudit.candidateRoles(List.of(b1, monitoring), List.of(b1, monitoring)));
+                WatchedNamespaceAudit.candidateRoles(List.of(b1, monitoring), List.of(b1, monitoring), List.of()));
+    }
+
+    @Test
+    void candidateRolesSkipRolesReferencedByRoleBindings() {
+        var b1 = labelled("b1", "role-1", serviceAccount("team", "c1-console-serviceaccount"));
+        var b2 = labelled("b2", "role-2", serviceAccount("team", "c1-prometheus-serviceaccount"));
+        var roleBinding = new RoleBindingBuilder()
+                .withMetadata(new ObjectMetaBuilder().withNamespace("elsewhere").withName("rb").build())
+                .withNewRoleRef("rbac.authorization.k8s.io", "ClusterRole", "role-2")
+                .build();
+        var namespacedRole = new RoleBindingBuilder()
+                .withMetadata(new ObjectMetaBuilder().withNamespace("elsewhere").withName("rb-role").build())
+                .withNewRoleRef("rbac.authorization.k8s.io", "Role", "role-1")
+                .build();
+
+        // a RoleBinding to a namespaced Role of the same name does not keep the ClusterRole
+        assertEquals(Set.of("role-1"), WatchedNamespaceAudit.candidateRoles(List.of(b1, b2), List.of(b1, b2),
+                List.of(roleBinding, namespacedRole)));
+    }
+
+    @Test
+    void prometheusRolesOnlyForPrometheusServiceAccounts() {
+        var prometheus = labelled("b1", "role-p", serviceAccount("team", "c1-prometheus-serviceaccount"));
+        var console = labelled("b2", "role-c", serviceAccount("team", "c1-prometheus-console-serviceaccount"));
+        var group = labelled("b3", "role-g", group("c1-prometheus-serviceaccount"));
+
+        assertEquals(Set.of("role-p"), WatchedNamespaceAudit.prometheusRoles(List.of(prometheus, console, group)));
+    }
+
+    @Test
+    void prometheusRulesMatchTheTemplate() {
+        // the embedded Prometheus instance needs node and pod reads only
+        var rules = WatchedNamespaceAudit.PROMETHEUS_RULES;
+
+        assertEquals(1, rules.size());
+        assertEquals(List.of("nodes", "nodes/metrics", "pods"), rules.get(0).getResources());
+        assertEquals(List.of("get", "list", "watch"), rules.get(0).getVerbs());
     }
 
     @Test
