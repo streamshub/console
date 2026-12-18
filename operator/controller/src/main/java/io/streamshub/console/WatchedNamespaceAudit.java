@@ -1,5 +1,8 @@
 package io.streamshub.console;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -13,6 +16,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -22,11 +26,17 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import io.fabric8.kubernetes.api.model.HasMetadata;
+import io.fabric8.kubernetes.api.model.rbac.ClusterRole;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBinding;
+import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBuilder;
+import io.fabric8.kubernetes.api.model.rbac.PolicyRule;
+import io.fabric8.kubernetes.api.model.rbac.RoleBinding;
+import io.fabric8.kubernetes.api.model.rbac.RoleRef;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.fabric8.kubernetes.client.dsl.base.PatchContext;
 import io.fabric8.kubernetes.client.dsl.base.PatchType;
+import io.fabric8.kubernetes.client.utils.KubernetesSerialization;
 import io.javaoperatorsdk.operator.Operator;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
@@ -35,6 +45,7 @@ import io.streamshub.console.api.v1alpha1.status.Condition;
 import io.streamshub.console.api.v1alpha1.status.ConsoleStatus;
 import io.streamshub.console.dependents.ConsoleResource;
 import io.streamshub.console.dependents.ConsoleServiceAccount;
+import io.streamshub.console.dependents.PrometheusClusterRole;
 import io.streamshub.console.dependents.PrometheusServiceAccount;
 
 /**
@@ -47,8 +58,10 @@ import io.streamshub.console.dependents.PrometheusServiceAccount;
  *
  * <p>When such a Console is deleted, the audit finishes its cleanup: it removes the
  * ClusterRoleBindings and ClusterRoles created for it and then the operator's finalizer.
- * Status writes and cleanup only ever act on Consoles matching {@code console.selector},
- * so other operator instances' Consoles are left alone when every instance sets one.</p>
+ * The ClusterRoles of embedded Prometheus instances outside the watched namespaces are kept
+ * at the rules the operator currently grants. These writes only ever act on Consoles matching
+ * the controller's label selector ({@code console.selector}), so other operator instances'
+ * Consoles are left alone when every instance sets one.</p>
  */
 @ApplicationScoped
 public class WatchedNamespaceAudit {
@@ -57,11 +70,13 @@ public class WatchedNamespaceAudit {
     private static final String CONSOLE_KEY = "Console ";
     private static final String BINDING_KEY = "ClusterRoleBinding ";
 
+    /**
+     * Rules the operator currently grants to the embedded Prometheus instance.
+     */
+    static final List<PolicyRule> PROMETHEUS_RULES = loadPrometheusRules();
+
     @ConfigProperty(name = "console.audit.interval", defaultValue = "10m")
     Duration interval;
-
-    @ConfigProperty(name = "console.selector")
-    Optional<String> selector;
 
     @Inject
     Logger logger;
@@ -108,10 +123,15 @@ public class WatchedNamespaceAudit {
     void audit() {
         var watched = new HashSet<String>();
         var finalizers = new HashSet<String>();
-        var activeSelector = selector.filter(s -> !s.isBlank());
+        // the label selectors the controllers actually use, so the audit and the controllers agree
+        var selectors = new HashSet<String>();
 
         for (var controller : operator.getRegisteredControllers()) {
             var config = controller.getConfiguration();
+
+            Optional.ofNullable(config.getInformerConfig().getLabelSelector())
+                    .filter(s -> !s.isBlank())
+                    .ifPresent(selectors::add);
 
             if (config.getInformerConfig().watchAllNamespaces()) {
                 if (firstRun) {
@@ -130,6 +150,13 @@ public class WatchedNamespaceAudit {
             }
         }
 
+        if (selectors.size() > 1) {
+            throw new IllegalStateException("Controllers use different label selectors " + selectors
+                    + ", so the Consoles to audit are ambiguous");
+        }
+
+        var activeSelector = selectors.stream().findFirst();
+
         var labelledBindings = client.rbac().clusterRoleBindings()
                 .withLabel(ConsoleResource.MANAGED_BY_LABEL, ConsoleResource.MANAGER)
                 .list()
@@ -145,6 +172,8 @@ public class WatchedNamespaceAudit {
                 .toList();
 
         var bindingsToReport = bindingsToReport(bindings, consoles, activeSelector.isPresent());
+
+        restrictPrometheusRoles(bindingsToReport);
 
         var current = new HashSet<String>();
         bindingsToReport.forEach(crb -> current.add(BINDING_KEY + crb.getMetadata().getName()));
@@ -251,8 +280,10 @@ public class WatchedNamespaceAudit {
         bindingsFor(console, labelledBindings).stream()
                 .filter(Predicate.not(deletable::contains))
                 .forEach(crb -> logger.warnf("ClusterRoleBinding %s refers to %s but also to other subjects, so it "
-                        + "was not removed. Remove it or its other subjects by hand.",
-                        crb.getMetadata().getName(), key));
+                        + "was not removed. It keeps granting role %s to the ServiceAccount names it lists, "
+                        + "including ServiceAccounts created later with the same names. Remove it or edit its "
+                        + "subjects by hand.",
+                        crb.getMetadata().getName(), key, crb.getRoleRef().getName()));
 
         boolean complete = true;
 
@@ -260,9 +291,11 @@ public class WatchedNamespaceAudit {
             complete &= delete(crb, key);
         }
 
-        var candidateRoles = candidateRoles(deletable, deletable.isEmpty()
-                ? List.of()
-                : client.rbac().clusterRoleBindings().list().getItems());
+        var candidateRoles = deletable.isEmpty()
+                ? Set.<String>of()
+                : candidateRoles(deletable,
+                        client.rbac().clusterRoleBindings().list().getItems(),
+                        client.rbac().roleBindings().inAnyNamespace().list().getItems());
 
         for (var roleName : candidateRoles) {
             var role = client.rbac().clusterRoles().withName(roleName).get();
@@ -391,16 +424,21 @@ public class WatchedNamespaceAudit {
     }
 
     /**
-     * ClusterRoles referenced by the deleted bindings that no other binding in
-     * {@code allBindings} still references. Callers must still check that a candidate was
-     * created by the operator, which keeps built-in roles such as cluster-monitoring-view.
+     * ClusterRoles referenced by the deleted bindings that no other ClusterRoleBinding in
+     * {@code allBindings}, and no RoleBinding in {@code roleBindings}, still references.
+     * Callers must still check that a candidate was created by the operator, which keeps
+     * built-in roles such as cluster-monitoring-view.
      */
-    static Set<String> candidateRoles(List<ClusterRoleBinding> deleted, List<ClusterRoleBinding> allBindings) {
+    static Set<String> candidateRoles(List<ClusterRoleBinding> deleted, List<ClusterRoleBinding> allBindings,
+            List<RoleBinding> roleBindings) {
         var deletedNames = deleted.stream().map(crb -> crb.getMetadata().getName()).collect(Collectors.toSet());
-        var stillReferenced = allBindings.stream()
-                .filter(crb -> !deletedNames.contains(crb.getMetadata().getName()))
-                .filter(crb -> "ClusterRole".equals(crb.getRoleRef().getKind()))
-                .map(crb -> crb.getRoleRef().getName())
+        var stillReferenced = Stream.concat(
+                allBindings.stream()
+                        .filter(crb -> !deletedNames.contains(crb.getMetadata().getName()))
+                        .map(ClusterRoleBinding::getRoleRef),
+                roleBindings.stream().map(RoleBinding::getRoleRef))
+                .filter(ref -> "ClusterRole".equals(ref.getKind()))
+                .map(RoleRef::getName)
                 .collect(Collectors.toSet());
 
         return deleted.stream()
@@ -408,6 +446,55 @@ public class WatchedNamespaceAudit {
                 .map(crb -> crb.getRoleRef().getName())
                 .filter(Predicate.not(stillReferenced::contains))
                 .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    /**
+     * Keeps the ClusterRoles of the embedded Prometheus instances that belong to the given
+     * bindings at the rules the operator currently grants. The reconciler does this for
+     * Consoles it watches; without it, a Console outside the watched namespaces would keep
+     * the rules of the operator version that last reconciled it. Only roles the operator
+     * created are changed, and only their rules. A failure is logged and retried on the next run.
+     */
+    private void restrictPrometheusRoles(List<ClusterRoleBinding> bindings) {
+        for (var roleName : prometheusRoles(bindings)) {
+            try {
+                var resource = client.rbac().clusterRoles().withName(roleName);
+                var role = resource.get();
+
+                if (role != null && createdByOperator(role) && !PROMETHEUS_RULES.equals(role.getRules())) {
+                    resource.edit(r -> new ClusterRoleBuilder(r).withRules(PROMETHEUS_RULES).build());
+                    logger.infof("Updated the rules of ClusterRole %s to those the operator currently grants "
+                            + "to the embedded Prometheus instance", roleName);
+                }
+            } catch (RuntimeException e) {
+                logger.warnf(e, "Unable to update the rules of ClusterRole %s. Retrying in %s.", roleName, interval);
+            }
+        }
+    }
+
+    /**
+     * ClusterRoles bound to an embedded Prometheus ServiceAccount by the given bindings.
+     */
+    static Set<String> prometheusRoles(List<ClusterRoleBinding> bindings) {
+        var suffix = "-" + PrometheusServiceAccount.NAME;
+
+        return bindings.stream()
+                .filter(crb -> "ClusterRole".equals(crb.getRoleRef().getKind()))
+                .filter(crb -> crb.getSubjects().stream()
+                        .anyMatch(s -> "ServiceAccount".equals(s.getKind())
+                                && s.getName() != null
+                                && s.getName().endsWith(suffix)))
+                .map(crb -> crb.getRoleRef().getName())
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    private static List<PolicyRule> loadPrometheusRules() {
+        try (InputStream template = PrometheusClusterRole.class.getResourceAsStream(PrometheusClusterRole.TEMPLATE)) {
+            ClusterRole role = new KubernetesSerialization().unmarshal(template, ClusterRole.class);
+            return List.copyOf(role.getRules());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     static boolean createdByOperator(HasMetadata resource) {

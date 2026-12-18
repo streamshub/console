@@ -21,6 +21,7 @@ import io.streamshub.console.api.v1alpha1.ConsoleBuilder;
 import io.streamshub.console.dependents.ConsoleResource;
 
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -49,6 +50,7 @@ class WatchedNamespaceAuditCleanupTest extends ConsoleReconcilerTestBase {
         delete(client.rbac().clusterRoles()
                 .withLabel(ConsoleResource.MANAGED_BY_LABEL, ConsoleResource.MANAGER));
         client.rbac().clusterRoles().withName(MONITORING_ROLE).delete();
+        client.rbac().clusterRoles().withName("not-ours-prometheus-clusterrole").delete();
     }
 
     @Test
@@ -94,6 +96,32 @@ class WatchedNamespaceAuditCleanupTest extends ConsoleReconcilerTestBase {
 
         // not created by the operator, so it stays
         assertNotNull(client.rbac().clusterRoles().withName(MONITORING_ROLE).get());
+    }
+
+    @Test
+    void prometheusRoleOfUnwatchedConsoleIsKeptAtCurrentRules() {
+        var prefix = CONSOLE_NS + "-" + CONSOLE_NAME;
+        var prometheusRole = role(prefix + "-prometheus-clusterrole", true);
+        var otherRole = role("not-ours-prometheus-clusterrole", false);
+        binding(prefix + "-prometheus-clusterrolebinding", prometheusRole, CONSOLE_NAME + "-prometheus-serviceaccount");
+        binding("not-ours-prometheus-clusterrolebinding", otherRole, CONSOLE_NAME + "-prometheus-serviceaccount");
+
+        client.resource(new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withNamespace(CONSOLE_NS)
+                        .withName(CONSOLE_NAME)
+                        .build())
+                .withNewSpec()
+                    .withHostname("example.com")
+                .endSpec()
+                .build())
+            .create();
+
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertEquals(WatchedNamespaceAudit.PROMETHEUS_RULES,
+                client.rbac().clusterRoles().withName(name(prometheusRole)).get().getRules()));
+
+        // not created by the operator, so its rules stay
+        assertEquals(otherRole.getRules(), client.rbac().clusterRoles().withName(name(otherRole)).get().getRules());
     }
 
     private static String name(HasMetadata resource) {
