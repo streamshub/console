@@ -6,13 +6,13 @@ import { VirtualClusterGateways } from './VirtualClusterGateway';
 const gateways: VirtualClusterGateway[] = [
   {
     name: 'gateway-1',
-    tls: true,
-    bootstrapServers: 'gateway-1.example.com:9093',
+    protocol: 'TLS',
+    bootstrapServer: 'gateway-1.example.com:9093',
   },
   {
     name: 'gateway-2',
-    tls: false,
-    bootstrapServers: 'gateway-2.example.com:9092',
+    protocol: 'TCP',
+    bootstrapServer: 'gateway-2.example.com:9092',
   },
 ];
 
@@ -40,8 +40,8 @@ export const TlsEnabled: Story = {
     gateways: [
       {
         name: 'secure-gateway',
-        tls: true,
-        bootstrapServers: 'secure.example.com:9093',
+        protocol: 'TLS',
+        bootstrapServer: 'secure.example.com:9093',
       },
     ],
   },
@@ -52,8 +52,8 @@ export const TlsDisabled: Story = {
     gateways: [
       {
         name: 'insecure-gateway',
-        tls: false,
-        bootstrapServers: 'insecure.example.com:9092',
+        protocol: 'TCP',
+        bootstrapServer: 'insecure.example.com:9092',
       },
     ],
   },
@@ -64,8 +64,20 @@ export const TlsUnknown: Story = {
     gateways: [
       {
         name: 'gateway-with-unknown-tls',
-        tls: null,
-        bootstrapServers: 'gateway.example.com:9093',
+        protocol: null,
+        bootstrapServer: 'gateway.example.com:9093',
+      },
+    ],
+  },
+};
+
+export const PendingGateway: Story = {
+  args: {
+    gateways: [
+      {
+        name: 'load-balancer',
+        protocol: 'TLS',
+        bootstrapServer: null,
       },
     ],
   },

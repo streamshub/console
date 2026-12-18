@@ -24,7 +24,7 @@ export function KafkaClusterSidebar() {
 
   const { data } = useKafkaCluster(kafkaId, {
     fields:
-      'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions,gateways',
+      'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions,gateways,targetClusters',
   });
   const kafkaCluster = data?.data;
   const isVirtual = kafkaCluster ? isVirtualCluster(kafkaCluster) : false;

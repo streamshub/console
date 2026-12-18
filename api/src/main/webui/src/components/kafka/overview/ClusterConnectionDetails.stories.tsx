@@ -87,13 +87,13 @@ export const VirtualClusterWithGateways: Story = {
     cluster: makeVirtualCluster([
       {
         name: 'default',
-        bootstrapServers: 'my-vc.kroxylicious.svc:9092',
-        tls: false,
+        protocol: 'TCP',
+        bootstrapServer: 'my-vc.kroxylicious.svc:9092',
       },
       {
         name: 'external',
-        bootstrapServers: 'my-vc.example.com:443',
-        tls: true,
+        protocol: 'TLS',
+        bootstrapServer: 'my-vc.example.com:443',
       },
     ]),
   },
@@ -124,8 +124,8 @@ export const VirtualClusterSingleGateway: Story = {
     cluster: makeVirtualCluster([
       {
         name: 'default',
-        bootstrapServers: 'my-vc.kroxylicious.svc:9092',
-        tls: true,
+        protocol: 'TLS',
+        bootstrapServer: 'my-vc.kroxylicious.svc:9092',
       },
     ]),
   },
@@ -137,8 +137,8 @@ export const VirtualClusterUnknownTls: Story = {
     cluster: makeVirtualCluster([
       {
         name: 'default',
-        bootstrapServers: 'my-vc.kroxylicious.svc:9092',
-        tls: undefined,
+        protocol: null,
+        bootstrapServer: 'my-vc.kroxylicious.svc:9092',
       },
     ]),
   },
@@ -155,8 +155,8 @@ export const VirtualClusterWithLearningLinks: Story = {
     cluster: makeVirtualCluster([
       {
         name: 'default',
-        bootstrapServers: 'my-vc.kroxylicious.svc:9092',
-        tls: true,
+        protocol: 'TLS',
+        bootstrapServer: 'my-vc.kroxylicious.svc:9092',
       },
     ]),
     showLearning: true,

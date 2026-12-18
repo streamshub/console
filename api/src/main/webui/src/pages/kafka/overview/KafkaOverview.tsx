@@ -36,7 +36,9 @@ import { FilterCard } from '@/components/kafka/overview/FilterCard';
 import { ClusterConnectionProvider } from '@/components/kafka/overview/ClusterConnectionProvider';
 import {
   useTargetCluster,
+  useTargetClusterDetails,
   useVirtualClusterFilters,
+  isJsonApiError,
 } from '@/api/hooks/useVirtualCluster';
 import { isVirtualCluster as checkIsVirtualCluster } from '@/utils/virtualCluster';
 import { ClusterConnectionDrawer } from '@/components/kafka/overview/ClusterConnectionDrawer';
@@ -55,7 +57,7 @@ function KafkaOverviewContent() {
     kafkaId,
     {
       fields:
-        'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions,gateways',
+        'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions,gateways,targetClusters',
     }
   );
   const cluster = clusterData?.data;
@@ -141,18 +143,31 @@ function KafkaOverviewContent() {
   const metricsAvailable = !isVirtualCluster;
 
   // Data for the virtual-cluster-only overview cards.
+  // The target comes from the cluster's `targetClusters` attribute (PR #3304).
   const targetCluster = useTargetCluster(cluster);
+  // Fetch the console cluster behind the target when its id resolved; a null
+  // or error clusterId means there is no cluster to link to / read.
+  const { data: targetClusterData, isLoading: targetClusterLoading } =
+    useTargetClusterDetails(targetCluster);
+  const targetClusterDetails = targetClusterData?.data;
+  // The target's KafkaService name is a useful label even when it is not a
+  // console cluster (`clusterId` null); a JSON:API error there means we could
+  // not read it, so fall back to the console cluster details when we have them.
+  const targetClusterLabel =
+    targetCluster && !isJsonApiError(targetCluster.clusterId)
+      ? targetCluster.name
+      : undefined;
   const { data: filtersData, isLoading: filtersLoading } =
     useVirtualClusterFilters(isVirtualCluster ? kafkaId : undefined);
   const filters = filtersData?.data ?? [];
 
   // Broker and group counts for the upstream (target) Kafka cluster.
   const { data: targetNodesData, isLoading: targetNodesLoading } = useNodes(
-    targetCluster?.id,
+    targetClusterDetails?.id,
     { fields: 'roles,broker', page: { size: 100 } }
   );
   const { data: targetGroupsData, isLoading: targetGroupsLoading } = useGroups(
-    targetCluster?.id,
+    targetClusterDetails?.id,
     { fields: 'groupId', page: { size: 1 } }
   );
   const targetBrokersTotal = useMemo(
@@ -173,7 +188,7 @@ function KafkaOverviewContent() {
   );
   const targetGroupsCount = targetGroupsData?.meta?.page?.total;
   const targetLoading =
-    targetNodesLoading || targetGroupsLoading;
+    targetClusterLoading || targetNodesLoading || targetGroupsLoading;
 
   // Prepare nodes list for charts
   const nodes = useMemo(
@@ -234,16 +249,21 @@ function KafkaOverviewContent() {
             brokersTotal={brokersTotal}
             isLoading={isLoading}
             targetCluster={
-              targetCluster
-                ? { id: targetCluster.id, name: targetCluster.attributes.name }
-                : undefined
+              targetClusterDetails
+                ? {
+                    id: targetClusterDetails.id,
+                    name: targetClusterDetails.attributes.name,
+                  }
+                : targetClusterLabel
+                  ? { name: targetClusterLabel }
+                  : undefined
             }
           />
         }
         upstreamKafkaDetailsCard={
           isVirtualCluster ? (
             <UpstreamKafkaDetailsCard
-              cluster={targetCluster}
+              cluster={targetClusterDetails}
               groupsCount={targetGroupsCount}
               brokersOnline={targetBrokersOnline}
               brokersTotal={targetBrokersTotal}

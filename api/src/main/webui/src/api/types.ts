@@ -86,6 +86,25 @@ export interface KafkaClusterListener {
   authType?: string;
 }
 
+export interface JsonApiError {
+  status?: string;
+  title?: string;
+  detail?: string | null;
+  meta?: Record<string, unknown> & { type?: 'error' };
+}
+
+export interface VirtualClusterGateway {
+  name: string;
+  protocol?: 'TCP' | 'TLS' | string | null;
+  bootstrapServer?: string | null;
+}
+
+export interface TargetCluster {
+  namespace?: string | null;
+  name?: string | null;
+  clusterId?: string | JsonApiError | null;
+}
+
 export interface KafkaClusterCondition {
   type?: string;
   status?: string;
@@ -107,6 +126,7 @@ export interface KafkaCluster extends Resource {
     listeners?: KafkaClusterListener[];
     conditions?: KafkaClusterCondition[];
     gateways?: VirtualClusterGateway[] | null;
+    targetClusters?: TargetCluster[] | null;
   };
   meta?: AbstractMeta & MetaWithPrivileges & {
     authentication?: {
@@ -887,11 +907,7 @@ export interface ProxyVirtualCluster {
   ready?: boolean | null;
 }
 
-export interface VirtualClusterGateway {
-  name: string;
-  bootstrapServers?: string | null;
-  tls?: boolean | null; // null/undefined = unknown
-}
+
 
 export interface ProxyFilter {
   name: string;

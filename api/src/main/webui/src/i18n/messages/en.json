@@ -895,7 +895,8 @@
     "noGatewaysDescription": "This virtual cluster has no gateways, so it cannot accept client connections.",
     "gateway": "Name",
     "tlsEnabled": "TLS enabled",
-    "tlsDisabled": "Non TLS"
+    "tlsDisabled": "Non TLS",
+    "gatewayPending": "Waiting for the proxy to report an address"
   },
   "ConnectButton": {
     "cluster_connection_details": "Cluster connection details"

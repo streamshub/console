@@ -55,13 +55,13 @@ export const MOCK_PROXIES: KafkaProxy[] = [
 export const MOCK_GATEWAYS: VirtualClusterGateway[] = [
   {
     name: 'default',
-    bootstrapServers: 'my-virtual-cluster.kroxylicious.svc:9092',
-    tls: false,
+    protocol: 'TCP',
+    bootstrapServer: 'my-virtual-cluster.kroxylicious.svc:9092',
   },
   {
     name: 'external',
-    bootstrapServers: 'my-virtual-cluster.example.com:443',
-    tls: true,
+    protocol: 'TLS',
+    bootstrapServer: 'my-virtual-cluster.example.com:443',
   },
 ];
 

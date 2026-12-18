@@ -14,10 +14,12 @@ import {
 import { LockIcon, LockOpenIcon } from '@patternfly/react-icons';
 import { VirtualClusterGateway } from '@/api/types';
 
-function TlsIndicator({ tls }: { tls?: boolean | null }) {
+function TlsIndicator({ protocol }: { protocol?: string | null }) {
   const { t } = useTranslation();
 
-  if (tls == null) return null;
+  if (protocol == null) return null;
+
+  const tls = protocol === 'TLS';
 
   return (
     <Flex
@@ -82,19 +84,23 @@ export function VirtualClusterGateways({
                   <div>
                     <span>{t('ClusterConnectionDetails.endpoint')}</span>
                     <div>
-                      <TlsIndicator tls={gw.tls} />
+                      <TlsIndicator protocol={gw.protocol} />
                     </div>
                   </div>
                 </FlexItem>
               </Flex>
 
               <div className='pf-v6-u-mt-xs'>
-                <ClipboardCopy
-                  isReadOnly
-                  aria-label={`${gw.name} ${t('ClusterConnectionDetails.endpoint')}`}
-                >
-                  {gw.bootstrapServers ?? ''}
-                </ClipboardCopy>
+                {gw.bootstrapServer ? (
+                  <ClipboardCopy
+                    isReadOnly
+                    aria-label={`${gw.name} ${t('ClusterConnectionDetails.endpoint')}`}
+                  >
+                    {gw.bootstrapServer}
+                  </ClipboardCopy>
+                ) : (
+                  <span>{t('ClusterConnectionDetails.gatewayPending')}</span>
+                )}
               </div>
             </CardBody>
           </Card>

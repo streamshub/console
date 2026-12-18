@@ -55,7 +55,7 @@ export interface ClusterCardProps {
   brokersOnline: number;
   brokersTotal: number;
   isLoading: boolean;
-  targetCluster?: { id: string; name: string };
+  targetCluster?: { id?: string; name?: string | null };
 }
 
 const OUIA_ID = 'cluster-card';
@@ -96,20 +96,49 @@ export function ClusterCard({
   // Process conditions to extract errors and warnings
   const messages = React.useMemo(() => {
     const conditions = cluster?.attributes.conditions || [];
+
+    const toMessage = (
+      c: (typeof conditions)[number],
+      variant: 'warning' | 'danger'
+    ) => ({
+      variant,
+      subject: {
+        type: c.type || '',
+        name: cluster?.attributes.name || '',
+        id: cluster?.id || '',
+      },
+      message: c.message || '',
+      date: c.lastTransitionTime || '',
+    });
+
+    const variantFor = (c: (typeof conditions)[number]) => {
+      switch (c.type) {
+        case 'Accepted':
+          return c.status === 'True' ? null : ('danger' as const);
+        case 'ResolvedRefs':
+          return c.status === 'True' ? null : ('warning' as const);
+        case 'DeprecationWarning':
+          return 'warning' as const;
+        case 'VirtualKafkaClusterResolved':
+          return c.status === 'True' ? null : ('danger' as const);
+        default:
+          return null;
+      }
+    };
+
+    if (isVirtual) {
+      return conditions.flatMap((c) => {
+        const variant = variantFor(c);
+        return variant ? [toMessage(c, variant)] : [];
+      });
+    }
+
     return conditions
       .filter((c) => c.type !== 'Ready')
-      .map((c) => ({
-        variant:
-          c.type === 'Error' ? ('danger' as const) : ('warning' as const),
-        subject: {
-          type: c.type || '',
-          name: cluster?.attributes.name || '',
-          id: cluster?.id || '',
-        },
-        message: c.message || '',
-        date: c.lastTransitionTime || '',
-      }));
-  }, [cluster?.attributes, cluster?.id]);
+      .map((c) =>
+        toMessage(c, c.type === 'Error' ? 'danger' : 'warning')
+      );
+  }, [cluster?.attributes, cluster?.id, isVirtual]);
 
   // Calculate warning and danger counts
   const warnings = messages.filter((m) => m.variant === 'warning').length;
@@ -209,10 +238,12 @@ export function ClusterCard({
                   <div className="pf-v6-u-font-size-xl">
                     {isLoading ? (
                       <Skeleton />
-                    ) : targetCluster ? (
+                    ) : targetCluster?.id ? (
                       <Link to={`/kafka/${targetCluster.id}`}>
                         {targetCluster.name}
                       </Link>
+                    ) : targetCluster?.name ? (
+                      targetCluster.name
                     ) : (
                       t('ClustersTable.not_available')
                     )}
