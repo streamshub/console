@@ -4,8 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.List;
-import java.nio.charset.StandardCharsets;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -17,10 +15,6 @@ import io.streamshub.systemtests.Environment;
 import io.streamshub.systemtests.exceptions.SetupException;
 import io.streamshub.systemtests.utils.FileUtils;
 
-import io.fabric8.kubernetes.api.model.HasMetadata;
-import io.fabric8.kubernetes.api.model.apps.Deployment;
-import io.skodjob.kubetest4j.resources.KubeResourceManager;
-
 public class VersionModificationDataLoader {
     public enum InstallType {
         YAML
@@ -29,8 +23,9 @@ public class VersionModificationDataLoader {
     private static final Logger LOGGER = LogManager.getLogger(VersionModificationDataLoader.class);
     public static final String PER_CONTROLLER_NAMESPACES_ENV = "QUARKUS_OPERATOR_SDK_CONTROLLERS_CONSOLERECONCILER_NAMESPACES";
 
-    // Output produced by a normal build in .github/workflows/release.yml, which joins the same two files into release operator YAML bundle.
+    // Output produced by a normal build, which .github/workflows/release.yml turns into the release operator YAML bundle with GENERATE_INSTALL_SCRIPT.
     private static final String OPERATOR_KUBERNETES_DIR = System.getProperty("user.dir") + "/../operator/controller/target/kubernetes/";
+    private static final Path GENERATE_INSTALL_SCRIPT = Paths.get(System.getProperty("user.dir"), "..", "operator", "controller", "bin", "generate-non-olm-install.sh");
     private static final Path OPERATOR_CRD_FILE = Paths.get(OPERATOR_KUBERNETES_DIR, "consoles.console.streamshub.github.com-v1.yml");
     private static final Path OPERATOR_RESOURCES_FILE = Paths.get(OPERATOR_KUBERNETES_DIR, "kubernetes.yml");
 
@@ -73,12 +68,12 @@ public class VersionModificationDataLoader {
         }
 
         String actualVersion;
-        Path mergedBundle;
+        Path localInstall;
         try {
             actualVersion = extractOperatorVersionLabel(Files.readString(OPERATOR_RESOURCES_FILE));
-            mergedBundle = stripPerControllerNamespacesEnv(FileUtils.mergeYamlFiles(List.of(OPERATOR_CRD_FILE, OPERATOR_RESOURCES_FILE)));
+            localInstall = generateLocalInstall();
         } catch (IOException e) {
-            throw new SetupException("Failed to read/merge local Console Operator build output", e);
+            throw new SetupException("Failed to read local Console Operator build output or generate the YAML install from it", e);
         }
 
         if (!newOperatorVersion.equals(actualVersion)) {
@@ -87,44 +82,35 @@ public class VersionModificationDataLoader {
              OPERATOR_RESOURCES_FILE, actualVersion, newOperatorVersion));
         }
 
-        return mergedBundle.toAbsolutePath().toString();
+        return localInstall.toAbsolutePath().toString();
     }
 
     /**
-     * Removes the per-controller namespaces variable from the operator Deployment in the
-     * merged bundle, matching what the release build does, so that it cannot override the
-     * operator-wide namespaces set through CONSOLE_WATCH_NAMESPACES.
+     * Generates the operator YAML install from the local build output with the script the
+     * release and the systemtests workflow use, so the upgrade tests install the same manifest
+     * that is shipped (including the removal of the per-controller namespaces variable).
      */
-    private static Path stripPerControllerNamespacesEnv(Path mergedBundle) throws IOException {
-        var client = KubeResourceManager.get().kubeClient().getClient();
+    private static Path generateLocalInstall() throws IOException {
+        Path install = Files.createTempFile("streamshub-console-operator", ".yaml", FileUtils.getDefaultPosixFilePermissions());
+        install.toFile().deleteOnExit();
 
-        List<HasMetadata> items;
-        try (var input = Files.newInputStream(mergedBundle)) {
-            items = client.load(input).items();
-        }
+        Process process = new ProcessBuilder(GENERATE_INSTALL_SCRIPT.toString())
+                .redirectOutput(install.toFile())
+                .redirectError(ProcessBuilder.Redirect.INHERIT)
+                .start();
 
-        for (var item : items) {
-            if (item instanceof Deployment deployment) {
-                var containers = deployment.getSpec().getTemplate().getSpec().getContainers();
-
-                if (!containers.isEmpty()) {
-                    var container = containers.getFirst();
-                    container.setEnv(container.getEnv().stream()
-                            .filter(e -> !PER_CONTROLLER_NAMESPACES_ENV.equals(e.getName()))
-                            .toList());
-                }
+        try {
+            int exitCode = process.waitFor();
+            if (exitCode != 0) {
+                throw new SetupException(String.format("%s failed with exit code %d", GENERATE_INSTALL_SCRIPT, exitCode));
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SetupException("Interrupted while running " + GENERATE_INSTALL_SCRIPT, e);
         }
 
-        Path strippedBundle = Files.createTempFile("stripped-operator-bundle", ".yaml", FileUtils.getDefaultPosixFilePermissions());
-        strippedBundle.toFile().deleteOnExit();
-
-        try (var output = Files.newOutputStream(strippedBundle)) {
-            output.write(client.getKubernetesSerialization().asYaml(items).getBytes(StandardCharsets.UTF_8));
-        }
-
-        LOGGER.info("Removed per-controller namespaces variable from local operator bundle: {}", strippedBundle);
-        return strippedBundle;
+        LOGGER.info("Generated local operator YAML install with {}: {}", GENERATE_INSTALL_SCRIPT, install);
+        return install;
     }
 
     /**
