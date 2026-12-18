@@ -34,6 +34,14 @@ public class ConsoleOperatorSetup {
         this.installConfig = installConfig;
     }
 
+    public String getDeploymentName() {
+        return installConfig.getDeploymentName();
+    }
+
+    public String getDeploymentNamespace() {
+        return installConfig.getDeploymentNamespace();
+    }
+
     public void install() {
         install(true);
     }
