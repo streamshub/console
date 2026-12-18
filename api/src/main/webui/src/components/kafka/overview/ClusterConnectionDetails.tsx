@@ -20,6 +20,8 @@ import {
 } from '@patternfly/react-core';
 import { ExternalLinkAltIcon } from '@patternfly/react-icons';
 import { KafkaCluster } from '@/api/types';
+import { isVirtualCluster } from '@/utils/virtualCluster';
+import { VirtualClusterGateways } from './VirtualClusterGateway';
 
 export interface ClusterConnectionDetailsProps {
   cluster: KafkaCluster | undefined;
@@ -38,74 +40,89 @@ export function ClusterConnectionDetails({
   const external = listeners.filter((l) => l.type !== 'internal');
   const internal = listeners.filter((l) => l.type === 'internal');
 
+  const isVirtual = cluster ? isVirtualCluster(cluster) : false;
+
+  // Gateways are an attribute of the cluster (`fields[kafkas]=gateways`).
+  // An empty list means the proxy has not reported them yet.
+  const gateways = cluster?.attributes.gateways ?? [];
+
   return (
     <Stack hasGutter>
       <StackItem isFilled>
         <Content className="pf-v6-u-p-lg">
-          <Content>{t('ClusterConnectionDetails.description')}</Content>
+          {isVirtual ? (
+            <>
+              <Content>{t('ClusterConnectionDetails.virtualDescription')}</Content>
+              <VirtualClusterGateways gateways={gateways} />
+            </>
+          ) : (
+            <>
+              <Content>{t('ClusterConnectionDetails.description')}</Content>
 
-          <ExpandableSection
-            displaySize="lg"
-            isExpanded={isExternalExpanded}
-            onToggle={(_event, isExpanded) => setIsExternalExpanded(isExpanded)}
-            toggleContent={
-              <div>
-                {t('ClusterConnectionDetails.externalServersBootstraps')}{' '}
-                <Badge isRead>{external.length}</Badge>
-              </div>
-            }
-          >
-            <Content>
-              {t('ClusterConnectionDetails.externalServersBootstrapsDescription')}
-            </Content>
-            <List isPlain>
-              {external.map((l, idx) => (
-                <ListItem key={idx} className="pf-v6-u-py-sm">
-                  <ClipboardCopy isReadOnly>
-                    {l.bootstrapServers ?? ''}
-                  </ClipboardCopy>
-                  <Content component="small">
-                    {t('ClusterConnectionDetails.authenticationType')}{' '}
-                    {l.authType || 'none'}
-                  </Content>
-                </ListItem>
-              ))}
-            </List>
-          </ExpandableSection>
+              <ExpandableSection
+                displaySize="lg"
+                isExpanded={isExternalExpanded}
+                onToggle={(_event, isExpanded) => setIsExternalExpanded(isExpanded)}
+                toggleContent={
+                  <div>
+                    {t('ClusterConnectionDetails.externalServersBootstraps')}{' '}
+                    <Badge isRead>{external.length}</Badge>
+                  </div>
+                }
+              >
+                <Content>
+                  {t('ClusterConnectionDetails.externalServersBootstrapsDescription')}
+                </Content>
+                <List isPlain>
+                  {external.map((l, idx) => (
+                    <ListItem key={idx} className="pf-v6-u-py-sm">
+                      <ClipboardCopy isReadOnly>
+                        {l.bootstrapServers ?? ''}
+                      </ClipboardCopy>
+                      <Content component="small">
+                        {t('ClusterConnectionDetails.authenticationType')}{' '}
+                        {l.authType || 'none'}
+                      </Content>
+                    </ListItem>
+                  ))}
+                </List>
+              </ExpandableSection>
 
-          <ExpandableSection
-            displaySize="lg"
-            isExpanded={isInternalExpanded}
-            onToggle={(_event, isExpanded) => setIsInternalExpanded(isExpanded)}
-            toggleContent={
-              <div>
-                {t('ClusterConnectionDetails.internalServersBootstraps')}{' '}
-                <Badge isRead>{internal.length}</Badge>
-              </div>
-            }
-            className="pf-v6-u-mt-lg"
-          >
-            <Content>
-              {t('ClusterConnectionDetails.internalServersBootstrapsDescription')}
-            </Content>
-            <List isPlain>
-              {internal.map((l, idx) => (
-                <ListItem key={idx} className="pf-v6-u-py-sm">
-                  <ClipboardCopy isReadOnly>
-                    {l.bootstrapServers ?? ''}
-                  </ClipboardCopy>
-                  <Content component="small">
-                    {t('ClusterConnectionDetails.authenticationType')}{' '}
-                    {l.authType || 'none'}
-                  </Content>
-                </ListItem>
-              ))}
-            </List>
+              <ExpandableSection
+                displaySize="lg"
+                isExpanded={isInternalExpanded}
+                onToggle={(_event, isExpanded) => setIsInternalExpanded(isExpanded)}
+                toggleContent={
+                  <div>
+                    {t('ClusterConnectionDetails.internalServersBootstraps')}{' '}
+                    <Badge isRead>{internal.length}</Badge>
+                  </div>
+                }
+                className="pf-v6-u-mt-lg"
+              >
+                <Content>
+                  {t('ClusterConnectionDetails.internalServersBootstrapsDescription')}
+                </Content>
+                <List isPlain>
+                  {internal.map((l, idx) => (
+                    <ListItem key={idx} className="pf-v6-u-py-sm">
+                      <ClipboardCopy isReadOnly>
+                        {l.bootstrapServers ?? ''}
+                      </ClipboardCopy>
+                      <Content component="small">
+                        {t('ClusterConnectionDetails.authenticationType')}{' '}
+                        {l.authType || 'none'}
+                      </Content>
+                    </ListItem>
+                  ))}
+                </List>
 
-            <Content>
-              {t('ClusterConnectionDetails.whenYouHaveEstablishedConnection')}
-            </Content>
-          </ExpandableSection>
+                <Content>
+                  {t('ClusterConnectionDetails.whenYouHaveEstablishedConnection')}
+                </Content>
+              </ExpandableSection>
+            </>
+          )}
         </Content>
       </StackItem>
       {showLearning && (

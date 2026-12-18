@@ -13,6 +13,7 @@ import { ErrorPage } from '@/pages/ErrorPage';
 // Kafka layout and overview
 import { KafkaLayout } from '@/pages/kafka/KafkaLayout';
 import { KafkaOverview } from '@/pages/kafka/overview/KafkaOverview';
+import { FiltersPage } from '@/pages/kafka/filters/FiltersPage';
 
 // Topics pages
 import { TopicsPage } from '@/pages/kafka/topics/TopicsPage';
@@ -79,6 +80,11 @@ export const router = createBrowserRouter([
             path: 'topics',
             handle: { title: (t: TFunction) => t('kafka.topics') } satisfies RouteHandle,
             element: <TopicsPage />,
+          },
+          {
+            path: 'filters',
+            handle: { title: (t: TFunction) => t('kafka.filters') } satisfies RouteHandle,
+            element: <FiltersPage />,
           },
           {
             path: 'topics/:topicId',

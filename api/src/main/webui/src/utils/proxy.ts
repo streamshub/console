@@ -21,3 +21,20 @@ export function matchProxyForCluster(
       p.attributes.virtualClusters?.some((vc) => vc.name === cluster.attributes.name),
   );
 }
+
+/** Maps a filter type to the suffix of its `filters.type.*` / `filters.descriptions.*` i18n keys. */
+export const FILTER_TYPE_KEYS: Record<string, string> = {
+  RecordValidation: 'recordValidation',
+  OauthBearerValidation: 'oauthBearerValidation',
+  RecordEncryption: 'recordEncryption',
+};
+
+/**
+ * The display part of a filter's `spec.type`, which the API returns exactly as
+ * written: either a short name (`RecordEncryption`) or a class name
+ * (`io.kroxylicious.filter.encryption.RecordEncryption`). A class name is
+ * shortened to its simple name.
+ */
+export function shortFilterType(filterType: string): string {
+  return filterType.slice(filterType.lastIndexOf('.') + 1);
+}

@@ -168,7 +168,10 @@
       "type": "Type",
       "namespace": "Namespace",
       "all": "All"
-    }
+    },
+    "upstreamKafkaDetailsTooltip": "A virtual cluster is a proxy for a Kafka cluster. If the target cluster is connected to the console, you can navigate to it here.",
+    "upstreamKafkaDetails": "Upstream Kafka details",
+    "filters": "Filters"
   },
   "kroxyliciousProxy": {
     "title": "Kroxylicious proxies",
@@ -819,13 +822,34 @@
     "reconciliation_paused": "Reconciliation paused",
     "resume_reconciliation": "Resume Reconciliation"
   },
+  "ingressMetricsCard": {
+    "title": "Ingress metrics",
+    "description": "Metrics for traffic entering the virtual cluster through its gateways.",
+    "unavailable": "Connection metrics are not available for this virtual cluster yet."
+  },
+  "filterCard": {
+    "activeFilters": "Active filters",
+    "activeFiltersTooltip": "Virtual clusters can have filters which apply some logic or transformation to Kafka protocol messages. Filters running in this virtual cluster are listed here.",
+    "activeFiltersDescription": "Filters running in this virtual cluster are listed here in the order they are applied to requests.",
+    "restricted": "Restricted",
+    "restrictedTooltip": "You do not have permission to view this filter. It still applies to messages in this position.",
+    "typeUnavailable": "Type unavailable",
+    "errorTitle": "Unable to load filters",
+    "errorDescription": "The filters of this virtual cluster could not be loaded. This is not the same as having no filters.",
+    "noFilters": "There are no filters running in this Virtual cluster",
+    "learnMore": "Learn more about filters",
+    "learnMoreLink": "https://kroxylicious.io/documentation/0.25.1/html/kroxylicious-proxy/#assembly-built-in-filters-proxy"
+  },
   "ClusterCard": {
     "Kafka_cluster_details": "Kafka cluster details",
+    "virtual_cluster_details": "Virtual cluster details",
     "online_brokers": "Online brokers",
     "consumer_groups": "Groups",
     "kafka_version": "Kafka version",
     "cluster_errors_and_warnings": "Cluster errors and warnings",
-    "no_messages": "No errors or warnings"
+    "no_messages": "No errors or warnings",
+    "clusterName": "Cluster name",
+    "targetCluster": "Target cluster"
   },
   "ClusterChartsCard": {
     "cluster_metrics": "Cluster metrics",
@@ -869,7 +893,15 @@
     "internalServersBootstrapsDescription": "Internal listeners provide client access to a Kafka cluster only from within the OpenShift cluster.",
     "whenYouHaveEstablishedConnection": "When you have established a connection, you can begin consuming messages from Kafka topics or producing messages to them.",
     "developingKafkaClientApplications": "Developing Kafka client applications",
-    "connectionDetails": "Connection details"
+    "connectionDetails": "Connection details",
+    "virtualDescription": "To connect to a virtual cluster, add a bootstrap address and the properties to establish a secure connection to the configuration of your client application.",
+    "endpoint": "Endpoint",
+    "noGateways": "No gateways defined",
+    "noGatewaysDescription": "This virtual cluster has no gateways, so it cannot accept client connections.",
+    "gateway": "Name",
+    "tlsEnabled": "TLS enabled",
+    "tlsDisabled": "Non TLS",
+    "gatewayPending": "Waiting for the proxy to report an address"
   },
   "ConnectButton": {
     "cluster_connection_details": "Cluster connection details"
@@ -939,5 +971,12 @@
   "user": {
     "logout": "Logout",
     "anonymous": "Anonymous"
+  },
+  "filters": {
+    "type": {
+      "recordValidation": "Record Validation",
+      "oauthBearerValidation": "Oauth Bearer validation",
+      "recordEncryption": "Record Encryption"
+    }
   }
 }
