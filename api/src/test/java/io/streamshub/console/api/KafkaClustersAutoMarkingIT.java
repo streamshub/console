@@ -79,28 +79,56 @@ class KafkaClustersAutoMarkingIT {
     void configuredClusterIsMarkedVirtualWhenBootstrapMatchesAnAcceptedVkc() {
         createAcceptedVkc(NO_KIND_BOOTSTRAP, "default");
 
-        whenRequesting(req -> req.queryParam("fields[kafkas]", "name").get())
+        whenRequesting(req -> req.queryParam("fields[kafkas]", "name,kind,clusterType").get())
             .assertThat()
             .statusCode(200)
-            .body("data.find { it.id == '" + NO_KIND_CLUSTER_ID + "' }.meta.kind", is("virtualkafkaclusters.kroxylicious.io"));
+            .body("data.find { it.id == '" + NO_KIND_CLUSTER_ID + "' }.meta.kind", is("virtualkafkaclusters.kroxylicious.io"))
+            .body("data.find { it.id == '" + NO_KIND_CLUSTER_ID + "' }.attributes.kind", is("virtualkafkaclusters.kroxylicious.io"))
+            .body("data.find { it.id == '" + NO_KIND_CLUSTER_ID + "' }.attributes.clusterType", is("virtual"));
     }
 
     @Test
     void configuredClusterIsNotMarkedWhenNoVkcMatches() {
-        whenRequesting(req -> req.queryParam("fields[kafkas]", "name").get())
+        whenRequesting(req -> req.queryParam("fields[kafkas]", "name,kind,clusterType").get())
             .assertThat()
             .statusCode(200)
-            .body("data.find { it.id == '" + NO_KIND_CLUSTER_ID + "' }.meta", not(hasKey("kind")));
+            .body("data.find { it.id == '" + NO_KIND_CLUSTER_ID + "' }.meta", not(hasKey("kind")))
+            .body("data.find { it.id == '" + NO_KIND_CLUSTER_ID + "' }.attributes", not(hasKey("kind")))
+            .body("data.find { it.id == '" + NO_KIND_CLUSTER_ID + "' }.attributes.clusterType", is("kafka"));
     }
 
     @Test
     void explicitlyConfiguredKindIsNeverOverridden() {
         createAcceptedVkc(EXPLICIT_KIND_BOOTSTRAP, "default");
 
-        whenRequesting(req -> req.queryParam("fields[kafkas]", "name").get())
+        whenRequesting(req -> req.queryParam("fields[kafkas]", "name,kind,clusterType").get())
             .assertThat()
             .statusCode(200)
-            .body("data.find { it.id == '" + EXPLICIT_KIND_CLUSTER_ID + "' }.meta.kind", is("kafkas.kafka.strimzi.io"));
+            .body("data.find { it.id == '" + EXPLICIT_KIND_CLUSTER_ID + "' }.meta.kind", is("kafkas.kafka.strimzi.io"))
+            .body("data.find { it.id == '" + EXPLICIT_KIND_CLUSTER_ID + "' }.attributes.kind", is("kafkas.kafka.strimzi.io"))
+            .body("data.find { it.id == '" + EXPLICIT_KIND_CLUSTER_ID + "' }.attributes.clusterType", is("kafka"));
+    }
+
+    @Test
+    void clustersCanBeSortedByClusterType() {
+        createAcceptedVkc(NO_KIND_NO_NS_BOOTSTRAP, FALLBACK_NAMESPACE);
+
+        // `kafka` sorts before `virtual`
+        whenRequesting(req -> req
+                .queryParam("sort", "clusterType,name")
+                .queryParam("fields[kafkas]", "name,clusterType")
+                .get())
+            .assertThat()
+            .statusCode(200)
+            .body("data.id", contains(EXPLICIT_KIND_CLUSTER_ID, NO_KIND_CLUSTER_ID, NO_KIND_NO_NS_CLUSTER_ID));
+
+        whenRequesting(req -> req
+                .queryParam("sort", "-clusterType,name")
+                .queryParam("fields[kafkas]", "name,clusterType")
+                .get())
+            .assertThat()
+            .statusCode(200)
+            .body("data.id", contains(NO_KIND_NO_NS_CLUSTER_ID, EXPLICIT_KIND_CLUSTER_ID, NO_KIND_CLUSTER_ID));
     }
 
     @Test
@@ -129,7 +157,7 @@ class KafkaClustersAutoMarkingIT {
     void typeFilterReturnsOnlyMarkedVirtualClusters() {
         // Before the matching VKC exists, the cluster is unmarked and therefore `kafka`
         whenRequesting(req -> req
-                .queryParam("filter[type]", "eq,virtual")
+                .queryParam("filter[clusterType]", "eq,virtual")
                 .queryParam("fields[kafkas]", "name")
                 .get())
             .assertThat()
@@ -139,7 +167,7 @@ class KafkaClustersAutoMarkingIT {
         createAcceptedVkc(NO_KIND_NO_NS_BOOTSTRAP, FALLBACK_NAMESPACE);
 
         whenRequesting(req -> req
-                .queryParam("filter[type]", "eq,virtual")
+                .queryParam("filter[clusterType]", "eq,virtual")
                 .queryParam("fields[kafkas]", "name,namespace")
                 .get())
             .assertThat()
@@ -153,7 +181,7 @@ class KafkaClustersAutoMarkingIT {
         createAcceptedVkc(NO_KIND_NO_NS_BOOTSTRAP, FALLBACK_NAMESPACE);
 
         whenRequesting(req -> req
-                .queryParam("filter[type]", "eq,kafka")
+                .queryParam("filter[clusterType]", "eq,kafka")
                 .queryParam("fields[kafkas]", "name")
                 .get())
             .assertThat()
@@ -166,7 +194,7 @@ class KafkaClustersAutoMarkingIT {
     @Test
     void typeFilterInOperatorMatchesAllTypes() {
         whenRequesting(req -> req
-                .queryParam("filter[type]", "in,kafka,virtual")
+                .queryParam("filter[clusterType]", "in,kafka,virtual")
                 .queryParam("fields[kafkas]", "name")
                 .get())
             .assertThat()
@@ -180,7 +208,7 @@ class KafkaClustersAutoMarkingIT {
         createAcceptedVkc(NO_KIND_NO_NS_BOOTSTRAP, FALLBACK_NAMESPACE);
 
         whenRequesting(req -> req
-                .queryParam("filter[type]", "eq,virtual")
+                .queryParam("filter[clusterType]", "eq,virtual")
                 .queryParam("filter[namespace]", "eq," + FALLBACK_NAMESPACE)
                 .queryParam("fields[kafkas]", "name")
                 .get())
@@ -190,7 +218,7 @@ class KafkaClustersAutoMarkingIT {
 
         whenRequesting(req -> req
                 .queryParam("filter[name]", "eq,marking-no-kind-no-namespace")
-                .queryParam("filter[type]", "eq,virtual")
+                .queryParam("filter[clusterType]", "eq,virtual")
                 .queryParam("fields[kafkas]", "name")
                 .get())
             .assertThat()

@@ -67,9 +67,18 @@ public interface PaginatedKubeResource {
         maybeAddAttribute(attrBuilder, sortFields, Fields.NAME, name());
         maybeAddAttribute(attrBuilder, sortFields, Fields.NAMESPACE, namespace());
         maybeAddAttribute(attrBuilder, sortFields, Fields.CREATION_TIMESTAMP, creationTimestamp());
+        addCursorAttributes(attrBuilder, sortFields);
         cursor.add("attributes", attrBuilder.build());
 
         return Base64.getUrlEncoder().encodeToString(cursor.build().toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Hook for resources to add sortable attributes, beyond the common name, namespace,
+     * and creationTimestamp, to the cursor produced by {@link #toCursor(List)}.
+     */
+    default void addCursorAttributes(JsonObjectBuilder attrBuilder, List<String> sortFields) {
+        // No additional attributes by default
     }
 
     static void maybeAddAttribute(JsonObjectBuilder attrBuilder, List<String> sortFields, String key, String value) {

@@ -31,7 +31,7 @@ public class KafkaClusterFilterParams extends FilterParams {
         node = "filter[name]")
     FetchFilter nameFilter;
 
-    @QueryParam("filter[type]")
+    @QueryParam("filter[clusterType]")
     @Parameter(
         description = "Retrieve only Kafka clusters of this type. "
                 + "Supported values: [ 'kafka', 'virtual' ]",
@@ -42,14 +42,14 @@ public class KafkaClusterFilterParams extends FilterParams {
         value = "self.operator == 'eq' || self.operator == 'in'",
         message = "unsupported filter operator, supported values: [ 'eq', 'in' ]",
         payload = ErrorCategory.InvalidQueryParameter.class,
-        node = "filter[type]")
+        node = "filter[clusterType]")
     @Expression(
         when = "self != null",
         value = "self.operands.size() >= 1",
         message = "at least 1 operand is required",
         payload = ErrorCategory.InvalidQueryParameter.class,
-        node = "filter[type]")
-    FetchFilter typeFilter;
+        node = "filter[clusterType]")
+    FetchFilter clusterTypeFilter;
 
     @QueryParam("filter[namespace]")
     @Parameter(
@@ -73,7 +73,7 @@ public class KafkaClusterFilterParams extends FilterParams {
     @Override
     protected void buildPredicates() {
         maybeAddPredicate(nameFilter, KafkaCluster.class, KafkaCluster::name);
-        maybeAddPredicate(typeFilter, KafkaCluster.class, KafkaCluster::clusterType);
+        maybeAddPredicate("filter[clusterType]", clusterTypeFilter, KafkaCluster.class, KafkaCluster::clusterType);
         maybeAddPredicate(namespaceFilter, KafkaCluster.class, KafkaCluster::namespace);
     }
 }

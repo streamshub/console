@@ -230,6 +230,119 @@ class KafkaClustersResourceIT {
     }
 
     @Test
+    void testListClustersIncludesKindAndClusterTypeAttributes() {
+        whenRequesting(req -> req.get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.find { it.attributes.name == 'test-kafka1' }.attributes.kind", is("kafkas.kafka.strimzi.io"))
+            .body("data.find { it.attributes.name == 'test-kafka1' }.attributes.clusterType", is("kafka"))
+            .body("data.find { it.attributes.name == 'test-kafka1' }.meta.kind", is("kafkas.kafka.strimzi.io"))
+            .body("data.find { it.attributes.name == 'test-kafkaY' }.attributes", not(hasKey("kind")))
+            .body("data.find { it.attributes.name == 'test-kafkaY' }.attributes.clusterType", is("kafka"))
+            .body("data.find { it.attributes.name == 'test-kafkaY' }.meta", not(hasKey("kind")));
+    }
+
+    @Test
+    void testListClustersWithKindAndClusterTypeFieldsSelected() {
+        whenRequesting(req -> req.queryParam("fields[kafkas]", "clusterType").get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.attributes.clusterType", everyItem(is("kafka")))
+            .body("data[0].attributes", not(hasKey("kind")))
+            .body("data[0].attributes", not(hasKey("name")));
+
+        whenRequesting(req -> req.queryParam("fields[kafkas]", "kind").get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.find { it.id == '" + clusterId1 + "' }.attributes.kind", is("kafkas.kafka.strimzi.io"))
+            .body("data[0].attributes", not(hasKey("clusterType")));
+    }
+
+    @Test
+    void testDescribeClusterIncludesKindAndClusterTypeAttributes() {
+        whenRequesting(req -> req.get("{clusterId}", clusterId1))
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.attributes.kind", is("kafkas.kafka.strimzi.io"))
+            .body("data.attributes.clusterType", is("kafka"))
+            .body("data.meta.kind", is("kafkas.kafka.strimzi.io"));
+    }
+
+    @Test
+    void testListClustersSortedByClusterType() {
+        whenRequesting(req -> req
+                .queryParam("sort", "clusterType,name")
+                .queryParam("fields[kafkas]", "name,clusterType")
+                .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.attributes.name", contains("test-kafka1", "test-kafka2", "test-kafkaY"));
+
+        whenRequesting(req -> req
+                .queryParam("sort", "-clusterType,-name")
+                .queryParam("fields[kafkas]", "name,clusterType")
+                .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.attributes.name", contains("test-kafkaY", "test-kafka2", "test-kafka1"));
+    }
+
+    @Test
+    void testListClustersPagedWhenSortedByClusterType() {
+        String firstPage = whenRequesting(req -> req
+                .queryParam("sort", "clusterType,name")
+                .queryParam("page[size]", 1)
+                .queryParam("fields[kafkas]", "name")
+                .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.attributes.name", contains("test-kafka1"))
+            .extract()
+            .path("data[0].meta.page.cursor");
+
+        whenRequesting(req -> req
+                .queryParam("sort", "clusterType,name")
+                .queryParam("page[size]", 1)
+                .queryParam("page[after]", firstPage)
+                .queryParam("fields[kafkas]", "name")
+                .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.attributes.name", contains("test-kafka2"));
+    }
+
+    @Test
+    void testListClustersSortByKindIsIgnored() {
+        List<String> defaultOrder = whenRequesting(req -> req
+                .queryParam("fields[kafkas]", "name")
+                .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .extract()
+            .path("data.id");
+
+        // `kind` is not sortable, results remain in the default (ID) order
+        whenRequesting(req -> req
+                .queryParam("sort", "-kind")
+                .queryParam("fields[kafkas]", "name")
+                .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.id", contains(defaultOrder.toArray()));
+    }
+
+    @Test
+    void testListClustersWithClusterTypeInFilter() {
+        whenRequesting(req ->
+            req.queryParam("filter[clusterType]", "in,kafka,virtual")
+               .queryParam("fields[kafkas]", "name")
+               .get())
+            .assertThat()
+            .statusCode(is(Status.OK.getStatusCode()))
+            .body("data.attributes.name", containsInAnyOrder("test-kafka1", "test-kafka2", "test-kafkaY"));
+    }
+
+    @Test
     void testListClustersWithNameFilter() {
         whenRequesting(req ->
             req.queryParam("filter[name]", "test-kafka1")
@@ -282,7 +395,7 @@ class KafkaClustersResourceIT {
     @Test
     void testListClustersWithKafkaClusterTypeFilter() {
         whenRequesting(req ->
-            req.queryParam("filter[type]", "kafka")
+            req.queryParam("filter[clusterType]", "kafka")
                .queryParam("fields[kafkas]", "name")
                .get())
             .assertThat()
@@ -294,7 +407,7 @@ class KafkaClustersResourceIT {
     @Test
     void testListClustersWithVirtualClusterTypeFilter() {
         whenRequesting(req ->
-            req.queryParam("filter[type]", "virtual")
+            req.queryParam("filter[clusterType]", "virtual")
                .queryParam("fields[kafkas]", "name")
                .get())
             .assertThat()
@@ -305,7 +418,7 @@ class KafkaClustersResourceIT {
     @Test
     void testListClustersWithInvalidClusterTypeFilterOperator() {
         whenRequesting(req ->
-            req.queryParam("filter[type]", "like,virtual")
+            req.queryParam("filter[clusterType]", "like,virtual")
                .get())
             .assertThat()
             .statusCode(is(Status.BAD_REQUEST.getStatusCode()))
@@ -313,7 +426,7 @@ class KafkaClustersResourceIT {
             .body("errors.status", contains("400"))
             .body("errors.code", contains("4001"))
             .body("errors.title", contains("Invalid query parameter"))
-            .body("errors.source.parameter", contains("filter[type]"));
+            .body("errors.source.parameter", contains("filter[clusterType]"));
     }
 
     @Test
