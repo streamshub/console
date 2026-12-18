@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URL;
-import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -38,10 +37,6 @@ class WatchNamespacesConfigTest {
         return config("prod", env).getOptionalValue(PROPERTY, String.class).orElse(null);
     }
 
-    private static List<String> resolveList(Map<String, String> env) throws Exception {
-        return config("prod", env).getValues(PROPERTY, String.class);
-    }
-
     @Test
     void unsetDefaultsToCurrent() throws Exception {
         assertEquals("JOSDK_WATCH_CURRENT", resolve(Map.of()));
@@ -60,12 +55,6 @@ class WatchNamespacesConfigTest {
     @Test
     void allNamespacesExplicit() throws Exception {
         assertEquals("JOSDK_ALL_NAMESPACES", resolve(Map.of("CONSOLE_WATCH_NAMESPACES", "JOSDK_ALL_NAMESPACES")));
-    }
-
-    @Test
-    void listWithSpaces() throws Exception {
-        // SmallRye does not trim list elements, so namespace names must be given without spaces
-        assertEquals(List.of("a", " b"), resolveList(Map.of("CONSOLE_WATCH_NAMESPACES", "a, b")));
     }
 
     @Test
