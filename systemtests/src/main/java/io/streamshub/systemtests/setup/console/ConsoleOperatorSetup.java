@@ -1,6 +1,8 @@
 package io.streamshub.systemtests.setup.console;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
 
@@ -100,7 +102,7 @@ public class ConsoleOperatorSetup {
             .withName(installConfig.getDeploymentName())
             .waitUntilCondition(
                     deployment -> {
-                        if (Readiness.isDeploymentReady(deployment)) {
+                        if (isRolledOut(deployment) && Readiness.isDeploymentReady(deployment)) {
                             var actualEnv = deployment.getSpec().getTemplate().getSpec().getContainers().get(0).getEnv();
                             if (actualEnv.containsAll(expectedEnv)) {
                                 LOGGER.info("Operator deployment updated and ready: {}", actualEnv);
@@ -111,6 +113,22 @@ public class ConsoleOperatorSetup {
 
                         return false;
                     },
-                    60, TimeUnit.SECONDS);
+                    120, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Whether the Deployment controller has processed the latest spec and replaced every pod.
+     * Right after an edit the old pod still counts as ready, so readiness alone does not show
+     * that the new environment is in effect.
+     */
+    private static boolean isRolledOut(Deployment deployment) {
+        var status = deployment.getStatus();
+        int replicas = Optional.ofNullable(deployment.getSpec().getReplicas()).orElse(1);
+
+        return status != null
+                && status.getObservedGeneration() != null
+                && status.getObservedGeneration() >= deployment.getMetadata().getGeneration()
+                && Objects.equals(status.getUpdatedReplicas(), replicas)
+                && Objects.equals(status.getReplicas(), replicas);
     }
 }

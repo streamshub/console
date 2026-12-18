@@ -28,6 +28,7 @@ import io.streamshub.systemtests.setup.strimzi.KafkaSetup;
 import io.streamshub.systemtests.utils.playwright.PwPageUrls;
 import io.streamshub.systemtests.utils.playwright.PwUtils;
 import io.streamshub.systemtests.utils.resourceutils.NamespaceUtils;
+import io.streamshub.systemtests.utils.Utils;
 import io.streamshub.systemtests.utils.resourceutils.ResourceUtils;
 import io.streamshub.systemtests.utils.resourceutils.WatchedNamespacesUtils;
 import io.streamshub.systemtests.utils.resourceutils.console.ConsoleUtils;
@@ -226,10 +227,22 @@ class OperatorConfigurationST extends AbstractST {
         }
     }
 
+    /**
+     * Deletes the Consoles while the operator runs, so that it removes the ClusterRoleBindings
+     * created for them before their finalizer. Removing the finalizer first would leave those
+     * bindings behind for the next test. A Console outside the watched namespaces keeps its
+     * finalizer until the next audit run, so finalizers left after the wait are removed by hand.
+     */
     @AfterEach
     void testCaseTeardown() {
-        // Consoles outside the watched namespaces keep their finalizer, which would
-        // otherwise block namespace deletion
+        var consoles = ResourceUtils.getKubeResourceClient(Console.class).inNamespace(tcc.namespace());
+        consoles.delete();
+
+        long deadline = System.currentTimeMillis() + 60_000;
+        while (System.currentTimeMillis() < deadline && !consoles.list().getItems().isEmpty()) {
+            Utils.sleepWait(2000);
+        }
+
         WatchedNamespacesUtils.removeConsoleInstancesFinalizersWithoutWait(tcc.namespace());
     }
 
