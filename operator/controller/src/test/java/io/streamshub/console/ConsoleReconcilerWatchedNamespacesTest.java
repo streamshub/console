@@ -3,6 +3,7 @@ package io.streamshub.console;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,8 @@ class ConsoleReconcilerWatchedNamespacesTest extends ConsoleReconcilerTestBase {
     public static class Profile implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("quarkus.operator-sdk.namespaces", KAFKA_NS);
+            // spaces after the comma are allowed
+            return Map.of("quarkus.operator-sdk.namespaces", KAFKA_NS + ", ns3");
         }
     }
 
@@ -53,6 +55,15 @@ class ConsoleReconcilerWatchedNamespacesTest extends ConsoleReconcilerTestBase {
                         .withListener(kafkaCR.getSpec().getKafka().getListeners().get(0).getName())
                     .endKafkaCluster()
                 .endSpec();
+    }
+
+    @Test
+    void listedNamespacesAreWatched() {
+        var effective = operator.getRegisteredControllers().iterator().next()
+                .getConfiguration()
+                .getEffectiveNamespaces();
+
+        assertEquals(Set.of(KAFKA_NS, "ns3"), effective);
     }
 
     @Test
