@@ -41,7 +41,8 @@ oc get clusterrolebinding -l app.kubernetes.io/managed-by=streamshub-console-ope
   -o custom-columns='NAME:.metadata.name,ROLE:.roleRef.name,SA_NAMESPACE:.subjects[0].namespace,SA:.subjects[0].name'
 ----
 +
-Any binding whose `SA_NAMESPACE` does not match a `Console` from the previous step is a leftover from a `Console` that no longer exists, and can be removed.
+Any binding whose `SA_NAMESPACE` does not match a `Console` from the previous step is a leftover from a `Console` that no longer exists.
+Remove it: a binding still grants its role to a ServiceAccount that is created later with the same name in that namespace.
 
 . Decide which namespaces should host `Console` resources.
 +
