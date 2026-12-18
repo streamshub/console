@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
+import java.nio.charset.StandardCharsets;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -16,12 +17,17 @@ import io.streamshub.systemtests.Environment;
 import io.streamshub.systemtests.exceptions.SetupException;
 import io.streamshub.systemtests.utils.FileUtils;
 
+import io.fabric8.kubernetes.api.model.HasMetadata;
+import io.fabric8.kubernetes.api.model.apps.Deployment;
+import io.skodjob.kubetest4j.resources.KubeResourceManager;
+
 public class VersionModificationDataLoader {
     public enum InstallType {
         YAML
     }
 
     private static final Logger LOGGER = LogManager.getLogger(VersionModificationDataLoader.class);
+    public static final String PER_CONTROLLER_NAMESPACES_ENV = "QUARKUS_OPERATOR_SDK_CONTROLLERS_CONSOLERECONCILER_NAMESPACES";
 
     // Output produced by a normal build in .github/workflows/release.yml, which joins the same two files into release operator YAML bundle.
     private static final String OPERATOR_KUBERNETES_DIR = System.getProperty("user.dir") + "/../operator/controller/target/kubernetes/";
@@ -70,7 +76,7 @@ public class VersionModificationDataLoader {
         Path mergedBundle;
         try {
             actualVersion = extractOperatorVersionLabel(Files.readString(OPERATOR_RESOURCES_FILE));
-            mergedBundle = FileUtils.mergeYamlFiles(List.of(OPERATOR_CRD_FILE, OPERATOR_RESOURCES_FILE));
+            mergedBundle = stripPerControllerNamespacesEnv(FileUtils.mergeYamlFiles(List.of(OPERATOR_CRD_FILE, OPERATOR_RESOURCES_FILE)));
         } catch (IOException e) {
             throw new SetupException("Failed to read/merge local Console Operator build output", e);
         }
@@ -82,6 +88,43 @@ public class VersionModificationDataLoader {
         }
 
         return mergedBundle.toAbsolutePath().toString();
+    }
+
+    /**
+     * Removes the per-controller namespaces variable from the operator Deployment in the
+     * merged bundle, matching what the release build does, so that it cannot override the
+     * operator-wide namespaces set through CONSOLE_WATCH_NAMESPACES.
+     */
+    private static Path stripPerControllerNamespacesEnv(Path mergedBundle) throws IOException {
+        var client = KubeResourceManager.get().kubeClient().getClient();
+
+        List<HasMetadata> items;
+        try (var input = Files.newInputStream(mergedBundle)) {
+            items = client.load(input).items();
+        }
+
+        for (var item : items) {
+            if (item instanceof Deployment deployment) {
+                var containers = deployment.getSpec().getTemplate().getSpec().getContainers();
+
+                if (!containers.isEmpty()) {
+                    var container = containers.getFirst();
+                    container.setEnv(container.getEnv().stream()
+                            .filter(e -> !PER_CONTROLLER_NAMESPACES_ENV.equals(e.getName()))
+                            .toList());
+                }
+            }
+        }
+
+        Path strippedBundle = Files.createTempFile("stripped-operator-bundle", ".yaml", FileUtils.getDefaultPosixFilePermissions());
+        strippedBundle.toFile().deleteOnExit();
+
+        try (var output = Files.newOutputStream(strippedBundle)) {
+            output.write(client.getKubernetesSerialization().asYaml(items).getBytes(StandardCharsets.UTF_8));
+        }
+
+        LOGGER.info("Removed per-controller namespaces variable from local operator bundle: {}", strippedBundle);
+        return strippedBundle;
     }
 
     /**
