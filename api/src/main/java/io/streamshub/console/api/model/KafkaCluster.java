@@ -235,8 +235,8 @@ public class KafkaCluster extends KubeApiResource<KafkaCluster.Attributes, Kafka
     }
 
     /**
-     * Constructs a "cursor" Topic from the encoded string representation of the subset
-     * of Topic fields used to compare entities for pagination/sorting.
+     * Constructs a "cursor" KafkaCluster from the encoded string representation of the subset
+     * of KafkaCluster fields used to compare entities for pagination/sorting.
      */
     public static KafkaCluster fromCursor(JsonObject cursor) {
         KafkaCluster cluster = PaginatedKubeResource.fromCursor(cursor, KafkaCluster::fromId);

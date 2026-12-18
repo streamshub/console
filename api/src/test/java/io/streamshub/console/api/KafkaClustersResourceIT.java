@@ -248,14 +248,14 @@ class KafkaClustersResourceIT {
             .assertThat()
             .statusCode(is(Status.OK.getStatusCode()))
             .body("data.attributes.clusterType", everyItem(is("kafka")))
-            .body("data[0].attributes", not(hasKey("kind")))
-            .body("data[0].attributes", not(hasKey("name")));
+            .body("data.attributes", everyItem(not(hasKey("kind"))))
+            .body("data.attributes", everyItem(not(hasKey("name"))));
 
         whenRequesting(req -> req.queryParam("fields[kafkas]", "kind").get())
             .assertThat()
             .statusCode(is(Status.OK.getStatusCode()))
             .body("data.find { it.id == '" + clusterId1 + "' }.attributes.kind", is("kafkas.kafka.strimzi.io"))
-            .body("data[0].attributes", not(hasKey("clusterType")));
+            .body("data.attributes", everyItem(not(hasKey("clusterType"))));
     }
 
     @Test
@@ -1125,7 +1125,9 @@ class KafkaClustersResourceIT {
                 .patch("{clusterId1}", clusterId1))
             .assertThat()
             .statusCode(is(Status.OK.getStatusCode()))
-            .body("data.meta.reconciliationPaused", is(paused));
+            .body("data.meta.reconciliationPaused", is(paused))
+            .body("data.attributes.kind", is("kafkas.kafka.strimzi.io"))
+            .body("data.attributes.clusterType", is("kafka"));
 
         Kafka kafkaCR = client.resources(Kafka.class)
             .inNamespace("default")

@@ -235,7 +235,7 @@ public class KafkaClusterService {
 
             resource = client.resource(patch.build()).forceConflicts().serverSideApply();
 
-            return toKafkaCluster(resource);
+            return addKafkaContextData(toKafkaCluster(resource));
         } else {
             throw new BadRequestException("Kafka cluster is not associated with a Strimzi Kafka resource");
         }
