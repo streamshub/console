@@ -1,20 +1,24 @@
 package io.streamshub.console;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
 import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
+import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBindingBuilder;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.streamshub.console.api.v1alpha1.Console;
 import io.streamshub.console.api.v1alpha1.ConsoleBuilder;
 import io.streamshub.console.api.v1alpha1.status.Condition;
+import io.streamshub.console.dependents.ConsoleResource;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -86,5 +90,54 @@ class ConsoleReconcilerWatchedNamespacesSelectorTest extends ConsoleReconcilerTe
             assertEquals("False", ready.getStatus());
             assertEquals(Condition.Reasons.NAMESPACE_NOT_WATCHED, ready.getReason());
         });
+    }
+
+    @Test
+    void deletedConsoleNotMatchingSelectorIsLeftAlone() {
+        var finalizer = "consoles.console.streamshub.github.com/finalizer";
+        var bindingName = CONSOLE_NS + "-" + CONSOLE_NAME + "-console-clusterrolebinding";
+
+        client.resource(new ClusterRoleBindingBuilder()
+                .withNewMetadata()
+                    .withName(bindingName)
+                    .addToLabels(ConsoleResource.MANAGED_BY_LABEL, ConsoleResource.MANAGER)
+                .endMetadata()
+                .withNewRoleRef("rbac.authorization.k8s.io", "ClusterRole", "view")
+                .addNewSubject()
+                    .withKind("ServiceAccount")
+                    .withApiGroup("")
+                    .withNamespace(CONSOLE_NS)
+                    .withName(CONSOLE_NAME + "-console-serviceaccount")
+                .endSubject()
+                .build())
+            .serverSideApply();
+
+        var console = consoleBuilder("b").build();
+        console.getMetadata().setNamespace(CONSOLE_NS);
+        console.getMetadata().setName(CONSOLE_NAME);
+        console.getMetadata().setFinalizers(List.of(finalizer));
+        client.resource(client.resource(console).create()).delete();
+
+        try {
+            await().atMost(Duration.ofSeconds(4))
+                    .pollInterval(Duration.ofMillis(250))
+                    .during(Duration.ofSeconds(3))
+                    .untilAsserted(() -> {
+                        var deleting = client.resources(Console.class)
+                                .inNamespace(CONSOLE_NS)
+                                .withName(CONSOLE_NAME)
+                                .get();
+                        assertNotNull(deleting);
+                        assertTrue(deleting.getMetadata().getFinalizers().contains(finalizer));
+                        assertNotNull(client.rbac().clusterRoleBindings().withName(bindingName).get());
+                    });
+        } finally {
+            client.resources(Console.class).inNamespace(CONSOLE_NS).withName(CONSOLE_NAME)
+                    .edit(c -> {
+                        c.getMetadata().setFinalizers(List.of());
+                        return c;
+                    });
+            client.rbac().clusterRoleBindings().withName(bindingName).delete();
+        }
     }
 }

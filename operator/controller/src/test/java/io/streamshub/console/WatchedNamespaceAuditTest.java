@@ -10,6 +10,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
+import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBuilder;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBinding;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBindingBuilder;
 import io.fabric8.kubernetes.api.model.rbac.RoleRefBuilder;
@@ -20,11 +21,12 @@ import io.streamshub.console.api.v1alpha1.ConsoleBuilder;
 import io.streamshub.console.api.v1alpha1.status.Condition;
 import io.streamshub.console.api.v1alpha1.status.ConditionBuilder;
 import io.streamshub.console.api.v1alpha1.status.ConsoleStatusBuilder;
+import io.streamshub.console.dependents.ConsoleResource;
 
 class WatchedNamespaceAuditTest {
 
     private static final String REMEDY = "Add the namespace to CONSOLE_WATCH_NAMESPACES to manage it again. "
-            + "To remove it, delete the Console, then temporarily add the namespace so the operator can clean up.";
+            + "To remove it, delete the Console and the operator removes the resources created for it.";
 
     private static Console console(String namespace, String name) {
         return new ConsoleBuilder()
@@ -258,5 +260,126 @@ class WatchedNamespaceAuditTest {
 
         assertEquals(Set.of("c"), diff.added());
         assertEquals(Set.of("a"), diff.resolved());
+    }
+
+    private static ClusterRoleBinding labelled(ClusterRoleBinding binding) {
+        binding.getMetadata().setLabels(ConsoleResource.MANAGEMENT_LABEL);
+        return binding;
+    }
+
+    private static ClusterRoleBinding labelled(String name, String role, Subject... subjects) {
+        var binding = labelled(binding(name, subjects));
+        binding.getRoleRef().setName(role);
+        return binding;
+    }
+
+    @Test
+    void deletableBindingsMatchOnSubjectsNotNames() {
+        // "team/a-c1" and "team-a/c1" produce the same binding names. Only the subject
+        // decides which Console a binding belongs to.
+        var ofTeam = labelled(binding("team-a-c1-console-clusterrolebinding",
+                serviceAccount("team", "a-c1-console-serviceaccount")));
+        var ofTeamA = labelled(binding("team-a-c1-console-clusterrolebinding-other",
+                serviceAccount("team-a", "c1-console-serviceaccount")));
+        var all = List.of(ofTeam, ofTeamA);
+
+        assertEquals(List.of(ofTeamA), WatchedNamespaceAudit.deletableBindings(console("team-a", "c1"), all));
+        assertEquals(List.of(ofTeam), WatchedNamespaceAudit.deletableBindings(console("team", "a-c1"), all));
+    }
+
+    @Test
+    void deletableBindingsIncludeBothServiceAccounts() {
+        var consoleBinding = labelled(binding("b1", serviceAccount("team", "c1-console-serviceaccount")));
+        var prometheusBinding = labelled(binding("b2", serviceAccount("team", "c1-prometheus-serviceaccount")));
+
+        assertEquals(List.of(consoleBinding, prometheusBinding), WatchedNamespaceAudit.deletableBindings(
+                console("team", "c1"), List.of(consoleBinding, prometheusBinding)));
+    }
+
+    @Test
+    void deletableBindingsSkipMixedSubjects() {
+        // an admin added a subject by hand: deleting the binding would revoke their grant too
+        var mixed = labelled(binding("b1",
+                serviceAccount("team", "c1-console-serviceaccount"),
+                serviceAccount("monitoring", "scraper")));
+        var withGroup = labelled(binding("b2",
+                serviceAccount("team", "c1-console-serviceaccount"),
+                group("team-admins")));
+
+        assertTrue(WatchedNamespaceAudit.deletableBindings(console("team", "c1"), List.of(mixed, withGroup))
+                .isEmpty());
+    }
+
+    @Test
+    void deletableBindingsRequireTheOperatorLabel() {
+        var unlabelled = binding("b1", serviceAccount("team", "c1-console-serviceaccount"));
+
+        assertTrue(WatchedNamespaceAudit.deletableBindings(console("team", "c1"), List.of(unlabelled)).isEmpty());
+    }
+
+    @Test
+    void deletableBindingsSkipBindingsWithoutSubjects() {
+        var empty = labelled(binding("b1"));
+        var nullSubjects = labelled(binding("b2"));
+        nullSubjects.setSubjects(null);
+
+        assertTrue(WatchedNamespaceAudit.deletableBindings(console("team", "c1"), List.of(empty, nullSubjects))
+                .isEmpty());
+    }
+
+    @Test
+    void candidateRolesSkipRolesStillReferenced() {
+        var b1 = labelled("b1", "role-1", serviceAccount("team", "c1-console-serviceaccount"));
+        var b2 = labelled("b2", "role-2", serviceAccount("team", "c1-prometheus-serviceaccount"));
+        var other = binding("other", serviceAccount("elsewhere", "someone"));
+        other.getRoleRef().setName("role-2");
+
+        assertEquals(Set.of("role-1"),
+                WatchedNamespaceAudit.candidateRoles(List.of(b1, b2), List.of(b1, b2, other)));
+    }
+
+    @Test
+    void candidateRolesIncludeRolesOnlyTheDeletedBindingsUse() {
+        var b1 = labelled("b1", "role-1", serviceAccount("team", "c1-console-serviceaccount"));
+        var monitoring = labelled("b2", "cluster-monitoring-view",
+                serviceAccount("team", "c1-console-serviceaccount"));
+
+        // cluster-monitoring-view is a candidate here; createdByOperator keeps it
+        assertEquals(Set.of("role-1", "cluster-monitoring-view"),
+                WatchedNamespaceAudit.candidateRoles(List.of(b1, monitoring), List.of(b1, monitoring)));
+    }
+
+    @Test
+    void createdByOperatorOnlyForLabelledRoles() {
+        var builtIn = new ClusterRoleBuilder()
+                .withMetadata(new ObjectMetaBuilder().withName("cluster-monitoring-view").build())
+                .build();
+        var ours = new ClusterRoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withName("team-c1-console-clusterrole")
+                        .withLabels(ConsoleResource.MANAGEMENT_LABEL)
+                        .build())
+                .build();
+
+        assertFalse(WatchedNamespaceAudit.createdByOperator(builtIn));
+        assertTrue(WatchedNamespaceAudit.createdByOperator(ours));
+    }
+
+    @Test
+    void finalizerRemovalPatchTestsAndRemovesOnlyOurFinalizer() {
+        assertEquals("[{\"op\":\"test\",\"path\":\"/metadata/finalizers/1\",\"value\":\"ours/f\"},"
+                + "{\"op\":\"remove\",\"path\":\"/metadata/finalizers/1\"}]",
+                WatchedNamespaceAudit.finalizerRemovalPatch(List.of("other/f", "ours/f"), Set.of("ours/f")));
+    }
+
+    @Test
+    void finalizerRemovalPatchRemovesFromTheEnd() {
+        var patch = WatchedNamespaceAudit.finalizerRemovalPatch(List.of("ours/a", "other/f", "ours/b"),
+                Set.of("ours/a", "ours/b"));
+
+        assertEquals("[{\"op\":\"test\",\"path\":\"/metadata/finalizers/2\",\"value\":\"ours/b\"},"
+                + "{\"op\":\"remove\",\"path\":\"/metadata/finalizers/2\"},"
+                + "{\"op\":\"test\",\"path\":\"/metadata/finalizers/0\",\"value\":\"ours/a\"},"
+                + "{\"op\":\"remove\",\"path\":\"/metadata/finalizers/0\"}]", patch);
     }
 }

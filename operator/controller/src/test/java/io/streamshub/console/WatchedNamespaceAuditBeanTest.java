@@ -3,7 +3,9 @@ package io.streamshub.console;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
@@ -27,10 +29,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.fabric8.kubernetes.api.model.DefaultKubernetesResourceList;
+import io.fabric8.kubernetes.api.model.HasMetadata;
 import io.fabric8.kubernetes.api.model.KubernetesResourceList;
 import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
 import io.fabric8.kubernetes.api.model.StatusBuilder;
+import io.fabric8.kubernetes.api.model.rbac.ClusterRole;
+import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBinding;
+import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBindingBuilder;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBindingListBuilder;
+import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBuilder;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.fabric8.kubernetes.client.dsl.AnyNamespaceOperation;
@@ -38,6 +45,8 @@ import io.fabric8.kubernetes.client.dsl.MixedOperation;
 import io.fabric8.kubernetes.client.dsl.NamespaceableResource;
 import io.fabric8.kubernetes.client.dsl.NonNamespaceOperation;
 import io.fabric8.kubernetes.client.dsl.Resource;
+import io.fabric8.kubernetes.client.dsl.base.PatchContext;
+import io.fabric8.kubernetes.client.dsl.base.PatchType;
 import io.javaoperatorsdk.operator.Operator;
 import io.javaoperatorsdk.operator.RegisteredController;
 import io.javaoperatorsdk.operator.api.config.informer.InformerConfiguration;
@@ -49,6 +58,8 @@ class WatchedNamespaceAuditBeanTest {
 
     private static final String WATCHED_NS = "watched";
     private static final String UNWATCHED_NS = "other";
+    private static final String FINALIZER = "consoles.console.streamshub.github.com/finalizer";
+    private static final String OTHER_FINALIZER = "example.com/keep-me";
 
     Logger logger;
     Operator operator;
@@ -62,6 +73,9 @@ class WatchedNamespaceAuditBeanTest {
     AnyNamespaceOperation<Console, KubernetesResourceList<Console>, Resource<Console>> consoleQuery;
     NamespaceableResource<Console> consoleResourceA;
     InformerConfiguration<Console> informerConfig;
+    NonNamespaceOperation<ClusterRoleBinding, ?, Resource<ClusterRoleBinding>> crbOp;
+    NonNamespaceOperation<ClusterRole, ?, Resource<ClusterRole>> clusterRoleOp;
+    MixedOperation<Console, ?, Resource<Console>> consoleOp;
 
     @SuppressWarnings("unchecked")
     @BeforeEach
@@ -81,18 +95,23 @@ class WatchedNamespaceAuditBeanTest {
         doReturn(false).when(informerConfig).watchAllNamespaces();
         when(configuration.getName()).thenReturn("consolereconciler");
         when(configuration.getEffectiveNamespaces()).thenReturn(Set.of(WATCHED_NS));
+        when(configuration.getFinalizerName()).thenReturn(FINALIZER);
         when(operator.getRegisteredControllers()).thenReturn(Set.of(controller));
 
-        var crbOp = mock(NonNamespaceOperation.class, RETURNS_DEEP_STUBS);
+        crbOp = mock(NonNamespaceOperation.class, RETURNS_DEEP_STUBS);
+        clusterRoleOp = mock(NonNamespaceOperation.class, RETURNS_DEEP_STUBS);
         var rbac = client.rbac();
         doReturn(crbOp).when(rbac).clusterRoleBindings();
+        doReturn(clusterRoleOp).when(rbac).clusterRoles();
         doReturn(crbOp).when(crbOp).withLabel(ConsoleResource.MANAGED_BY_LABEL, ConsoleResource.MANAGER);
         doReturn(new ClusterRoleBindingListBuilder().build()).when(crbOp).list();
+        // roles not stubbed by a test are not found
+        doReturn(mock(Resource.class)).when(clusterRoleOp).withName(anyString());
 
-        var mixedOp = mock(MixedOperation.class, RETURNS_DEEP_STUBS);
+        consoleOp = mock(MixedOperation.class, RETURNS_DEEP_STUBS);
         consoleQuery = mock(AnyNamespaceOperation.class, RETURNS_DEEP_STUBS);
-        doReturn(mixedOp).when(client).resources(Console.class);
-        doReturn(consoleQuery).when(mixedOp).inAnyNamespace();
+        doReturn(consoleOp).when(client).resources(Console.class);
+        doReturn(consoleQuery).when(consoleOp).inAnyNamespace();
         doReturn(consoleQuery).when(consoleQuery).withLabelSelector("team=a");
         doReturn(consoleListOf(consoleA)).when(consoleQuery).list();
 
@@ -165,13 +184,13 @@ class WatchedNamespaceAuditBeanTest {
     }
 
     @Test
-    void resolvedFindingLoggedOnceAtInfo() {
+    void deletedConsoleLoggedOnceAtInfo() {
         audit.runSafely();
 
         doReturn(consoleListOf()).when(consoleQuery).list();
 
         audit.runSafely();
-        verify(logger, times(1)).infof(contains("no longer outside the watched namespaces"), any(String.class));
+        verify(logger, times(1)).infof(contains("was deleted"), any(String.class));
 
         clearInvocations(logger);
         audit.runSafely();
@@ -206,5 +225,170 @@ class WatchedNamespaceAuditBeanTest {
         audit.runSafely();
 
         verify(consoleQuery, never()).withLabelSelector(anyString());
+    }
+
+    @Test
+    void consoleLeavingTheSelectorIsLoggedAtWarn() {
+        audit.selector = Optional.of("team=a");
+        audit.runSafely();
+
+        // gone from the selector-filtered list, but still present
+        doReturn(consoleListOf()).when(consoleQuery).list();
+        var getResource = mock(Resource.class);
+        var namespaced = mock(NonNamespaceOperation.class);
+        doReturn(namespaced).when(consoleOp).inNamespace(UNWATCHED_NS);
+        doReturn(getResource).when(namespaced).withName("console-a");
+        doReturn(consoleA).when(getResource).get();
+
+        audit.runSafely();
+
+        verify(logger).warnf(contains("no longer matches console.selector"), any(String.class));
+        verify(logger, never()).infof(contains("was deleted"), any(String.class));
+    }
+
+    @Test
+    void setBasedSelectorIsPassedUnchanged() {
+        doReturn(consoleQuery).when(consoleQuery).withLabelSelector("team in (a,b)");
+        audit.selector = Optional.of("team in (a,b)");
+
+        audit.runSafely();
+
+        verify(consoleQuery).withLabelSelector("team in (a,b)");
+    }
+
+    @Test
+    void deletedConsoleIsCleanedUp() {
+        var deleted = deletedConsole(FINALIZER, OTHER_FINALIZER);
+        var binding = labelledBinding("b-console", "other-console-a-console-clusterrole",
+                "console-a-console-serviceaccount");
+        var monitoring = labelledBinding("b-monitoring", "cluster-monitoring-view",
+                "console-a-console-serviceaccount");
+        stubBindings(binding, monitoring);
+        doReturn(consoleListOf(deleted)).when(consoleQuery).list();
+
+        var ourRole = role("other-console-a-console-clusterrole", true);
+        var builtInRole = role("cluster-monitoring-view", false);
+        var bindingResource = resourceFor(binding);
+        var monitoringResource = resourceFor(monitoring);
+        var ourRoleResource = resourceFor(ourRole);
+        var builtInRoleResource = resourceFor(builtInRole);
+        var deletedResource = resourceFor(deleted);
+
+        audit.runSafely();
+
+        verify(bindingResource).delete();
+        verify(monitoringResource).delete();
+        verify(ourRoleResource).delete();
+        verify(builtInRoleResource, never()).delete();
+        verify(deletedResource, never()).editStatus(any());
+        verify(deletedResource).patch(argThat((PatchContext p) -> p.getPatchType() == PatchType.JSON),
+                eq("[{\"op\":\"test\",\"path\":\"/metadata/finalizers/0\",\"value\":\"" + FINALIZER + "\"},"
+                        + "{\"op\":\"remove\",\"path\":\"/metadata/finalizers/0\"}]"));
+    }
+
+    @Test
+    void failedDeleteKeepsTheFinalizer() {
+        var deleted = deletedConsole(FINALIZER);
+        var binding = labelledBinding("b-console", "role-1", "console-a-console-serviceaccount");
+        stubBindings(binding);
+        doReturn(consoleListOf(deleted)).when(consoleQuery).list();
+        var bindingResource = resourceFor(binding);
+        var deletedResource = resourceFor(deleted);
+        doThrow(new KubernetesClientException("mock forbidden", 403, new StatusBuilder().withCode(403).build()))
+                .when(bindingResource).delete();
+
+        audit.runSafely();
+
+        verify(deletedResource, never()).patch(any(PatchContext.class), anyString());
+        verify(logger).warnf(contains("Not all resources"), any(String.class), any(Duration.class));
+    }
+
+    @Test
+    void failedFinalizerPatchIsRetried() {
+        var deleted = deletedConsole(FINALIZER);
+        stubBindings(labelledBinding("b-console", "role-1", "console-a-console-serviceaccount"));
+        doReturn(consoleListOf(deleted)).when(consoleQuery).list();
+        var deletedResource = resourceFor(deleted);
+        // a failed JSON patch test, when the finalizer list changed since it was listed
+        doThrow(new KubernetesClientException("mock test failed", 422, new StatusBuilder().withCode(422).build()))
+                .doReturn(deleted)
+                .when(deletedResource).patch(any(PatchContext.class), anyString());
+
+        audit.runSafely();
+        audit.runSafely();
+
+        verify(deletedResource, times(2)).patch(any(PatchContext.class), anyString());
+        verify(logger).warnf(any(Throwable.class), contains("Unable to remove the finalizer"), any(String.class),
+                any(Duration.class));
+    }
+
+    @Test
+    void deletedConsoleWithoutOurFinalizerIsLeftAlone() {
+        var deleted = deletedConsole(OTHER_FINALIZER);
+        var binding = labelledBinding("b-console", "role-1", "console-a-console-serviceaccount");
+        stubBindings(binding);
+        doReturn(consoleListOf(deleted)).when(consoleQuery).list();
+        var bindingResource = resourceFor(binding);
+        var deletedResource = resourceFor(deleted);
+
+        audit.runSafely();
+
+        verify(bindingResource, never()).delete();
+        verify(deletedResource, never()).patch(any(PatchContext.class), anyString());
+    }
+
+    private static Console deletedConsole(String... finalizers) {
+        return new ConsoleBuilder()
+                .withMetadata(new ObjectMetaBuilder()
+                        .withNamespace(UNWATCHED_NS)
+                        .withName("console-a")
+                        .withResourceVersion("7")
+                        .withDeletionTimestamp("2026-12-18T00:00:00Z")
+                        .withFinalizers(finalizers)
+                        .build())
+                .build();
+    }
+
+    private static ClusterRoleBinding labelledBinding(String name, String role, String serviceAccount) {
+        return new ClusterRoleBindingBuilder()
+                .withNewMetadata()
+                    .withName(name)
+                    .withLabels(ConsoleResource.MANAGEMENT_LABEL)
+                .endMetadata()
+                .withNewRoleRef("rbac.authorization.k8s.io", "ClusterRole", role)
+                .addNewSubject()
+                    .withKind("ServiceAccount")
+                    .withNamespace(UNWATCHED_NS)
+                    .withName(serviceAccount)
+                .endSubject()
+                .build();
+    }
+
+    private static ClusterRole role(String name, boolean createdByOperator) {
+        var builder = new ClusterRoleBuilder().withNewMetadata().withName(name).endMetadata();
+
+        if (createdByOperator) {
+            builder.editMetadata().withLabels(ConsoleResource.MANAGEMENT_LABEL).endMetadata();
+        }
+
+        return builder.build();
+    }
+
+    private void stubBindings(ClusterRoleBinding... bindings) {
+        doReturn(new ClusterRoleBindingListBuilder().withItems(bindings).build()).when(crbOp).list();
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T extends HasMetadata> NamespaceableResource<T> resourceFor(T resource) {
+        var namespaceable = (NamespaceableResource<T>) mock(NamespaceableResource.class);
+        doReturn(namespaceable).when(client).resource(resource);
+
+        if (resource instanceof ClusterRole role) {
+            var byName = mock(Resource.class);
+            doReturn(byName).when(clusterRoleOp).withName(role.getMetadata().getName());
+            doReturn(role).when(byName).get();
+        }
+
+        return namespaceable;
     }
 }
