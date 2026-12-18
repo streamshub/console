@@ -34,6 +34,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 PROJECT_ROOT="$(cd ../../.. && pwd)"
 source ./common.sh
+require_tools kubectl mvn envsubst
 
 CATALOG_IMAGE=""
 CATALOG_NAMESPACE="olm"

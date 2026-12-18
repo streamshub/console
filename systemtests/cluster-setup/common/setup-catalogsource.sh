@@ -20,6 +20,8 @@
 #   CONSOLE_INSTALL_TYPE=olm
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
+source ./common.sh
+require_tools kubectl yq curl
 
 NAMESPACE="olm"
 CATALOG_NAME="console-source"
