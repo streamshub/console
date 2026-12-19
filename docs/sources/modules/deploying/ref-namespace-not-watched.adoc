@@ -48,7 +48,9 @@ kubectl delete consoles.console.streamshub.github.com <name> -n <namespace>
 The operator finds the deleted `Console` on its next periodic check, removes the ClusterRoleBindings and ClusterRoles created for it and then removes its finalizer.
 The ServiceAccounts and other namespaced resources are then removed by Kubernetes garbage collection.
 Until the check runs the `Console` stays in the cluster marked for deletion, so the wait can be as long as `CONSOLE_AUDIT_INTERVAL`, which is 10 minutes by default.
-Use `kubectl delete --wait=false` if you do not want the command to wait.
+`kubectl delete` keeps waiting until the `Console` is removed.
+Add `--wait=false` to return straight away.
+The `Console` is still removed only when the check runs.
 
 The operator only removes a ClusterRoleBinding when every subject in it is one of the ServiceAccounts of the deleted `Console`.
 It logs a warning for a binding that also names other subjects and leaves it in place.
