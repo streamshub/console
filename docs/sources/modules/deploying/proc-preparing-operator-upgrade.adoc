@@ -26,18 +26,18 @@ The same applies to `CONSOLE_AUDIT_INTERVAL`, which controls how often the opera
 .Procedure
 
 . List the existing `Console` resources.
-On OpenShift the full resource name matters, because `oc get console` resolves to the cluster's own `consoles.config.openshift.io` resource:
+Use the full resource name, because on OpenShift `kubectl get console` resolves to the cluster's own `consoles.config.openshift.io` resource:
 +
 [source,shell]
 ----
-oc get consoles.console.streamshub.github.com -A
+kubectl get consoles.console.streamshub.github.com -A
 ----
 
 . List the cluster-wide bindings the operator has created, with the namespace each one grants access to:
 +
 [source,shell]
 ----
-oc get clusterrolebinding -l app.kubernetes.io/managed-by=streamshub-console-operator \
+kubectl get clusterrolebinding -l app.kubernetes.io/managed-by=streamshub-console-operator \
   -o custom-columns='NAME:.metadata.name,ROLE:.roleRef.name,SA_NAMESPACE:.subjects[0].namespace,SA:.subjects[0].name'
 ----
 +
@@ -47,16 +47,21 @@ Remove it: a binding still grants its role to a ServiceAccount that is created l
 . Decide which namespaces should host `Console` resources.
 +
 Choose namespaces where only cluster administrators can create workloads, because each `Console` instance receives cluster-wide permissions through its ServiceAccounts.
-To check who can create workloads in a namespace, run:
+To check who can create workloads in a namespace, list the bindings that apply to it:
 +
 [source,shell]
 ----
-oc adm policy who-can create serviceaccounts/token -n <namespace>
-oc adm policy who-can create pods -n <namespace>
+kubectl get rolebindings -n <namespace> \
+  -o custom-columns='NAME:.metadata.name,ROLE_KIND:.roleRef.kind,ROLE:.roleRef.name,SUBJECTS:.subjects[*].name'
+kubectl get clusterrolebindings \
+  -o custom-columns='NAME:.metadata.name,ROLE:.roleRef.name,SUBJECTS:.subjects[*].name'
 ----
++
+Then check which of the referenced roles allow `create` on `pods` or `serviceaccounts/token`, for example with `kubectl describe clusterrole <name>`.
+A ClusterRoleBinding to a role such as `admin`, `edit` or `cluster-admin` grants this in every namespace.
 
 . Delete any `Console` you do not want to keep, now, while the current operator still manages it.
-A normal `oc delete` lets the operator remove the resources it created straight away.
+A normal `kubectl delete` lets the operator remove the resources it created straight away.
 After the upgrade, deleting a `Console` outside the watched namespaces still removes those resources, but only on the operator's next periodic check, as described in xref:ref-namespace-not-watched-{context}[Troubleshooting NamespaceNotWatched].
 
 . Set `CONSOLE_WATCH_NAMESPACES` on the Subscription before you upgrade:
@@ -75,7 +80,7 @@ spec:
         value: "streams-console,team-a-console"
 ----
 +
-A merge patch of `spec.config.env` replaces the whole list, so edit the Subscription with `oc edit` or include every existing entry.
+A merge patch of `spec.config.env` replaces the whole list, so edit the Subscription with `kubectl edit` or include every existing entry.
 Changing `spec.config` restarts the operator pod.
 +
 For non-OLM installations, set the entry on the operator `Deployment` instead.
@@ -96,14 +101,14 @@ After the upgrade completes:
 +
 [source,shell]
 ----
-oc logs -n <operator-namespace> deployment/<operator-deployment> | grep "watching namespaces"
+kubectl logs -n <operator-namespace> deployment/<operator-deployment> | grep "watching namespaces"
 ----
 
 . Check that no `Console` reports `Ready=False` with reason `NamespaceNotWatched`:
 +
 [source,shell]
 ----
-oc get consoles.console.streamshub.github.com -A \
+kubectl get consoles.console.streamshub.github.com -A \
   -o custom-columns='NAMESPACE:.metadata.namespace,NAME:.metadata.name,REASON:.status.conditions[?(@.type=="Ready")].reason'
 ----
 

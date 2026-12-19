@@ -63,7 +63,7 @@ spec:
 ----
 +
 A merge patch of `spec.config.env` replaces the whole list, so edit the Subscription
-with `oc edit` or include every existing entry.
+with `kubectl edit` or include every existing entry.
 +
 .Non-OLM Deployment example
 [source,yaml]

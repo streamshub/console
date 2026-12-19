@@ -29,7 +29,7 @@ To list every ClusterRoleBinding the operator created, with the namespace of the
 
 [source,shell]
 ----
-oc get clusterrolebinding -l app.kubernetes.io/managed-by=streamshub-console-operator \
+kubectl get clusterrolebinding -l app.kubernetes.io/managed-by=streamshub-console-operator \
   -o custom-columns='NAME:.metadata.name,ROLE:.roleRef.name,SA_NAMESPACE:.subjects[0].namespace,SA:.subjects[0].name'
 ----
 
@@ -42,13 +42,13 @@ To remove the console, delete it:
 
 [source,shell]
 ----
-oc delete consoles.console.streamshub.github.com <name> -n <namespace>
+kubectl delete consoles.console.streamshub.github.com <name> -n <namespace>
 ----
 
 The operator finds the deleted `Console` on its next periodic check, removes the ClusterRoleBindings and ClusterRoles created for it and then removes its finalizer.
 The ServiceAccounts and other namespaced resources are then removed by Kubernetes garbage collection.
 Until the check runs the `Console` stays in the cluster marked for deletion, so the wait can be as long as `CONSOLE_AUDIT_INTERVAL`, which is 10 minutes by default.
-Use `oc delete --wait=false` if you do not want the command to wait.
+Use `kubectl delete --wait=false` if you do not want the command to wait.
 
 The operator only removes a ClusterRoleBinding when every subject in it is one of the ServiceAccounts of the deleted `Console`.
 It logs a warning for a binding that also names other subjects and leaves it in place.
@@ -80,7 +80,7 @@ Do not select them by name, because names of the form `<namespace>-<name>-...` c
 +
 [source,shell]
 ----
-oc get clusterrolebinding -l "$SEL" -o json | jq -r --arg ns "$NS" --arg n "$NAME" '
+kubectl get clusterrolebinding -l "$SEL" -o json | jq -r --arg ns "$NS" --arg n "$NAME" '
   .items[]
   | select((.subjects // []) | length > 0 and all(.[];
       .kind == "ServiceAccount" and .namespace == $ns
@@ -93,7 +93,7 @@ cat console-bindings.txt
 +
 [source,shell]
 ----
-awk '{print $1}' console-bindings.txt | xargs -r oc delete clusterrolebinding
+awk '{print $1}' console-bindings.txt | xargs -r kubectl delete clusterrolebinding
 ----
 
 . Delete each ClusterRole the operator created, unless another binding still refers to it.
@@ -102,9 +102,9 @@ Built-in roles such as `cluster-monitoring-view` are skipped.
 [source,shell]
 ----
 for ROLE in $(awk '{print $2}' console-bindings.txt | sort -u); do
-  [ "$(oc get clusterrole "$ROLE" -o jsonpath='{.metadata.labels.app\.kubernetes\.io/managed-by}')" = streamshub-console-operator ] || continue
-  oc get clusterrolebinding -o json | jq -e --arg r "$ROLE" 'any(.items[]; .roleRef.name == $r)' >/dev/null && continue
-  oc delete clusterrole "$ROLE"
+  [ "$(kubectl get clusterrole "$ROLE" -o jsonpath='{.metadata.labels.app\.kubernetes\.io/managed-by}')" = streamshub-console-operator ] || continue
+  kubectl get clusterrolebinding -o json | jq -e --arg r "$ROLE" 'any(.items[]; .roleRef.name == $r)' >/dev/null && continue
+  kubectl delete clusterrole "$ROLE"
 done
 ----
 
@@ -113,9 +113,9 @@ Other finalizers are left in place.
 +
 [source,shell]
 ----
-oc delete consoles.console.streamshub.github.com "$NAME" -n "$NS" --wait=false
-IDX=$(oc get consoles.console.streamshub.github.com "$NAME" -n "$NS" -o json | jq --arg f "$FINALIZER" '(.metadata.finalizers // []) | index($f)')
-[ "$IDX" != null ] && oc patch consoles.console.streamshub.github.com "$NAME" -n "$NS" --type=json \
+kubectl delete consoles.console.streamshub.github.com "$NAME" -n "$NS" --wait=false
+IDX=$(kubectl get consoles.console.streamshub.github.com "$NAME" -n "$NS" -o json | jq --arg f "$FINALIZER" '(.metadata.finalizers // []) | index($f)')
+[ "$IDX" != null ] && kubectl patch consoles.console.streamshub.github.com "$NAME" -n "$NS" --type=json \
   -p "[{\"op\":\"test\",\"path\":\"/metadata/finalizers/$IDX\",\"value\":\"$FINALIZER\"},{\"op\":\"remove\",\"path\":\"/metadata/finalizers/$IDX\"}]"
 ----
 +
@@ -125,7 +125,7 @@ The ServiceAccounts and other namespaced resources are then removed by garbage c
 +
 [source,shell]
 ----
-oc auth can-i list kafkas.kafka.strimzi.io -A --as="system:serviceaccount:$NS:$NAME-console-serviceaccount"
+kubectl auth can-i list kafkas.kafka.strimzi.io -A --as="system:serviceaccount:$NS:$NAME-console-serviceaccount"
 ----
 
 == Ready alternates between True and NamespaceNotWatched
