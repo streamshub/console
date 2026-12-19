@@ -7,7 +7,12 @@ import {
 } from '../types';
 import { useKafkaCluster } from './useKafkaClusters';
 import { isVirtualCluster } from '@/utils/virtualCluster';
-import { MOCK_FILTERS_RESPONSE } from '../mocks/kroxylicious';
+import {
+  MOCK_FILTERS_RESPONSE,
+  MOCK_FILTER_DESCRIPTIONS,
+  missingFilter,
+  restrictedFilter,
+} from '../mocks/kroxylicious';
 
 /**
  * Filter chain of a virtual cluster, in the order filters are applied to
@@ -24,6 +29,38 @@ export function useVirtualClusterFilters(clusterId: string | undefined) {
     queryFn: async (): Promise<{ data: ProxyFilter[] }> =>
       MOCK_FILTERS_RESPONSE,
     enabled: !!clusterId,
+  });
+}
+
+/**
+ * A single filter of the virtual cluster's chain, manifest included
+ * (`GET /api/kafkas/{clusterId}/filters/{filterId}`).
+ *
+ * Restricted entries have no describe endpoint (their id is a placeholder), so
+ * callers must not pass them. An entry whose manifest carries an embedded
+ * error resolves normally; the error is shown in place of the YAML.
+ *
+ * TODO(live-api, #3172): the queryFn resolves from mock data in the shape of
+ * the real response. Replace it with
+ * `apiClient.get<{ data: ProxyFilter }>(`/api/kafkas/${clusterId}/filters/${filterId}`)`.
+ */
+export function useVirtualClusterFilter(
+  clusterId: string | undefined,
+  filterId: string | undefined,
+) {
+  return useQuery({
+    queryKey: ['virtual-cluster-filter', clusterId, filterId],
+    queryFn: async (): Promise<{ data: ProxyFilter }> => {
+      const described = filterId
+        ? MOCK_FILTER_DESCRIPTIONS[filterId] ??
+          (filterId.startsWith('restricted-')
+            ? restrictedFilter(0)
+            : missingFilter(filterId))
+        : undefined;
+      return { data: described as ProxyFilter };
+    },
+    enabled: !!clusterId && !!filterId,
+    retry: false,
   });
 }
 

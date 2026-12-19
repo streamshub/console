@@ -84,3 +84,74 @@ export const MOCK_FILTERS: ProxyFilter[] = [
 
 /** Response document for `GET /api/kafkas/{clusterId}/filters`. */
 export const MOCK_FILTERS_RESPONSE = { data: MOCK_FILTERS };
+
+/**
+ * The clean manifests the describe endpoint returns, keyed by filter id. The
+ * shape matches `KubeManifest.clean`: Kubernetes-managed metadata and status
+ * removed, `spec` exactly as authored.
+ */
+export const MOCK_FILTER_MANIFESTS: Record<string, Record<string, unknown>> = {
+  [filterId('validate-records')]: {
+    apiVersion: 'kroxylicious.io/v1alpha1',
+    kind: 'KafkaProtocolFilter',
+    metadata: {
+      name: 'validate-records',
+      namespace: 'kroxylicious',
+    },
+    spec: {
+      type: 'RecordValidation',
+      configTemplate: {
+        rules: [
+          { topicNames: ['orders'], rules: ['allow'] },
+          { topicNames: ['payments'], rules: ['deny'], errorMessage: 'Denied by policy' },
+        ],
+      },
+    },
+  },
+  [filterId('validate-oauth')]: {
+    apiVersion: 'kroxylicious.io/v1alpha1',
+    kind: 'KafkaProtocolFilter',
+    metadata: {
+      name: 'validate-oauth',
+      namespace: 'kroxylicious',
+    },
+    spec: {
+      type: 'OauthBearerValidation',
+      configTemplate: {
+        principalClaimName: 'sub',
+        authorizerClassName: 'example.oauth.ClaimBasedAuthorizer',
+      },
+    },
+  },
+  [filterId('encrypt-records')]: {
+    apiVersion: 'kroxylicious.io/v1alpha1',
+    kind: 'KafkaProtocolFilter',
+    metadata: {
+      name: 'encrypt-records',
+      namespace: 'kroxylicious',
+    },
+    spec: {
+      type: 'RecordEncryption',
+      configTemplate: {
+        kms: 'vault',
+        vault: {
+          address: 'https://vault.example.com',
+        },
+      },
+    },
+  },
+};
+
+/** Response documents for `GET /api/kafkas/{clusterId}/filters/{filterId}`. */
+export const MOCK_FILTER_DESCRIPTIONS: Record<string, ProxyFilter> = Object.fromEntries(
+  MOCK_FILTERS.map((entry) => [
+    entry.id,
+    {
+      ...entry,
+      attributes: {
+        ...entry.attributes,
+        manifest: MOCK_FILTER_MANIFESTS[entry.id],
+      },
+    },
+  ]),
+);

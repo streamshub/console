@@ -977,5 +977,33 @@
       "oauthBearerValidation": "Oauth Bearer validation",
       "recordEncryption": "Record Encryption"
     }
+  },
+  "filtersPage": {
+    "description": "Filters are applied to Kafka protocol messages in the order shown. Inbound filters are applied in the order listed; outbound filters are applied in reverse order.",
+    "inbound": "Inbound filter chain",
+    "outbound": "Outbound filter chain",
+    "outboundDescription": "Messages going out of the cluster pass through the same filters in the reverse order.",
+    "inboundTableAriaLabel": "Inbound filter chain",
+    "outboundTableAriaLabel": "Outbound filter chain",
+    "directionsAriaLabel": "Filter chain direction",
+    "emptyDescription": "Add filters to the virtual cluster's filterRefs to protect or transform messages flowing through it.",
+    "columns": {
+      "name": "Name",
+      "description": "Description",
+      "type": "Type"
+    },
+    "descriptions": {
+      "recordValidation": "Validates records against a set of rules before they are written to the broker.",
+      "oauthBearerValidation": "Validates OAuth bearer tokens and authorizes clients based on their claims.",
+      "recordEncryption": "Encrypts records using keys managed by a KMS."
+    },
+    "yaml": {
+      "copy": "Copy to clipboard",
+      "copied": "Copied",
+      "copyAriaLabel": "Copy filter YAML to clipboard",
+      "loadErrorTitle": "Unable to load filter",
+      "loadErrorDescription": "The filter could not be loaded.",
+      "noManifest": "The manifest of this filter is not available."
+    }
   }
 }
