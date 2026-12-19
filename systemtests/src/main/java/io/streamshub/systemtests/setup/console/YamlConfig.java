@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
 
@@ -66,8 +67,31 @@ public class YamlConfig extends InstallConfig {
         }
     }
 
+    /**
+     * Adds or replaces the install env entries on the operator container. An admin
+     * re-applying the operator manifests has to keep their own env entries, and this
+     * models that for the upgrade case.
+     */
+    private void applyInstallEnv(Deployment deployment) {
+        var container = deployment.getSpec().getTemplate().getSpec().getContainers().get(0);
+        var env = new ArrayList<>(Optional.ofNullable(container.getEnv()).orElseGet(ArrayList::new));
+
+        for (var entry : installEnv()) {
+            env.removeIf(e -> e.getName().equals(entry.getName()));
+            env.add(entry);
+        }
+
+        container.setEnv(env);
+    }
+
     @Override
     public void install() {
+        allResources.forEach(resource -> {
+            if (resource instanceof Deployment deployment) {
+                applyInstallEnv(deployment);
+            }
+        });
+
         LOGGER.info("Applying {} Console Operator resources in namespace '{}'", allResources.size(), deploymentNamespace);
         allResources.forEach(r -> KubeResourceManager.get().createOrUpdateResourceWithWait(r));
     }

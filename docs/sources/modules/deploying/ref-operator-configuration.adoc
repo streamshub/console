@@ -18,6 +18,128 @@ How you set these variables depends on how the operator was installed:
 
 Changes to these environment variables take effect after the operator pod restarts.
 
+== Watched namespaces
+
+By default the operator manages `Console` resources only in its own namespace.
+Use the `CONSOLE_WATCH_NAMESPACES` setting to manage `Console` resources in other namespaces.
+
+`CONSOLE_WATCH_NAMESPACES`::
+A comma-separated list of namespaces the operator watches for `Console` resources.
++
+--
+* When the setting is not present, or its value names no namespace (for example an empty value or `,`), the operator watches its own namespace.
+* Spaces around namespace names are ignored, so `team-a, team-b` and `team-a,team-b` are the same.
+* To watch every namespace, set the value to `JOSDK_ALL_NAMESPACES`.
+The operator logs a warning at startup when it watches every namespace.
+* The special values `JOSDK_WATCH_CURRENT` and `JOSDK_ALL_NAMESPACES` cannot be combined with namespace names.
+To watch the operator's namespace together with others, list the operator's namespace explicitly.
+--
++
+Choose namespaces where only cluster administrators can create workloads.
+Each `Console` instance receives cluster-wide permissions through its ServiceAccounts, so anyone who can create pods or mint ServiceAccount tokens in a namespace can act with the permissions a `Console` there holds.
++
+The setting maps onto the Quarkus Operator SDK property `quarkus.operator-sdk.namespaces`.
+If the operator's watched namespaces were already restricted with the Quarkus Operator SDK per-controller property `QUARKUS_OPERATOR_SDK_CONTROLLERS_CONSOLERECONCILER_NAMESPACES` (for example, through a Subscription), that setting takes precedence over `CONSOLE_WATCH_NAMESPACES`.
+The operator log lists the namespaces each controller actually watches at startup, so the effective configuration is visible there.
++
+Changes take effect after the operator pod restarts.
++
+.OLM Subscription example
+[source,yaml]
+----
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: streamshub-console-sub
+spec:
+  # ...
+  config:
+    env:
+      - name: CONSOLE_WATCH_NAMESPACES
+        value: "operator-namespace,team-a-console"
+----
++
+A merge patch of `spec.config.env` replaces the whole list, so edit the Subscription with `kubectl edit` or include every existing entry.
++
+.Non-OLM Deployment example
+[source,yaml]
+----
+containers:
+  - name: streamshub-console-operator
+    env:
+      - name: CONSOLE_WATCH_NAMESPACES
+        value: "operator-namespace,team-a-console"
+----
+
+=== Periodic check of watched namespaces
+
+At startup and then after every audit interval, the operator lists `Console` resources and the ClusterRoleBindings it created, and reports the ones in namespaces it no longer watches:
+
+* `Console` resources outside the watched namespaces get `Ready=False` with reason `NamespaceNotWatched`.
+The message names the ClusterRoleBindings created for the `Console`, when there are any, and how to manage or remove it.
+See xref:ref-namespace-not-watched-{context}[Troubleshooting NamespaceNotWatched] for the full description.
+* The ClusterRoles of the embedded Prometheus instances of those `Console` resources are kept at the permissions the current operator version grants.
+* `Console` resources outside the watched namespaces that were deleted have the ClusterRoleBindings and ClusterRoles created for them removed, followed by the operator's finalizer, so the deletion completes.
+A deleted `Console` therefore waits up to one audit interval.
+* The operator log lists the findings on the first run of each pod and only changes afterwards.
+
+`CONSOLE_AUDIT_INTERVAL`::
+How often the operator runs the periodic check.
+The value is a duration, for example `10m` (the default) or `30s`.
+The underlying property is `console.audit.interval`.
+
+[id='ref-operator-multiple-instances-{context}']
+=== Running more than one operator instance
+
+An OLM installation runs one console operator for the whole cluster, so this section applies only when you install more than one copy of the operator from the YAML manifests, for example one per team.
+
+`CONSOLE_SELECTOR`::
+A Kubernetes label selector.
+An operator instance with a selector reconciles and checks only the `Console` resources whose labels match it.
+When the setting is not present, the instance handles every `Console`.
+The underlying property is `console.selector`.
+
+The following example runs two instances, each with its own selector and watched namespaces:
+
+[source,yaml]
+----
+# Deployment of the instance for team a
+env:
+  - name: CONSOLE_SELECTOR
+    value: "team=a"
+  - name: CONSOLE_WATCH_NAMESPACES
+    value: "team-a-console"
+----
+
+[source,yaml]
+----
+# Deployment of the instance for team b
+env:
+  - name: CONSOLE_SELECTOR
+    value: "team=b"
+  - name: CONSOLE_WATCH_NAMESPACES
+    value: "team-b-console"
+----
+
+When you run more than one instance, follow these rules:
+
+* Set `CONSOLE_SELECTOR` on every instance.
+* Make sure that no two selectors match the same `Console`.
+* Give every `Console` a label that exactly one selector matches.
+A `Console` that matches no selector is not reconciled, reported or removed by any instance.
+
+An instance without `CONSOLE_SELECTOR` handles the `Console` resources of every other instance as well as its own:
+
+* It reconciles the `Console` resources of other instances that are in the namespaces it watches.
+* It reports the `Console` resources of other instances that are outside the namespaces it watches as `NamespaceNotWatched`, so their `Ready` condition switches between `True` and `False` as the two instances overwrite each other.
+* When one of those `Console` resources is deleted outside the namespaces it watches, it removes the ClusterRoleBindings and ClusterRoles created for it, and its finalizer.
+
+The selector decides which instance handles a `Console`.
+It does not control who can change that.
+Anyone who can edit a `Console` can change its labels, which moves it to another instance or out of the scope of every instance.
+When a `Console` stops matching an instance's selector, that instance logs a warning, and the resources created for the `Console` remain.
+To see every ClusterRoleBinding the operator created, whatever the labels on the `Console` resources, list them by their subject namespace as shown in xref:ref-namespace-not-watched-{context}[Troubleshooting NamespaceNotWatched].
+
 == KafkaUser Secret access review
 
 The operator checks whether each Console ServiceAccount is authorized to read the
@@ -134,7 +256,7 @@ Updating the environment variable on the `Subscription` or `Deployment` triggers
 
 The following examples configure the operator to permit only images from a private organisation's registry, and update the default API image to one in that registry.
 
-.OLM installation — `Subscription` resource
+.OLM Subscription example
 [source,yaml]
 ----
 apiVersion: operators.coreos.com/v1alpha1
@@ -154,7 +276,7 @@ spec:
         value: "quay.io/my-org/"
 ----
 
-.Non-OLM installation — operator `Deployment` manifest
+.Non-OLM Deployment example
 [source,yaml]
 ----
 containers:

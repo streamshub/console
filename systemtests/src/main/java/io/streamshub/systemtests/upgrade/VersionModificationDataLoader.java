@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.List;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -22,9 +21,11 @@ public class VersionModificationDataLoader {
     }
 
     private static final Logger LOGGER = LogManager.getLogger(VersionModificationDataLoader.class);
+    public static final String PER_CONTROLLER_NAMESPACES_ENV = "QUARKUS_OPERATOR_SDK_CONTROLLERS_CONSOLERECONCILER_NAMESPACES";
 
-    // Output produced by a normal build in .github/workflows/release.yml, which joins the same two files into release operator YAML bundle.
+    // Output produced by a normal build, which .github/workflows/release.yml turns into the release operator YAML bundle with GENERATE_INSTALL_SCRIPT.
     private static final String OPERATOR_KUBERNETES_DIR = System.getProperty("user.dir") + "/../operator/controller/target/kubernetes/";
+    private static final Path GENERATE_INSTALL_SCRIPT = Paths.get(System.getProperty("user.dir"), "..", "operator", "controller", "bin", "generate-non-olm-install.sh");
     private static final Path OPERATOR_CRD_FILE = Paths.get(OPERATOR_KUBERNETES_DIR, "consoles.console.streamshub.github.com-v1.yml");
     private static final Path OPERATOR_RESOURCES_FILE = Paths.get(OPERATOR_KUBERNETES_DIR, "kubernetes.yml");
 
@@ -67,12 +68,12 @@ public class VersionModificationDataLoader {
         }
 
         String actualVersion;
-        Path mergedBundle;
+        Path localInstall;
         try {
             actualVersion = extractOperatorVersionLabel(Files.readString(OPERATOR_RESOURCES_FILE));
-            mergedBundle = FileUtils.mergeYamlFiles(List.of(OPERATOR_CRD_FILE, OPERATOR_RESOURCES_FILE));
+            localInstall = generateLocalInstall();
         } catch (IOException e) {
-            throw new SetupException("Failed to read/merge local Console Operator build output", e);
+            throw new SetupException("Failed to read local Console Operator build output or generate the YAML install from it", e);
         }
 
         if (!newOperatorVersion.equals(actualVersion)) {
@@ -81,7 +82,35 @@ public class VersionModificationDataLoader {
              OPERATOR_RESOURCES_FILE, actualVersion, newOperatorVersion));
         }
 
-        return mergedBundle.toAbsolutePath().toString();
+        return localInstall.toAbsolutePath().toString();
+    }
+
+    /**
+     * Generates the operator YAML install from the local build output with the script the
+     * release and the systemtests workflow use, so the upgrade tests install the same manifest
+     * that is shipped (including the removal of the per-controller namespaces variable).
+     */
+    private static Path generateLocalInstall() throws IOException {
+        Path install = Files.createTempFile("streamshub-console-operator", ".yaml", FileUtils.getDefaultPosixFilePermissions());
+        install.toFile().deleteOnExit();
+
+        Process process = new ProcessBuilder(GENERATE_INSTALL_SCRIPT.toString())
+                .redirectOutput(install.toFile())
+                .redirectError(ProcessBuilder.Redirect.INHERIT)
+                .start();
+
+        try {
+            int exitCode = process.waitFor();
+            if (exitCode != 0) {
+                throw new SetupException(String.format("%s failed with exit code %d", GENERATE_INSTALL_SCRIPT, exitCode));
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SetupException("Interrupted while running " + GENERATE_INSTALL_SCRIPT, e);
+        }
+
+        LOGGER.info("Generated local operator YAML install with {}: {}", GENERATE_INSTALL_SCRIPT, install);
+        return install;
     }
 
     /**
