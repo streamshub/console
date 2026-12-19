@@ -26,8 +26,13 @@ import {
   Tooltip,
   Truncate,
   Label,
+  Icon,
 } from '@patternfly/react-core';
-import { HelpIcon, ExternalLinkAltIcon } from '@patternfly/react-icons';
+import {
+  HelpIcon,
+  ExternalLinkAltIcon,
+  ExclamationTriangleIcon,
+} from '@patternfly/react-icons';
 import { useShowLearning } from '@/hooks/useShowLearning';
 import { ProxyFilter } from '@/api/types';
 import { FILTER_TYPE_KEYS, shortFilterType } from '@/utils/proxy';
@@ -123,12 +128,12 @@ export function FilterCard({
                     if (filter.meta?.restricted) {
                       return (
                         <Tr key={key}>
-                          <Td>
-                            <Tooltip content={t('filterCard.restrictedTooltip')}>
-                              <span>{t('filterCard.restricted')}</span>
-                            </Tooltip>
+                          <Td colSpan={2}>
+                            <Icon status='warning' isInline>
+                              <ExclamationTriangleIcon />
+                            </Icon>{' '}
+                            {t('filterCard.restricted')}
                           </Td>
-                          <Td />
                         </Tr>
                       );
                     }

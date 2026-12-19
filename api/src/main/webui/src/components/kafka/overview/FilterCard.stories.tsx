@@ -83,7 +83,11 @@ export const WithRestrictedFilter: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText('Restricted')).toBeInTheDocument();
+    await expect(
+      await canvas.findByText(
+        'This is a filter that you do not have permission to view',
+      ),
+    ).toBeInTheDocument();
     // Restricted entries are not links
     await expect(canvas.getAllByRole('link')).toHaveLength(2);
   },
