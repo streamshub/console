@@ -123,7 +123,8 @@ IDX=$(kubectl get consoles.console.streamshub.github.com "$NAME" -n "$NS" -o jso
 +
 The ServiceAccounts and other namespaced resources are then removed by garbage collection.
 
-. Check that the ServiceAccount has no cluster-wide access left. The command prints `no`:
+. Check that the ServiceAccount has no cluster-wide access left.
+The command prints `no`:
 +
 [source,shell]
 ----
