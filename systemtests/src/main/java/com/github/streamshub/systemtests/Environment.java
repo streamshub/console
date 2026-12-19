@@ -1,20 +1,55 @@
 package com.github.streamshub.systemtests;
 
-import com.github.streamshub.systemtests.constants.Constants;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.util.Collections;
+import java.util.NavigableSet;
+import java.util.Optional;
+import java.util.TreeSet;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
+
+import org.apache.logging.log4j.Logger;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.streamshub.systemtests.enums.BrowserTypes;
 import com.github.streamshub.systemtests.exceptions.SetupException;
+import com.github.streamshub.systemtests.logs.LogWrapper;
 import com.github.streamshub.systemtests.utils.resourceutils.ClusterUtils;
+import com.github.zafarkhaja.semver.Version;
+
 import io.fabric8.kubernetes.api.model.Service;
 import io.skodjob.kubetest4j.enums.InstallType;
 import io.skodjob.kubetest4j.environment.TestEnvironmentVariables;
 import io.skodjob.kubetest4j.resources.KubeResourceManager;
 
-import java.io.IOException;
-
 import static io.skodjob.kubetest4j.KubeTestEnv.USER_PATH;
 
 public class Environment {
     private static final TestEnvironmentVariables ENVS = new TestEnvironmentVariables();
+    static final String BUILD_ID;
+    public static final String TEST_LOG_DIR;
+    public static final String TEST_FILE_LOG_LEVEL;
+    public static final String TEST_CONSOLE_LOG_LEVEL;
+    private static final Logger LOGGER;
+
+    static {
+        // These envs need to be resolved first and passed explicitly into LogWrapper.configure(), that way Environment can use the logger even for itself
+        BUILD_ID = ENVS.getOrDefault("BUILD_ID", "0");
+        TEST_LOG_DIR = ENVS.getOrDefault("TEST_LOG_DIR",  USER_PATH + "/target/logs/");
+        TEST_FILE_LOG_LEVEL = ENVS.getOrDefault("TEST_FILE_LOG_LEVEL", "INFO");
+        TEST_CONSOLE_LOG_LEVEL = ENVS.getOrDefault("TEST_CONSOLE_LOG_LEVEL", "INFO");
+
+        LogWrapper.configure(TEST_LOG_DIR, BUILD_ID, TEST_CONSOLE_LOG_LEVEL, TEST_FILE_LOG_LEVEL);
+        // Get logger after configure is called
+        LOGGER = LogWrapper.getLogger(Environment.class);
+    }
+
     // ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
     public static final String CLIENT_TYPE = ENVS.getOrDefault("CLIENT_TYPE", "kubectl");
@@ -25,6 +60,7 @@ public class Environment {
     public static final boolean SKIP_STRIMZI_INSTALLATION = ENVS.getOrDefault("SKIP_STRIMZI_INSTALLATION", Boolean::parseBoolean, false);
 
     // Console
+    public static final String CONSOLE_OPERATOR_VERSION = ENVS.getOrDefault("CONSOLE_OPERATOR_VERSION", "");
     public static final String CONSOLE_API_IMAGE = ENVS.getOrDefault("CONSOLE_API_IMAGE", "");
     public static final String CONSOLE_UI_IMAGE = ENVS.getOrDefault("CONSOLE_UI_IMAGE", "");
     public static final InstallType CONSOLE_INSTALL_TYPE = ENVS.getOrDefault("CONSOLE_INSTALL_TYPE", InstallType::fromString, InstallType.Yaml);
@@ -35,18 +71,20 @@ public class Environment {
     // YAML bundle
     public static final String CONSOLE_OPERATOR_BUNDLE_URL = ENVS.getOrDefault("CONSOLE_OPERATOR_BUNDLE_URL", "");
 
+    public static final String OLD_CONSOLE_OPERATOR_VERSION = getPreviousConsoleOperatorVersion();
+    public static final String OLD_CONSOLE_OPERATOR_CRDS_URL = ENVS.getOrDefault("OLD_CONSOLE_OPERATOR_CRDS_URL",
+        "https://github.com/streamshub/console/releases/download/" + OLD_CONSOLE_OPERATOR_VERSION + "/streamshub-console-operator.yaml");
+    public static final String NEW_CONSOLE_OPERATOR_CRDS_URL = ENVS.getOrDefault("NEW_CONSOLE_OPERATOR_CRDS_URL", "");
+
     // OLM
     public static final String CONSOLE_OLM_CATALOG_SOURCE_NAME = ENVS.getOrDefault("CONSOLE_OLM_CATALOG_SOURCE_NAME", "streamshub-console-catalog");
     public static final String CONSOLE_OLM_PACKAGE_NAME = ENVS.getOrDefault("CONSOLE_OLM_PACKAGE_NAME", "streamshub-console-operator");
     public static final String CONSOLE_OLM_CHANNEL_NAME = ENVS.getOrDefault("CONSOLE_OLM_CHANNEL_NAME", "alpha");
-    public static final String CONSOLE_OLM_CATALOG_SOURCE_NAMESPACE = ENVS.getOrDefault("CONSOLE_OLM_CATALOG_SOURCE_NAMESPACE", Constants.OPENSHIFT_MARKETPLACE_NAMESPACE);
+    public static final String CONSOLE_OLM_CATALOG_SOURCE_NAMESPACE = ENVS.getOrDefault("CONSOLE_OLM_CATALOG_SOURCE_NAMESPACE", "olm");
+    public static final String CONSOLE_OLM_CATALOG_SOURCE_IMAGE = ENVS.getOrDefault("CONSOLE_OLM_CATALOG_SOURCE_IMAGE", "");
 
     // Logs and debug
     public static final boolean CLEANUP_ENVIRONMENT = ENVS.getOrDefault("CLEANUP_ENVIRONMENT", Boolean::parseBoolean, true);
-    public static final String BUILD_ID = ENVS.getOrDefault("BUILD_ID", "0");
-    public static final String TEST_LOG_DIR = ENVS.getOrDefault("TEST_LOG_DIR",  USER_PATH + "/target/logs/");
-    public static final String TEST_FILE_LOG_LEVEL = ENVS.getOrDefault("TEST_FILE_LOG_LEVEL", "INFO");
-    public static final String TEST_CONSOLE_LOG_LEVEL = ENVS.getOrDefault("TEST_CONSOLE_LOG_LEVEL", "INFO");
     public static final String SCREENSHOTS_DIR_PATH = ENVS.getOrDefault("SCREENSHOTS_DIR_PATH", USER_PATH + "/screenshots");
     public static final String TRACING_DIR_PATH = ENVS.getOrDefault("TRACING_DIR_PATH", USER_PATH + "/tracing");
     // Playwright
@@ -90,12 +128,107 @@ public class Environment {
     private Environment() {}
 
     public static void logConfigAndSaveToFile() throws IOException {
+        LOGGER.info("Logging resolved environment configuration and saving it to [{}]", TEST_LOG_DIR);
         ENVS.logEnvironmentVariables();
         ENVS.saveConfigurationFile(TEST_LOG_DIR);
     }
 
     public static boolean isOlmInstall() {
         return CONSOLE_INSTALL_TYPE.equals(InstallType.Olm);
+    }
+
+    /**
+     * Resolves the Console Operator version under test: {@link #CONSOLE_OPERATOR_VERSION} if set,
+     * otherwise the {@code operator.version} system property (populated by the Maven build with
+     * the current {@code project.version} - see systemtests/pom.xml). Empty if neither is set.
+     *
+     * <p>The provided transformer allows the caller to modify the system property if needed. E.g.
+     * it must not be lower-cased for YAML testing in order to match the case used in the
+     * Quarkus-generated Kubernetes manifest's {@code app.kubernetes.io/version} label, but it
+     * must be lower-cased for the OLM version scheme.
+     */
+    public static String getConsoleOperatorVersion(UnaryOperator<String> systemPropertyTransformer) {
+        return Optional.of(CONSOLE_OPERATOR_VERSION)
+            .filter(Predicate.not(String::isBlank))
+            .orElseGet(() -> systemPropertyTransformer.apply(System.getProperty("operator.version", "")));
+    }
+
+    private static String getPreviousConsoleOperatorVersion() {
+        return Optional.of(ENVS.getOrDefault("OLD_CONSOLE_OPERATOR_VERSION", ""))
+            .filter(Predicate.not(String::isBlank))
+            .or(() -> {
+                var versionPattern = Pattern.compile("^(\\d+)\\.(\\d+)\\.\\d+");
+                var matcher = versionPattern.matcher(System.getProperty("operator.version", ""));
+
+                if (matcher.find()) {
+                    /*
+                     * For the purposes of finding the previous version, we will use the initial
+                     * release of the current minor version. E.g., if the current version is 0.10.5,
+                     * we will look for the latest version earlier than 0.10.0.
+                     */
+                    Version currentMinor = Version.of(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)), 0);
+                    NavigableSet<Version> versions = findGitHubReleases();
+                    LOGGER.debug("OLD_CONSOLE_OPERATOR_VERSION was not set, found GitHub releases: {}", versions);
+
+                    if (versions.isEmpty()) {
+                        return Optional.empty();
+                    }
+
+                    var previous = versions.lower(currentMinor);
+                    LOGGER.info("Latest minor release earlier than {} from GitHub API: {}", currentMinor, previous);
+                    return Optional.ofNullable(previous)
+                        .map(Version::toString)
+                        // Register the resolved value with ENVS so it's correctly reflected by
+                        // logConfigAndSaveToFile(), instead of the blank probed above.
+                        .map(value -> ENVS.getOrDefault("OLD_CONSOLE_OPERATOR_VERSION", value));
+                }
+
+                return Optional.empty();
+            })
+            .orElseThrow(() -> new IllegalStateException("""
+                    Environment variable OLD_CONSOLE_OPERATOR_VERSION is not set \
+                    and could not be derived from `operator.version` property and GitHub releases."""));
+    }
+
+    /* test */ static NavigableSet<Version> findGitHubReleases() {
+        String url = "https://api.github.com/repos/streamshub/console/releases";
+        NavigableSet<Version> releases = new TreeSet<>();
+        // used to parse the "next" page URL from the "Link" header
+        Pattern nextLink = Pattern.compile("<([^>]*)>\\s*;\\s*rel=\"next\"");
+        ObjectMapper mapper = new ObjectMapper();
+
+        try (var client = HttpClient.newBuilder().build()) {
+            while (url != null) {
+                var request = HttpRequest
+                        .newBuilder(URI.create(url))
+                        .GET()
+                        .build();
+
+                var response = client.send(request, BodyHandlers.ofInputStream());
+
+                url = response.headers()
+                        .firstValue("Link")
+                        .map(nextLink::matcher)
+                        .map(linkMatcher -> linkMatcher.find() ? linkMatcher.group(1) : null)
+                        .orElse(null);
+
+                try (var body = response.body()) {
+                    for (JsonNode release : mapper.readTree(body)) {
+                        if (release.hasNonNull("tag_name")) {
+                            releases.add(Version.parse(release.get("tag_name").asText()));
+                        }
+                    }
+                }
+            }
+        } catch (InterruptedException e) {
+            LOGGER.warn("Interrupted while trying to obtain list of releases from GitHub", e);
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            LOGGER.error("Failed to obtain list of releases from GitHub", e);
+            return Collections.emptyNavigableSet();
+        }
+
+        return releases;
     }
 
     public static boolean isTestClientsPullSecretPresent() {

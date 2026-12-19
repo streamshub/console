@@ -1,6 +1,5 @@
 package com.github.streamshub.systemtests.logs;
 
-import com.github.streamshub.systemtests.Environment;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LoggerContext;
@@ -19,11 +18,12 @@ public class LogWrapper {
 
     private LogWrapper() {}
 
-    static {
-        forceLoggingConfiguration();
-    }
-
-    private static void forceLoggingConfiguration() {
+    /**
+     * Configures the file appenders. Takes its settings as parameters rather than
+     * reading them from {@code Environment} directly, so that {@code Environment} controls when
+     * this runs
+     */
+    public static void configure(String testLogDir, String buildId, String consoleLogLevel, String fileLogLevel) {
         LoggerContext ctx = (LoggerContext) LogManager.getContext(false);
         Configuration config = ctx.getConfiguration();
 
@@ -37,8 +37,8 @@ public class LogWrapper {
 
         RollingFileAppender rollingAppender = RollingFileAppender.newBuilder()
                 .setName(ROLLING_FILE)
-                .withFileName(Environment.TEST_LOG_DIR + "/streamshub-debug-" + Environment.BUILD_ID + ".log")
-                .withFilePattern(Environment.TEST_LOG_DIR + "/streamshub-debug-%d{yyyy-MM-dd-HH-mm-ss}-%i.log.gz")
+                .withFileName(testLogDir + "/streamshub-debug-" + buildId + ".log")
+                .withFilePattern(testLogDir + "/streamshub-debug-%d{yyyy-MM-dd-HH-mm-ss}-%i.log.gz")
                 .withPolicy(SizeBasedTriggeringPolicy.createPolicy("100MB"))
                 .withStrategy(DefaultRolloverStrategy.newBuilder().withMax("5").build())
                 .setLayout(PatternLayout.newBuilder().withPattern("%d{yyyy-MM-dd HH:mm:ss}{GMT} %-5p [%c{1}:%L] %m%n").build())
@@ -47,8 +47,8 @@ public class LogWrapper {
 
         LoggerConfig loggerConfig = config.getLoggerConfig(LogManager.ROOT_LOGGER_NAME);
 
-        loggerConfig.addAppender(consoleAppender, Level.toLevel(Environment.TEST_CONSOLE_LOG_LEVEL, Level.INFO), null);
-        loggerConfig.addAppender(rollingAppender, Level.toLevel(Environment.TEST_FILE_LOG_LEVEL, Level.DEBUG), null);
+        loggerConfig.addAppender(consoleAppender, Level.toLevel(consoleLogLevel, Level.INFO), null);
+        loggerConfig.addAppender(rollingAppender, Level.toLevel(fileLogLevel, Level.DEBUG), null);
 
         // Add a specific logger config to silence Netty’s internal debug
         LoggerConfig nettyLoggerConfig = new LoggerConfig("io.netty", Level.WARN, true);
