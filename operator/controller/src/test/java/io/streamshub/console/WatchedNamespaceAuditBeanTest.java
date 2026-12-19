@@ -415,6 +415,22 @@ class WatchedNamespaceAuditBeanTest {
     }
 
     @Test
+    void bindingWithNullSubjectsDoesNotStopTheAudit() {
+        var nullSubjects = labelledBinding("b-null", "role-1", "unused");
+        nullSubjects.setSubjects(null);
+        var role = prometheusRole("other-console-a-prometheus-clusterrole", true, "nodes/proxy");
+        stubBindings(nullSubjects,
+                labelledBinding("b-prometheus", name(role), "console-a-prometheus-serviceaccount"));
+        var byName = roleByName(role);
+
+        audit.runSafely();
+
+        verify(logger, never()).errorf(any(Throwable.class), contains("could NOT run"), any(Duration.class));
+        verify(byName).edit(any(UnaryOperator.class));
+        verify(consoleResourceA).editStatus(any());
+    }
+
+    @Test
     void currentOrUnlabelledPrometheusRoleIsNotChanged() {
         var current = new ClusterRoleBuilder(prometheusRole("current-role", true))
                 .withRules(WatchedNamespaceAudit.PROMETHEUS_RULES)

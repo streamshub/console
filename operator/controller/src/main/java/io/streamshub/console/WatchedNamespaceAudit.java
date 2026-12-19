@@ -11,15 +11,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -32,14 +28,15 @@ import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBuilder;
 import io.fabric8.kubernetes.api.model.rbac.PolicyRule;
 import io.fabric8.kubernetes.api.model.rbac.RoleBinding;
 import io.fabric8.kubernetes.api.model.rbac.RoleRef;
+import io.fabric8.kubernetes.api.model.rbac.Subject;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.fabric8.kubernetes.client.dsl.base.PatchContext;
 import io.fabric8.kubernetes.client.dsl.base.PatchType;
 import io.fabric8.kubernetes.client.utils.KubernetesSerialization;
 import io.javaoperatorsdk.operator.Operator;
-import io.quarkus.runtime.ShutdownEvent;
-import io.quarkus.runtime.StartupEvent;
+import io.quarkus.scheduler.Scheduled;
+import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
 import io.streamshub.console.api.v1alpha1.Console;
 import io.streamshub.console.api.v1alpha1.status.Condition;
 import io.streamshub.console.api.v1alpha1.status.ConsoleStatus;
@@ -87,28 +84,14 @@ public class WatchedNamespaceAudit {
     @Inject
     KubernetesClient client;
 
-    private ScheduledExecutorService scheduler;
     boolean firstRun = true;
     private Set<String> reported = Set.of();
 
-    void onStart(@Observes StartupEvent event) {
-        scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "console-watched-namespace-audit");
-            t.setDaemon(true);
-            return t;
-        });
-        scheduler.scheduleWithFixedDelay(this::runSafely, 0, interval.toMillis(), TimeUnit.MILLISECONDS);
-    }
-
-    void onStop(@Observes ShutdownEvent event) {
-        if (scheduler != null) {
-            scheduler.shutdownNow();
-        }
-    }
-
     /**
-     * scheduleWithFixedDelay cancels all future runs if a task throws, so nothing may escape.
+     * Failures are logged here, with what they mean, rather than by the scheduler.
      */
+    @Scheduled(identity = "console-watched-namespace-audit", every = "${console.audit.interval:10m}",
+            concurrentExecution = ConcurrentExecution.SKIP)
     void runSafely() {
         try {
             audit();
@@ -364,7 +347,7 @@ public class WatchedNamespaceAudit {
                 + "namespaces and is no longer managed by the operator.",
                 crb.getMetadata().getName(),
                 crb.getRoleRef().getName(),
-                crb.getSubjects().stream()
+                subjects(crb).stream()
                         .map(s -> s.getKind() + " " + s.getNamespace() + "/" + s.getName())
                         .toList());
     }
@@ -375,7 +358,7 @@ public class WatchedNamespaceAudit {
      */
     static List<ClusterRoleBinding> unwatchedBindings(List<ClusterRoleBinding> all, Set<String> watched) {
         return all.stream()
-                .filter(crb -> crb.getSubjects().stream()
+                .filter(crb -> subjects(crb).stream()
                         .anyMatch(s -> "ServiceAccount".equals(s.getKind())
                                 && s.getNamespace() != null
                                 && !watched.contains(s.getNamespace())))
@@ -390,10 +373,17 @@ public class WatchedNamespaceAudit {
         var serviceAccounts = serviceAccountNames(console);
 
         return bindings.stream()
-                .filter(crb -> crb.getSubjects().stream()
+                .filter(crb -> subjects(crb).stream()
                         .anyMatch(s -> namespace.equals(s.getNamespace())
                                 && serviceAccounts.contains(s.getName())))
                 .toList();
+    }
+
+    /**
+     * The binding's subjects, or none when the field is null.
+     */
+    private static List<Subject> subjects(ClusterRoleBinding crb) {
+        return Optional.ofNullable(crb.getSubjects()).orElseGet(List::of);
     }
 
     private static Set<String> serviceAccountNames(Console console) {
@@ -415,8 +405,8 @@ public class WatchedNamespaceAudit {
 
         return bindings.stream()
                 .filter(WatchedNamespaceAudit::createdByOperator)
-                .filter(crb -> crb.getSubjects() != null && !crb.getSubjects().isEmpty())
-                .filter(crb -> crb.getSubjects().stream()
+                .filter(crb -> !subjects(crb).isEmpty())
+                .filter(crb -> subjects(crb).stream()
                         .allMatch(s -> "ServiceAccount".equals(s.getKind())
                                 && namespace.equals(s.getNamespace())
                                 && serviceAccounts.contains(s.getName())))
@@ -480,7 +470,7 @@ public class WatchedNamespaceAudit {
 
         return bindings.stream()
                 .filter(crb -> "ClusterRole".equals(crb.getRoleRef().getKind()))
-                .filter(crb -> crb.getSubjects().stream()
+                .filter(crb -> subjects(crb).stream()
                         .anyMatch(s -> "ServiceAccount".equals(s.getKind())
                                 && s.getName() != null
                                 && s.getName().endsWith(suffix)))
