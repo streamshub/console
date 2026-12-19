@@ -1,6 +1,10 @@
 package com.github.streamshub.systemtests.setup.console;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
 
@@ -31,6 +35,14 @@ public class ConsoleOperatorSetup {
 
     public void setInstallConfig(InstallConfig installConfig) {
         this.installConfig = installConfig;
+    }
+
+    public String getDeploymentName() {
+        return installConfig.getDeploymentName();
+    }
+
+    public String getDeploymentNamespace() {
+        return installConfig.getDeploymentNamespace();
     }
 
     public void install() {
@@ -73,11 +85,19 @@ public class ConsoleOperatorSetup {
      * The actual list of EnvVars will be updated on either an OLM Subscription or directly
      * on the Deployment depending on how the operator has been deployed.
      * 
-     * This method will wait until the deployment is Ready=True and the expected EnvVars
-     * are present.
+     * This method will wait until the deployment is Ready=True, the expected EnvVars
+     * are present and the EnvVars the editor removed are gone.
      */
     public void editEnv(UnaryOperator<List<EnvVar>> editor) {
-        var expectedEnv = installConfig.editEnv(editor);
+        // names the editor removed, so the wait also covers removals and not only additions
+        Set<String> removedNames = new HashSet<>();
+        var expectedEnv = installConfig.editEnv(env -> {
+            var edited = editor.apply(env);
+            removedNames.clear();
+            env.forEach(e -> removedNames.add(e.getName()));
+            edited.forEach(e -> removedNames.remove(e.getName()));
+            return edited;
+        });
         var k8s = KubeResourceManager.get().kubeClient().getClient();
 
         LOGGER.info("Waiting for operator deployment to have updated envs and be ready");
@@ -86,9 +106,10 @@ public class ConsoleOperatorSetup {
             .withName(installConfig.getDeploymentName())
             .waitUntilCondition(
                     deployment -> {
-                        if (Readiness.isDeploymentReady(deployment)) {
+                        if (isRolledOut(deployment) && Readiness.isDeploymentReady(deployment)) {
                             var actualEnv = deployment.getSpec().getTemplate().getSpec().getContainers().get(0).getEnv();
-                            if (actualEnv.containsAll(expectedEnv)) {
+                            if (actualEnv.containsAll(expectedEnv)
+                                    && actualEnv.stream().noneMatch(e -> removedNames.contains(e.getName()))) {
                                 LOGGER.info("Operator deployment updated and ready: {}", actualEnv);
                                 return true;
                             }
@@ -97,6 +118,22 @@ public class ConsoleOperatorSetup {
 
                         return false;
                     },
-                    60, TimeUnit.SECONDS);
+                    120, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Whether the Deployment controller has processed the latest spec and replaced every pod.
+     * Right after an edit the old pod still counts as ready, so readiness alone does not show
+     * that the new environment is in effect.
+     */
+    private static boolean isRolledOut(Deployment deployment) {
+        var status = deployment.getStatus();
+        int replicas = Optional.ofNullable(deployment.getSpec().getReplicas()).orElse(1);
+
+        return status != null
+                && status.getObservedGeneration() != null
+                && status.getObservedGeneration() >= deployment.getMetadata().getGeneration()
+                && Objects.equals(status.getUpdatedReplicas(), replicas)
+                && Objects.equals(status.getReplicas(), replicas);
     }
 }

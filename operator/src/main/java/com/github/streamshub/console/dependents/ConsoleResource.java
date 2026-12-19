@@ -26,11 +26,11 @@ import io.javaoperatorsdk.operator.api.reconciler.dependent.DependentResource;
 
 public interface ConsoleResource<R extends HasMetadata> extends DependentResource<R, Console> {
 
-    static final String MANAGED_BY_LABEL = "app.kubernetes.io/managed-by";
+    public static final String MANAGED_BY_LABEL = "app.kubernetes.io/managed-by";
     static final String NAME_LABEL = "app.kubernetes.io/name";
     static final String COMPONENT_LABEL = "app.kubernetes.io/component";
     static final String INSTANCE_LABEL = "app.kubernetes.io/instance";
-    static final String MANAGER = "streamshub-console-operator";
+    public static final String MANAGER = "streamshub-console-operator";
     static final String INGRESS_URL_KEY = "console.ingress-url";
 
     public static final Map<String, String> MANAGEMENT_LABEL = Map.of(MANAGED_BY_LABEL, MANAGER);

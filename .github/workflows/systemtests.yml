@@ -127,8 +127,7 @@ jobs:
           gh run download ${{ env.ARTIFACTS_RUN_ID }} --repo ${{ env.REPO }} -n k8s-resources --dir ./k8s-resources
 
           mkdir -p ./k8s-resources/merged
-          cat ./k8s-resources/kubernetes/consoles.console.streamshub.github.com-v1.yml \
-              ./k8s-resources/kubernetes/kubernetes.yml \
+          KUBERNETES_PATH=./k8s-resources/kubernetes ./operator/bin/generate-non-olm-install.sh \
               > ./k8s-resources/merged/streamshub-console-operator.yaml
 
           # Export as environment variable

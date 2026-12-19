@@ -100,7 +100,9 @@ public class OlmConfig extends InstallConfig {
     }
 
     private Subscription getOlmSubscription() {
-        return new SubscriptionBuilder()
+        var env = installEnv();
+
+        SubscriptionBuilder builder = new SubscriptionBuilder()
             .editMetadata()
                 .withNamespace(deploymentNamespace)
                 .withName(subscriptionName)
@@ -111,8 +113,18 @@ public class OlmConfig extends InstallConfig {
                 .withInstallPlanApproval("Automatic")
                 .withChannel(channelName)
                 .withSourceNamespace(catalogSourceNamespace)
-            .endSpec()
-            .build();
+            .endSpec();
+
+        if (!env.isEmpty()) {
+            builder = builder
+                .editSpec()
+                    .editOrNewConfig()
+                        .withEnv(env)
+                    .endConfig()
+                .endSpec();
+        }
+
+        return builder.build();
     }
 
     private OperatorGroup getOlmOperatorGroup() {
