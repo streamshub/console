@@ -8,3 +8,9 @@ spec:
   channel: alpha
   source: streamshub-console-catalog
   sourceNamespace: ${NAMESPACE}
+  # Uncomment to manage Console resources in specific namespaces.
+  # By default the operator manages Console resources only in its own namespace.
+  # config:
+  #   env:
+  #     - name: CONSOLE_WATCH_NAMESPACES
+  #       value: "${NAMESPACE},team-a-console"

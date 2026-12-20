@@ -109,6 +109,9 @@ kubectl -n "${OPERATOR_NAMESPACE}" wait "${strimzi_deployment}" --for=condition=
 # (including Strimzi's) with "TooManyOperatorGroups" - matches how
 # playwright-tests.yml already installs the Console operator into
 # "operators" with no custom OperatorGroup.
+#
+# The operator only watches its own namespace by default, so it is configured
+# to also watch KAFKA_NAMESPACE where the Console instance is deployed (step 5).
 cat <<EOF | kubectl apply -n "${OPERATOR_NAMESPACE}" -f -
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
@@ -120,6 +123,10 @@ spec:
   name: streamshub-console-operator
   source: ${CATALOG_NAME}
   sourceNamespace: ${CATALOG_NAMESPACE}
+  config:
+    env:
+      - name: CONSOLE_WATCH_NAMESPACES
+        value: "${OPERATOR_NAMESPACE},${KAFKA_NAMESPACE}"
 EOF
 
 echo "Waiting for Subscription to resolve a CSV..."
