@@ -102,6 +102,14 @@ rules:
       - patch
       - update
       - watch
+  # Used by the watched namespace audit to check that no RoleBinding still refers to a
+  # ClusterRole before it deletes the ClusterRole of a Console outside the watched namespaces
+  - apiGroups:
+      - rbac.authorization.k8s.io
+    resources:
+      - rolebindings
+    verbs:
+      - list
   - apiGroups:
       - ""
     resources:
