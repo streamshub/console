@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -35,6 +36,7 @@ import io.fabric8.kubernetes.client.dsl.base.PatchContext;
 import io.fabric8.kubernetes.client.dsl.base.PatchType;
 import io.fabric8.kubernetes.client.utils.KubernetesSerialization;
 import io.javaoperatorsdk.operator.Operator;
+import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
 import io.streamshub.console.api.v1alpha1.Console;
@@ -84,22 +86,42 @@ public class WatchedNamespaceAudit {
     @Inject
     KubernetesClient client;
 
-    boolean firstRun = true;
     private Set<String> reported = Set.of();
 
     /**
+     * Logs the namespaces each controller watches when the pod starts, rather than on the
+     * first audit run, which is delayed.
+     */
+    void logWatchedNamespaces(@Observes StartupEvent event) {
+        for (var controller : operator.getRegisteredControllers()) {
+            var config = controller.getConfiguration();
+
+            if (config.getInformerConfig().watchAllNamespaces()) {
+                logger.warnf("Controller %s watches all namespaces. Consoles in every namespace will be "
+                        + "reconciled, including the cluster-scoped RBAC created for them. Use "
+                        + "CONSOLE_WATCH_NAMESPACES to restrict this.", config.getName());
+            } else {
+                logger.infof(AUDIT_LOG_LINE, config.getName(), config.getEffectiveNamespaces());
+            }
+        }
+    }
+
+    /**
      * Failures are logged here, with what they mean, rather than by the scheduler.
+     *
+     * <p>The first run is delayed because OLM briefly runs a pod without the env from the
+     * Subscription before replacing it. That pod watches only the default namespaces, so
+     * auditing straight away would report Consoles in the configured namespaces as not
+     * watched.</p>
      */
     @Scheduled(identity = "console-watched-namespace-audit", every = "${console.audit.interval:10m}",
-            concurrentExecution = ConcurrentExecution.SKIP)
+            delayed = "${console.audit.initial-delay:1m}", concurrentExecution = ConcurrentExecution.SKIP)
     void runSafely() {
         try {
             audit();
         } catch (Throwable t) {
             logger.errorf(t, "Watched namespace audit could NOT run: ClusterRoleBindings and Consoles outside "
                     + "the watched namespaces were not checked. It will be retried in %s.", interval);
-        } finally {
-            firstRun = false;
         }
     }
 
@@ -117,20 +139,11 @@ public class WatchedNamespaceAudit {
                     .ifPresent(selectors::add);
 
             if (config.getInformerConfig().watchAllNamespaces()) {
-                if (firstRun) {
-                    logger.warnf("Controller %s watches all namespaces. Consoles in every namespace will be "
-                            + "reconciled, including the cluster-scoped RBAC created for them. Use "
-                            + "CONSOLE_WATCH_NAMESPACES to restrict this.", config.getName());
-                }
                 return;
             }
 
             watched.addAll(config.getEffectiveNamespaces());
             finalizers.add(config.getFinalizerName());
-
-            if (firstRun) {
-                logger.infof(AUDIT_LOG_LINE, config.getName(), config.getEffectiveNamespaces());
-            }
         }
 
         if (selectors.size() > 1) {

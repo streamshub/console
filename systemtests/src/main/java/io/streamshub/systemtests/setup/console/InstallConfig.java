@@ -12,6 +12,12 @@ public abstract class InstallConfig {
     public static final String WATCH_NAMESPACES_ENV = "CONSOLE_WATCH_NAMESPACES";
     public static final String AUDIT_INTERVAL_ENV = "CONSOLE_AUDIT_INTERVAL";
     public static final String ALL_NAMESPACES = "JOSDK_ALL_NAMESPACES";
+    /**
+     * The operator's default delay before the first watched namespace audit run
+     * ({@code console.audit.initial-delay}). Waits for the audit to report something soon after
+     * an operator pod starts need to allow for it.
+     */
+    public static final long AUDIT_INITIAL_DELAY_MS = 60_000L;
 
     protected String deploymentName = Environment.CONSOLE_DEPLOYMENT_NAME;
     protected String deploymentNamespace;
