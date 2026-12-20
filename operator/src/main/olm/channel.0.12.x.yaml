@@ -28,3 +28,5 @@ entries:
     replaces: streamshub-console-operator.v0.12.9
   - name: streamshub-console-operator.v0.12.11
     replaces: streamshub-console-operator.v0.12.10
+  - name: streamshub-console-operator.v0.12.12-snapshot
+    replaces: streamshub-console-operator.v0.12.11
