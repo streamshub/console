@@ -1,22 +1,5 @@
 /**
  * Filters Page - The filter chain of a virtual cluster
- *
- * Shows the virtual cluster's filter chain as two tabs: the order filters
- * apply to messages coming in ("Inbound filter chain") and the reverse order
- * they apply to messages going out ("Outbound filter chain"). The API returns
- * the chain as one ordered list, so the outbound tab shows it reversed.
- *
- * Selecting a filter opens a read-only side panel with the filter's YAML. The
- * selected filter and the tab are kept in the URL (`?filter=<id>` and
- * `?direction=outbound`), so the "Active filters" card on the overview can
- * link straight to a filter and the page opens with it showing (issue #3177).
- *
- * Filters only exist for virtual clusters; any other cluster is sent to its
- * overview.
- *
- * Split in two:
- * - FiltersPage      -> router params, data fetching
- * - FiltersPageView  -> pure UI, takes everything as props (used by Storybook)
  */
 import { useMemo } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router';
@@ -36,14 +19,14 @@ import {
   Tabs,
   Title,
 } from '@patternfly/react-core';
-import { ExternalLinkAltIcon } from '@patternfly/react-icons';
+import { ExternalLinkAltIcon, SearchIcon } from '@patternfly/react-icons';
 import { useKafkaCluster } from '@/api/hooks/useKafkaClusters';
 import {
   useVirtualClusterFilter,
   useVirtualClusterFilters,
 } from '@/api/hooks/useVirtualCluster';
-import { useShowLearning } from '@/hooks/useShowLearning';
 import { isVirtualCluster } from '@/utils/virtualCluster';
+import { useShowLearning } from '@/hooks/useShowLearning';
 import { outboundOrder } from '@/utils/proxy';
 import { ProxyFilter } from '@/api/types';
 import { FilterChainTable } from '@/components/kafka/filters/FilterChainTable';
@@ -51,13 +34,9 @@ import { FilterYamlPanel } from '@/components/kafka/filters/FilterYamlPanel';
 
 export type FilterDirection = 'inbound' | 'outbound';
 
-// Same fields as KafkaLayout, so both share one cached request
 const CLUSTER_FIELDS =
   'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions';
 
-/* -------------------------------------------------------------------------- */
-/* Container: router + data fetching                                           */
-/* -------------------------------------------------------------------------- */
 export function FiltersPage() {
   const { kafkaId } = useParams<{ kafkaId: string }>();
   const showLearning = useShowLearning();
@@ -79,9 +58,6 @@ export function FiltersPage() {
   );
   const chain = useMemo(() => data?.data ?? [], [data]);
 
-  // The selected entry of the chain. An id may appear more than once in a
-  // chain (the same filter referenced twice); the first position is shown.
-  // Restricted entries have a placeholder id and no describe endpoint.
   const selectedEntry = useMemo(
     () =>
       chain.find(
@@ -139,19 +115,13 @@ export function FiltersPage() {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* View: pure UI                                                               */
-/* -------------------------------------------------------------------------- */
 export interface FiltersPageViewProps {
-  /** The filter chain in the order filters apply to messages coming in. */
   chain: ProxyFilter[];
   direction: FilterDirection;
   onDirectionChange: (direction: FilterDirection) => void;
-  /** The selected filter's id, if any. */
   selectedFilterId?: string;
   onSelectFilter: (filter: ProxyFilter) => void;
   onClearSelection: () => void;
-  /** The selected filter with its manifest, once described. */
   described?: ProxyFilter;
   isDescribing?: boolean;
   describeError?: unknown;
@@ -176,13 +146,11 @@ export function FiltersPageView({
 }: FiltersPageViewProps) {
   const { t } = useTranslation();
 
-  // Going out, the same filters apply in the reverse order.
   const displayed = useMemo(
     () => (direction === 'outbound' ? outboundOrder(chain) : chain),
     [chain, direction],
   );
 
-  // Restricted entries have a placeholder id and no describe endpoint.
   const selectedEntry = useMemo(
     () =>
       chain.find(
@@ -201,7 +169,6 @@ export function FiltersPageView({
   } else if (isError) {
     body = (
       <EmptyState
-        variant='xl'
         status='danger'
         titleText={t('filterCard.errorTitle')}
         headingLevel='h2'
@@ -212,11 +179,12 @@ export function FiltersPageView({
   } else if (chain.length === 0) {
     body = (
       <EmptyState
-        variant='xl'
-        titleText={t('filterCard.noFilters')}
+        variant='lg'
+        icon={SearchIcon}
+        titleText={t('filtersPage.noFilters')}
         headingLevel='h2'
       >
-        <EmptyStateBody>{t('filtersPage.emptyDescription')}</EmptyStateBody>
+        <EmptyStateBody>{t('filterCard.noFilters')}</EmptyStateBody>
         {showLearning && (
           <EmptyStateFooter>
             <EmptyStateActions>

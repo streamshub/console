@@ -71,12 +71,7 @@ export function ClusterCard({
   const { t } = useTranslation();
   const [isModalOpen, setIsModalOpen] = React.useState(false);
 
-  const isVirtual = cluster ? isVirtualCluster(cluster) : false;
-
-  // A virtual cluster's status comes from its VirtualKafkaCluster and managing
-  // proxy: `Ready`, `NotReady`, or empty when there is nothing to read. Its own
-  // broker counts say nothing about it, so they are never used as a fallback.
-  const status = isVirtual
+  const isVirtual = cluster ? isVirtualCluster(cluster) : false;  const status = isVirtual
     ? (cluster?.attributes.status ?? t('ClustersTable.not_available'))
     : (cluster?.attributes.status ??
       (brokersOnline === brokersTotal ? 'Ready' : 'Not Available'));
@@ -113,7 +108,6 @@ export function ClusterCard({
     });
   };
 
-  // Process conditions to extract errors and warnings
   const messages = React.useMemo(() => {
     const conditions = cluster?.attributes.conditions || [];
 
@@ -160,12 +154,11 @@ export function ClusterCard({
       );
   }, [cluster?.attributes, cluster?.id, isVirtual]);
 
-  // Calculate warning and danger counts
   const warnings = messages.filter((m) => m.variant === 'warning').length;
   const dangers = messages.filter((m) => m.variant === 'danger').length;
 
   return (
-    <Card component="div" ouiaId={OUIA_ID}>
+    <Card component="div" ouiaId={OUIA_ID} isFullHeight>
       <CardBody>
         <Flex
           justifyContent={{ default: 'justifyContentSpaceBetween' }}

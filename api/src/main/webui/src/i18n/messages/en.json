@@ -986,7 +986,8 @@
     "inboundTableAriaLabel": "Inbound filter chain",
     "outboundTableAriaLabel": "Outbound filter chain",
     "directionsAriaLabel": "Filter chain direction",
-    "emptyDescription": "Add filters to the virtual cluster's filterRefs to protect or transform messages flowing through it.",
+    "noFilters": "No filters",
+    "emptyDescription": "There are no filters running in this Virtual cluster",
     "columns": {
       "name": "Name",
       "description": "Description",

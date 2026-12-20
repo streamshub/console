@@ -25,7 +25,6 @@ import { KafkaClusterSidebar } from '@/components/kafka/KafkaClusterSidebar';
 import { AppMasthead } from '@/components/app/AppMasthead';
 import { ReconciliationControls } from '@/components/kafka/overview/ReconciliationControls';
 import { useGroup } from '@/api/hooks/useGroups';
-import { KroxyliciousClusterLabel } from '@/components/kafka/KroxyliciousClusterLabel';
 import { useMemo } from 'react';
 
 export function KafkaLayout() {
@@ -41,9 +40,6 @@ export function KafkaLayout() {
     nodeId,
     rebalanceId,
   } = params;
-
-  // Must be called unconditionally before any early returns.
-  // Static routes supply handle.title; detail pages call usePageTitle themselves.
   usePageTitle();
 
   const location = useLocation();
@@ -51,20 +47,17 @@ export function KafkaLayout() {
     fields: 'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions',
   });
 
-  // Fetch all clusters for the cluster switcher
   const { data: clustersData } = useKafkaClusters({ 
     fields: 'name,namespace', 
     page: { size: 1000 },
   });
 
-  // Fetch topic data if we're on a topic detail page
   const { data: topicData } = useTopic(
     kafkaId,
     topicId,
     { fields: ['name'] }
   );
 
-  // Fetch group data if we're on a group detail page
   const { data: groupData } = useGroup(kafkaId, groupId, {
     includeDocumentation: true,
   });
@@ -231,10 +224,7 @@ export function KafkaLayout() {
         </Link>
       </BreadcrumbItem>
       <BreadcrumbItem>
-        <Link to={`/kafka/${kafkaId}`}>
-          {clusterName}
-          <KroxyliciousClusterLabel cluster={cluster} />
-        </Link>
+        <Link to={`/kafka/${kafkaId}`}>{clusterName}</Link>
       </BreadcrumbItem>
       {isTopicDetailPage && (
         <BreadcrumbItem>

@@ -53,12 +53,14 @@ function KafkaOverviewContent() {
   const openConnectionPanel = useOpenClusterConnectionPanel();
   const showLearning = useShowLearning();
 
-  // Fetch cluster data with conditions field
+  // Fetch cluster data with conditions field. `gateways` and `targetClusters`
+  // are not returned by the API yet, so they are not requested: asking for
+  // unknown fields makes the whole request fail.
   const { data: clusterData, isLoading: clusterLoading } = useKafkaCluster(
     kafkaId,
     {
       fields:
-        'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions,gateways,targetClusters',
+        'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions',
     }
   );
   const cluster = clusterData?.data;
@@ -291,12 +293,14 @@ function KafkaOverviewContent() {
           isVirtualCluster ? <IngressMetricsCard /> : undefined
         }
         clusterChartsCard={
-          <ClusterChartsCard
-            kafkaId={kafkaId || ''}
-            nodes={nodes}
-            isLoading={isLoading}
-            metricsAvailable={metricsAvailable}
-          />
+          isVirtualCluster ? undefined : (
+            <ClusterChartsCard
+              kafkaId={kafkaId || ''}
+              nodes={nodes}
+              isLoading={isLoading}
+              metricsAvailable={metricsAvailable}
+            />
+          )
         }
         recentTopicsCard={
           <RecentTopicsCard viewedTopics={viewedTopics} isLoading={false} />
