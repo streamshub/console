@@ -49,10 +49,15 @@ jobs:
         run: ./operator/bin/fetch-operator-utilities.sh
 
       - name: Setup JDK
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
+          mvn-repositories: |
+            gcs:https://maven-central.storage-download.googleapis.com/maven2/:false
+          mvn-plugin-repositories: |
+            gcs:https://maven-central.storage-download.googleapis.com/maven2/:false
+          mvn-repositories-prioritize-central: false
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -167,11 +172,7 @@ jobs:
       # ==================== GitHub Release ====================
       - name: Prepare Operator Resources
         run: |
-          RELEASE_K8S_PATH='target/checkout/operator/target/kubernetes'
-
-          cat ${RELEASE_K8S_PATH}/consoles.console.streamshub.github.com-v1.yml \
-              ${RELEASE_K8S_PATH}/kubernetes.yml \
-            > target/streamshub-console-operator.yaml
+          target/checkout/operator/bin/generate-non-olm-install.sh > target/streamshub-console-operator.yaml
 
       - name: Push Release Tag
         run: |

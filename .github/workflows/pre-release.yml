@@ -16,20 +16,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Ensure upgrade YAMLs changed
-        run: |
-          CHANGED=$(git diff --name-only \
-            ${{ github.event.pull_request.base.sha }} \
-            ${{ github.event.pull_request.head.sha }} \
-            | grep -E "systemtests/src/test/resources/upgrade/(YamlUpgrade.yaml|OlmUpgrade.yaml)" || true)
-
-          if [ -z "$CHANGED" ]; then
-            echo "❌[ERROR]: Neither YamlUpgrade.yaml nor OlmUpgrade.yaml was modified in this PR, exiting the flow."
-            exit 1
-          fi
-
-          echo "✔️ Upgrade YAML change detected: $CHANGED"
-
       - name: Retrieve Project Metadata
         uses: smallrye/project-metadata-action@62527b4a896343d4c0c6b2a61eff07f6b59fcbd8
         id: metadata

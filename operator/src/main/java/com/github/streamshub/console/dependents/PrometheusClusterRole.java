@@ -14,9 +14,10 @@ import io.javaoperatorsdk.operator.processing.dependent.kubernetes.KubernetesDep
 public class PrometheusClusterRole extends BaseClusterRole {
 
     public static final String NAME = "prometheus-clusterrole";
+    public static final String TEMPLATE = "prometheus.clusterrole.yaml";
 
     public PrometheusClusterRole() {
-        super("prometheus", "prometheus.clusterrole.yaml", NAME);
+        super("prometheus", TEMPLATE, NAME);
     }
 
 }

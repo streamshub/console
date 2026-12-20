@@ -127,8 +127,7 @@ jobs:
           gh run download ${{ env.ARTIFACTS_RUN_ID }} --repo ${{ env.REPO }} -n k8s-resources --dir ./k8s-resources
 
           mkdir -p ./k8s-resources/merged
-          cat ./k8s-resources/kubernetes/consoles.console.streamshub.github.com-v1.yml \
-              ./k8s-resources/kubernetes/kubernetes.yml \
+          KUBERNETES_PATH=./k8s-resources/kubernetes ./operator/bin/generate-non-olm-install.sh \
               > ./k8s-resources/merged/streamshub-console-operator.yaml
 
           # Export as environment variable
@@ -166,10 +165,15 @@ jobs:
           npx playwright install --with-deps
 
       - name: Setup JDK
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
+          mvn-repositories: |
+            gcs:https://maven-central.storage-download.googleapis.com/maven2/:false
+          mvn-plugin-repositories: |
+            gcs:https://maven-central.storage-download.googleapis.com/maven2/:false
+          mvn-repositories-prioritize-central: false
 
       - name: Build project
         run: |

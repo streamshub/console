@@ -149,4 +149,16 @@ fi
 
 ${YQ} -i '.spec.icon = [{ "base64data": "'$(base64 -w0 ${SCRIPT_PATH}/../src/main/olm/icon.png)'", "mediatype": "image/png" }]' "${CSV_FILE_PATH}"
 
+# Remove the per-controller namespaces variable so that it cannot override the
+# operator-wide namespaces set through CONSOLE_WATCH_NAMESPACES
+echo "[DEBUG] Removing per-controller namespaces env var from CSV"
+${YQ} eval -o yaml -i 'del(.spec.install.spec.deployments[0].spec.template.spec.containers[0].env[] | select(.name == "QUARKUS_OPERATOR_SDK_CONTROLLERS_CONSOLERECONCILER_NAMESPACES"))' "${CSV_FILE_PATH}"
+
+if ${YQ} -e '.. | select(has("name") and .name == "QUARKUS_OPERATOR_SDK_CONTROLLERS_CONSOLERECONCILER_NAMESPACES")' "${CSV_FILE_PATH}" >/dev/null 2>&1; then
+  echo "[ERROR] per-controller namespaces env var still present in ${CSV_FILE_PATH}" >&2
+  exit 1
+fi
+
+test "$(${YQ} '[.spec.installModes[] | select(.supported == true) | .type] | join(",")' "${CSV_FILE_PATH}")" = "AllNamespaces"
+
 operator-sdk bundle validate "${BUNDLE_PATH}" --select-optional name=operatorhub

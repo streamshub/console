@@ -49,9 +49,11 @@ import io.fabric8.kubernetes.api.model.NamespaceBuilder;
 import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
 import io.fabric8.kubernetes.api.model.Quantity;
 import io.fabric8.kubernetes.api.model.ResourceRequirementsBuilder;
+import io.fabric8.kubernetes.api.model.apiextensions.v1.CustomResourceColumnDefinition;
 import io.fabric8.kubernetes.api.model.Secret;
 import io.fabric8.kubernetes.api.model.SecretBuilder;
 import io.fabric8.kubernetes.api.model.apps.DeploymentBuilder;
+import io.fabric8.kubernetes.api.model.coordination.v1.Lease;
 import io.fabric8.kubernetes.api.model.networking.v1.IngressBuilder;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRole;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBinding;
@@ -1607,6 +1609,14 @@ class ConsoleReconcilerTest extends ConsoleReconcilerTestBase {
         });
     }
 
+    @Test
+    void testOperatorLeaseCreation() {
+        var lease = client.resources(Lease.class).withName(LeaderConfigurationFactory.LEASE_NAME).get();
+        assertNotNull(lease);
+        // set in application.properties for the `test` profile
+        assertEquals("test-console-operator-id", lease.getSpec().getHolderIdentity());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = { "properties", "adminProperties", "consumerProperties", "producerProperties" })
     void testConsoleReconciliationWithIllegalKafkaProperty(String propertyMap) {
@@ -1661,5 +1671,34 @@ class ConsoleReconcilerTest extends ConsoleReconcilerTestBase {
             assertThat(errorCondition.getMessage(), containsString("config.providers"));
             assertThat(errorCondition.getMessage(), containsString("illegal configuration properties"));
         });
+    }
+
+    @Test
+    void crdHasReadyPrinterColumns() {
+        var crd = client.apiextensions().v1().customResourceDefinitions()
+                .withName("consoles.console.streamshub.github.com")
+                .get();
+
+        var columns = crd.getSpec().getVersions().stream()
+                .filter(v -> "v1alpha1".equals(v.getName()))
+                .findFirst()
+                .orElseThrow()
+                .getAdditionalPrinterColumns();
+
+        // the CRD generator sorts the columns by name
+        assertEquals(List.of("Age", "Reason", "Ready"),
+                columns.stream().map(CustomResourceColumnDefinition::getName).toList());
+
+        var ready = columns.stream()
+                .filter(c -> "Ready".equals(c.getName()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(".status.conditions[?(@.type==\"Ready\")].status", ready.getJsonPath());
+
+        var reason = columns.stream()
+                .filter(c -> "Reason".equals(c.getName()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(1, reason.getPriority());
     }
 }
