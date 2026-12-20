@@ -149,7 +149,8 @@ class OperatorConfigurationST extends AbstractST {
         KubeResourceManager.get().createResourceWithoutWait(ConsoleInstanceSetup.getDefaultConsoleInstance(
                 tcc.namespace(), consoleName, tcc.kafkaName(), tcc.kafkaUserName()).build());
 
-        Wait.until("Console is reported as not watched", 1000, 30000, () -> {
+        long timeout = InstallConfig.AUDIT_INITIAL_DELAY_MS + InstallConfig.LEASE_DURATION_MS + 30000;
+        Wait.until("Console is reported as not watched", 1000, timeout, () -> {
             var ready = WatchedNamespacesUtils.getReadyCondition(tcc.namespace(), consoleName);
             return ready != null
                     && "False".equals(ready.getStatus())

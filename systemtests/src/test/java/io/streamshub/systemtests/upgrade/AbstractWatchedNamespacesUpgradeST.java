@@ -402,7 +402,8 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
     }
 
     private void awaitConsoleNotWatched(String namespace, String name) {
-        Wait.until("Console '%s/%s' is reported as not watched".formatted(namespace, name), 1000, 60000, () -> {
+        long timeout = InstallConfig.AUDIT_INITIAL_DELAY_MS + InstallConfig.LEASE_DURATION_MS + 60000;
+        Wait.until("Console '%s/%s' is reported as not watched".formatted(namespace, name), 1000, timeout, () -> {
             var ready = WatchedNamespacesUtils.getReadyCondition(namespace, name);
             return ready != null
                     && "False".equals(ready.getStatus())
@@ -500,7 +501,8 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
 
         namespaces.forEach(ns -> client.inNamespace(ns).delete());
 
-        long deadline = System.currentTimeMillis() + 2 * AUDIT_INTERVAL_MS + 30_000;
+        long deadline = System.currentTimeMillis() + InstallConfig.AUDIT_INITIAL_DELAY_MS + InstallConfig.LEASE_DURATION_MS
+                + 2 * AUDIT_INTERVAL_MS + 30_000;
         while (System.currentTimeMillis() < deadline
                 && namespaces.stream().anyMatch(ns -> !client.inNamespace(ns).list().getItems().isEmpty())) {
             Utils.sleepWait(2000);

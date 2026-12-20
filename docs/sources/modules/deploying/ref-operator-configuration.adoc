@@ -73,7 +73,7 @@ containers:
 
 === Periodic check of watched namespaces
 
-At startup and then after every audit interval, the operator lists `Console` resources and the ClusterRoleBindings it created, and reports the ones in namespaces it no longer watches:
+One minute after startup and then after every audit interval, the operator pod holding the leader lease lists `Console` resources and the ClusterRoleBindings it created, and reports the ones in namespaces it no longer watches:
 
 * `Console` resources outside the watched namespaces get `Ready=False` with reason `NamespaceNotWatched`.
 The message names the ClusterRoleBindings created for the `Console`, when there are any, and how to manage or remove it.
