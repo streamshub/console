@@ -1,7 +1,6 @@
 package com.github.streamshub.console;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -23,6 +22,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
@@ -57,7 +57,10 @@ import io.fabric8.kubernetes.client.dsl.base.PatchContext;
 import io.fabric8.kubernetes.client.dsl.base.PatchType;
 import io.javaoperatorsdk.operator.Operator;
 import io.javaoperatorsdk.operator.RegisteredController;
+import io.javaoperatorsdk.operator.api.config.ConfigurationService;
+import io.javaoperatorsdk.operator.api.config.LeaderElectionConfiguration;
 import io.javaoperatorsdk.operator.api.config.informer.InformerConfiguration;
+import io.quarkus.runtime.StartupEvent;
 import com.github.streamshub.console.api.v1alpha1.Console;
 import com.github.streamshub.console.api.v1alpha1.ConsoleBuilder;
 import com.github.streamshub.console.dependents.ConsoleResource;
@@ -71,6 +74,8 @@ class WatchedNamespaceAuditBeanTest {
 
     Logger logger;
     Operator operator;
+    ConfigurationService configurationService;
+    LeaderConfigurationFactory leaderConfiguration;
     KubernetesClient client;
 
     WatchedNamespaceAudit audit;
@@ -92,6 +97,11 @@ class WatchedNamespaceAuditBeanTest {
         logger = mock(Logger.class);
         client = mock(KubernetesClient.class, RETURNS_DEEP_STUBS);
         operator = mock(Operator.class);
+        configurationService = mock(ConfigurationService.class);
+        leaderConfiguration = mock(LeaderConfigurationFactory.class);
+        when(operator.getConfigurationService()).thenReturn(configurationService);
+        // leader election off unless a test turns it on
+        when(configurationService.getLeaderElectionConfiguration()).thenReturn(Optional.empty());
 
         consoleA = console("console-a");
         consoleB = console("console-b");
@@ -139,6 +149,13 @@ class WatchedNamespaceAuditBeanTest {
         audit.logger = logger;
         audit.operator = operator;
         audit.client = client;
+        audit.leaderConfiguration = leaderConfiguration;
+    }
+
+    private void leaderElection(boolean leader) {
+        when(configurationService.getLeaderElectionConfiguration())
+                .thenReturn(Optional.of(new LeaderElectionConfiguration("lease")));
+        when(leaderConfiguration.isLeader()).thenReturn(leader);
     }
 
     private void selector(String selector) {
@@ -161,13 +178,40 @@ class WatchedNamespaceAuditBeanTest {
     }
 
     @Test
+    void nonLeaderDoesNotAudit() {
+        leaderElection(false);
+        clearInvocations(client);
+
+        audit.runSafely();
+
+        verifyNoInteractions(client);
+        verify(logger, never()).warnf(contains("outside the watched namespaces"), any(), any(), any(), any());
+    }
+
+    @Test
+    void leaderAudits() {
+        leaderElection(true);
+
+        audit.runSafely();
+
+        verify(consoleResourceA).editStatus(any());
+    }
+
+    @Test
+    void auditsWhenLeaderElectionIsDisabled() {
+        audit.runSafely();
+
+        verify(consoleResourceA).editStatus(any());
+        verifyNoInteractions(leaderConfiguration);
+    }
+
+    @Test
     void runSafelySwallowsAndLogs() {
         when(client.rbac()).thenThrow(new KubernetesClientException("mock forbidden",
                 403, new StatusBuilder().withCode(403).build()));
 
         audit.runSafely();
 
-        assertFalse(audit.firstRun);
         verify(logger).errorf(any(Throwable.class), contains("could NOT run"), any(Duration.class));
     }
 
@@ -215,14 +259,36 @@ class WatchedNamespaceAuditBeanTest {
     }
 
     @Test
-    void allNamespacesWarnsOnceAndListsNothing() {
+    void startupLogsWatchedNamespaces() {
+        audit.logWatchedNamespaces(new StartupEvent());
+
+        verify(logger).infof(WatchedNamespaceAudit.AUDIT_LOG_LINE, "consolereconciler", Set.of(WATCHED_NS));
+    }
+
+    @Test
+    void startupWarnsWhenWatchingAllNamespaces() {
+        doReturn(true).when(informerConfig).watchAllNamespaces();
+
+        audit.logWatchedNamespaces(new StartupEvent());
+
+        verify(logger).warnf(contains("CONSOLE_WATCH_NAMESPACES"), any(String.class));
+    }
+
+    @Test
+    void auditDoesNotLogWatchedNamespaces() {
+        audit.runSafely();
+
+        verify(logger, never()).infof(eq(WatchedNamespaceAudit.AUDIT_LOG_LINE), any(), any());
+    }
+
+    @Test
+    void allNamespacesListsNothingAndLogsNothing() {
         doReturn(true).when(informerConfig).watchAllNamespaces();
         clearInvocations(client);
 
         audit.runSafely();
-        audit.runSafely();
 
-        verify(logger, times(1)).warnf(contains("CONSOLE_WATCH_NAMESPACES"), any(String.class));
+        verifyNoInteractions(logger);
         verify(client, never()).resources(Console.class);
     }
 

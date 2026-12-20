@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 import org.apache.logging.log4j.Logger;
@@ -41,6 +42,7 @@ import io.skodjob.kubetest4j.wait.Wait;
 import static com.github.streamshub.systemtests.utils.Utils.getTestCaseConfig;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -99,6 +101,28 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
                 new EnvVar(InstallConfig.AUDIT_INTERVAL_ENV, AUDIT_INTERVAL_MS / 1000 + "s", null));
     }
 
+    void createConsoles() {
+        // the UI checks open the Console at the test case's default hostname
+        var promiseFrozen = Utils.runAsyncWithContext(() -> {
+            ConsoleInstanceSetup.setupIfNeeded(ConsoleInstanceSetup.getDefaultConsoleInstance(
+                    tcc.namespace(), FROZEN, tcc.kafkaName(), tcc.kafkaUserName())
+                .editSpec()
+                    .withHostname(ConsoleUtils.getConsoleUiHostname(tcc.consoleInstanceName()))
+                .endSpec()
+                .build());
+        });
+        var promiseRemoved = Utils.runAsyncWithContext(() -> {
+            createDefaultConsole(tcc.namespace(), REMOVED);
+        });
+        var promiseKept = Utils.runAsyncWithContext(() -> {
+            createConsoleUsingPlainListener(keptNamespace, KEPT);
+        });
+        var promiseGone = Utils.runAsyncWithContext(() -> {
+            createConsoleUsingPlainListener(goneNamespace, GONE);
+        });
+
+        CompletableFuture.allOf(promiseFrozen, promiseRemoved, promiseKept, promiseGone).join();    }
+
     @Test
     void testUpgradeToWatchedNamespaces() {
         var watchedEnv = operatorEnv(Constants.CO_NAMESPACE, keptNamespace);
@@ -107,16 +131,7 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
         LOGGER.info("Installing old Console Operator watching only '{}' and '{}' after the upgrade", Constants.CO_NAMESPACE, keptNamespace);
         installOldOperator(watchedEnv);
 
-        // the UI checks open the Console at the test case's default hostname
-        ConsoleInstanceSetup.setupIfNeeded(ConsoleInstanceSetup.getDefaultConsoleInstance(
-                        tcc.namespace(), FROZEN, tcc.kafkaName(), tcc.kafkaUserName())
-                .editSpec()
-                    .withHostname(ConsoleUtils.getConsoleUiHostname(tcc.consoleInstanceName()))
-                .endSpec()
-                .build());
-        createDefaultConsole(tcc.namespace(), REMOVED);
-        createConsoleUsingPlainListener(keptNamespace, KEPT);
-        createConsoleUsingPlainListener(goneNamespace, GONE);
+        createConsoles();
 
         awaitConsoleReady(tcc.namespace(), FROZEN);
         awaitConsoleReady(tcc.namespace(), REMOVED);
@@ -402,7 +417,8 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
     }
 
     private void awaitConsoleNotWatched(String namespace, String name) {
-        Wait.until("Console '%s/%s' is reported as not watched".formatted(namespace, name), 1000, 60000, () -> {
+        long timeout = InstallConfig.AUDIT_INITIAL_DELAY_MS + InstallConfig.LEASE_DURATION_MS + 60000;
+        Wait.until("Console '%s/%s' is reported as not watched".formatted(namespace, name), 1000, timeout, () -> {
             var ready = WatchedNamespacesUtils.getReadyCondition(namespace, name);
             return ready != null
                     && "False".equals(ready.getStatus())
@@ -416,8 +432,9 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
         while (System.currentTimeMillis() < deadline) {
             var ready = WatchedNamespacesUtils.getReadyCondition(namespace, name);
             assertNotNull(ready, () -> "Console '%s/%s' lost its Ready condition".formatted(namespace, name));
-            assertFalse(WatchedNamespacesUtils.NAMESPACE_NOT_WATCHED.equals(ready.getReason()),
-                    () -> "Console '%s/%s' was reported as not watched: " + ready.getMessage());
+            assertNotEquals(WatchedNamespacesUtils.NAMESPACE_NOT_WATCHED,
+                    ready.getReason(),
+                    () -> "Console '%s/%s' was reported as not watched: %s".formatted(namespace, name, ready.getMessage()));
             Utils.sleepWait(2000);
         }
     }
@@ -500,7 +517,8 @@ abstract class AbstractWatchedNamespacesUpgradeST extends AbstractUpgradeST {
 
         namespaces.forEach(ns -> client.inNamespace(ns).delete());
 
-        long deadline = System.currentTimeMillis() + 2 * AUDIT_INTERVAL_MS + 30_000;
+        long deadline = System.currentTimeMillis() + InstallConfig.AUDIT_INITIAL_DELAY_MS + InstallConfig.LEASE_DURATION_MS
+                + 2 * AUDIT_INTERVAL_MS + 30_000;
         while (System.currentTimeMillis() < deadline
                 && namespaces.stream().anyMatch(ns -> !client.inNamespace(ns).list().getItems().isEmpty())) {
             Utils.sleepWait(2000);

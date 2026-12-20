@@ -76,6 +76,15 @@ public class OlmConfig extends InstallConfig {
         }
     }
 
+    public void refreshDeploymentName() {
+        // Get and set the deployment full name from known OLM bundle prefix
+        deploymentName = ResourceUtils.listKubeResourcesByPrefix(Deployment.class, deploymentNamespace, olmAppBundlePrefix)
+            .getFirst()
+            .getMetadata()
+            .getName();
+        LOGGER.debug("Resolved Console Operator deployment name to '{}'", deploymentName);
+    }
+
     @Override
     public void install() {
 
@@ -94,12 +103,7 @@ public class OlmConfig extends InstallConfig {
         LOGGER.info("Waiting for Console Operator deployment with prefix '{}' to become ready in namespace '{}'", olmAppBundlePrefix, deploymentNamespace);
         WaitUtils.waitForDeploymentWithPrefixIsReady(deploymentNamespace, olmAppBundlePrefix);
 
-        // Get and set the deployment full name from known OLM bundle prefix
-        deploymentName = ResourceUtils.listKubeResourcesByPrefix(Deployment.class, deploymentNamespace, olmAppBundlePrefix)
-            .getFirst()
-            .getMetadata()
-            .getName();
-        LOGGER.debug("Resolved Console Operator deployment name to '{}'", deploymentName);
+        refreshDeploymentName();
     }
 
     @Override

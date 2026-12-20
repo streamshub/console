@@ -48,6 +48,7 @@ class OlmWatchedNamespacesUpgradeST extends AbstractWatchedNamespacesUpgradeST {
         WaitUtils.waitForConsoleDeploymentToReachVersion(Constants.CO_NAMESPACE, Environment.CONSOLE_OLM_PACKAGE_NAME,
                 olmVersionData.getNewOperatorVersion(),
                 deployment -> deployment.getMetadata().getName().replace(Environment.CONSOLE_OLM_PACKAGE_NAME + "-v", ""));
+        olmConfig.refreshDeploymentName();
     }
 
     @Override

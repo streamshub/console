@@ -1,21 +1,25 @@
 package com.github.streamshub.systemtests.utils;
 
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+
+import org.apache.logging.log4j.Logger;
+import org.junit.jupiter.api.extension.ExtensionContext;
+
 import com.github.streamshub.systemtests.TestCaseConfig;
 import com.github.streamshub.systemtests.constants.Constants;
 import com.github.streamshub.systemtests.constants.TimeConstants;
 import com.github.streamshub.systemtests.exceptions.PlaywrightActionExecutionException;
 import com.github.streamshub.systemtests.exceptions.SetupException;
 import com.github.streamshub.systemtests.logs.LogWrapper;
-import io.skodjob.kubetest4j.resources.KubeResourceManager;
-import org.apache.logging.log4j.Logger;
-import org.junit.jupiter.api.extension.ExtensionContext;
 
-import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.Base64;
-import java.util.function.BooleanSupplier;
+import io.skodjob.kubetest4j.resources.KubeResourceManager;
 
 public class Utils {
     private static final Logger LOGGER = LogWrapper.getLogger(Utils.class);
@@ -115,5 +119,26 @@ public class Utils {
             Thread.currentThread().interrupt();
             LOGGER.error("Sleep was interrupted due to: {}", e.getMessage());
         }
+    }
+
+    public static CompletableFuture<Void> runAsyncWithContext(Runnable runnable) {
+        return runAsyncWithContext(KubeResourceManager.get().getTestContext(), runnable);
+    }
+
+    public static Function<Void, CompletableFuture<Void>> runComposableAsyncWithContext(Runnable runnable) {
+        var context = KubeResourceManager.get().getTestContext();
+        return nothing -> runAsyncWithContext(context, runnable);
+    }
+
+    public static CompletableFuture<Void> runAsyncWithContext(ExtensionContext context, Runnable runnable) {
+        return CompletableFuture.runAsync(() -> {
+            KubeResourceManager.get().setTestContext(context);
+
+            try {
+                runnable.run();
+            } finally {
+                KubeResourceManager.get().cleanTestContext();
+            }
+        });
     }
 }
