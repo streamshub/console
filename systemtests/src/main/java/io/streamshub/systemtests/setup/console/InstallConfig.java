@@ -18,6 +18,11 @@ public abstract class InstallConfig {
      * an operator pod starts need to allow for it.
      */
     public static final long AUDIT_INITIAL_DELAY_MS = 60_000L;
+    /**
+     * Only the leader audits, and a pod that stops does not release the lease, so a new operator
+     * pod can wait up to the lease duration (the operator SDK's default of 15s) before it audits.
+     */
+    public static final long LEASE_DURATION_MS = 15_000L;
 
     protected String deploymentName = Environment.CONSOLE_DEPLOYMENT_NAME;
     protected String deploymentNamespace;

@@ -86,6 +86,9 @@ public class WatchedNamespaceAudit {
     @Inject
     KubernetesClient client;
 
+    @Inject
+    LeaderConfigurationFactory leaderConfiguration;
+
     private Set<String> reported = Set.of();
 
     /**
@@ -113,16 +116,30 @@ public class WatchedNamespaceAudit {
      * Subscription before replacing it. That pod watches only the default namespaces, so
      * auditing straight away would report Consoles in the configured namespaces as not
      * watched.</p>
+     *
+     * <p>Only the leader audits, so the audit acts from the same configuration as the pod that
+     * reconciles. Otherwise, while an old and a new pod overlap, one pod's audit and the other's
+     * reconciler would keep overwriting each other's Ready condition.</p>
      */
     @Scheduled(identity = "console-watched-namespace-audit", every = "${console.audit.interval:10m}",
             delayed = "${console.audit.initial-delay:1m}", concurrentExecution = ConcurrentExecution.SKIP)
     void runSafely() {
+        if (!isLeaderOrLeaderElectionDisabled()) {
+            logger.debug("Watched namespace audit skipped: this pod is not the leader");
+            return;
+        }
+
         try {
             audit();
         } catch (Throwable t) {
             logger.errorf(t, "Watched namespace audit could NOT run: ClusterRoleBindings and Consoles outside "
                     + "the watched namespaces were not checked. It will be retried in %s.", interval);
         }
+    }
+
+    boolean isLeaderOrLeaderElectionDisabled() {
+        return operator.getConfigurationService().getLeaderElectionConfiguration().isEmpty()
+                || leaderConfiguration.isLeader();
     }
 
     void audit() {

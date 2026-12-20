@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
@@ -56,6 +57,8 @@ import io.fabric8.kubernetes.client.dsl.base.PatchContext;
 import io.fabric8.kubernetes.client.dsl.base.PatchType;
 import io.javaoperatorsdk.operator.Operator;
 import io.javaoperatorsdk.operator.RegisteredController;
+import io.javaoperatorsdk.operator.api.config.ConfigurationService;
+import io.javaoperatorsdk.operator.api.config.LeaderElectionConfiguration;
 import io.javaoperatorsdk.operator.api.config.informer.InformerConfiguration;
 import io.quarkus.runtime.StartupEvent;
 import io.streamshub.console.api.v1alpha1.Console;
@@ -71,6 +74,8 @@ class WatchedNamespaceAuditBeanTest {
 
     Logger logger;
     Operator operator;
+    ConfigurationService configurationService;
+    LeaderConfigurationFactory leaderConfiguration;
     KubernetesClient client;
 
     WatchedNamespaceAudit audit;
@@ -92,6 +97,11 @@ class WatchedNamespaceAuditBeanTest {
         logger = mock(Logger.class);
         client = mock(KubernetesClient.class, RETURNS_DEEP_STUBS);
         operator = mock(Operator.class);
+        configurationService = mock(ConfigurationService.class);
+        leaderConfiguration = mock(LeaderConfigurationFactory.class);
+        when(operator.getConfigurationService()).thenReturn(configurationService);
+        // leader election off unless a test turns it on
+        when(configurationService.getLeaderElectionConfiguration()).thenReturn(Optional.empty());
 
         consoleA = console("console-a");
         consoleB = console("console-b");
@@ -139,6 +149,13 @@ class WatchedNamespaceAuditBeanTest {
         audit.logger = logger;
         audit.operator = operator;
         audit.client = client;
+        audit.leaderConfiguration = leaderConfiguration;
+    }
+
+    private void leaderElection(boolean leader) {
+        when(configurationService.getLeaderElectionConfiguration())
+                .thenReturn(Optional.of(new LeaderElectionConfiguration("lease")));
+        when(leaderConfiguration.isLeader()).thenReturn(leader);
     }
 
     private void selector(String selector) {
@@ -158,6 +175,34 @@ class WatchedNamespaceAuditBeanTest {
         var list = new DefaultKubernetesResourceList<Console>();
         list.setItems(List.of(consoles));
         return list;
+    }
+
+    @Test
+    void nonLeaderDoesNotAudit() {
+        leaderElection(false);
+        clearInvocations(client);
+
+        audit.runSafely();
+
+        verifyNoInteractions(client);
+        verify(logger, never()).warnf(contains("outside the watched namespaces"), any(), any(), any(), any());
+    }
+
+    @Test
+    void leaderAudits() {
+        leaderElection(true);
+
+        audit.runSafely();
+
+        verify(consoleResourceA).editStatus(any());
+    }
+
+    @Test
+    void auditsWhenLeaderElectionIsDisabled() {
+        audit.runSafely();
+
+        verify(consoleResourceA).editStatus(any());
+        verifyNoInteractions(leaderConfiguration);
     }
 
     @Test
