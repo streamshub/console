@@ -47,6 +47,7 @@ import static io.strimzi.api.kafka.model.user.KafkaUserTlsClientAuthentication.T
 import static io.strimzi.api.kafka.model.user.KafkaUserTlsExternalClientAuthentication.TYPE_TLS_EXTERNAL;
 import static java.util.Comparator.nullsLast;
 import static org.hamcrest.Matchers.anyOf;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
@@ -373,5 +374,26 @@ class KafkaUsersResourceIT {
         whenRequesting(req -> req.get("{userId}", clusterId1, userId))
             .assertThat()
             .statusCode(is(Status.NOT_FOUND.getStatusCode()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "a", "!!!", "abc,", ",abc" })
+    void testDescribeUserWithMalformedId(String invalidId) {
+        whenRequesting(req -> req.get("{userId}", clusterId1, invalidId))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+            .body("errors.status", contains("404"))
+            .body("errors[0].detail", is("Invalid resource identifier"));
+    }
+
+    @Test
+    void testDescribeUserWithWrongPartCount() {
+        // Valid Base64url, but a user id needs namespace and name
+        String onePartId = Identifiers.encode("only-one-part");
+
+        whenRequesting(req -> req.get("{userId}", clusterId1, onePartId))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+            .body("errors[0].detail", is("No such KafkaUser"));
     }
 }

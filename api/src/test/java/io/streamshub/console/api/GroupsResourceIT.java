@@ -54,6 +54,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
 import org.skyscreamer.jsonassert.JSONAssert;
@@ -569,6 +570,57 @@ class GroupsResourceIT {
                 .body("errors.status", contains("404"))
                 .body("errors.code", contains("4041"));
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "a", "!!!", "%%%", "abc,", ",abc" })
+    void testDescribeGroupWithInvalidId(String invalidId) {
+        whenRequesting(req -> req.get("{groupId}", clusterId1, invalidId))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+            .body("errors.size()", is(1))
+            .body("errors.status", contains("404"))
+            .body("errors.code", contains("4041"))
+            .body("errors[0].detail", is("Invalid resource identifier"));
+    }
+
+    @Test
+    void testDescribeGroupWithWrongPartCount() {
+        // Valid Base64url, but a group id must be exactly one encoded value
+        String twoPartId = Identifiers.encode("", "a", "b");
+
+        whenRequesting(req -> req.get("{groupId}", clusterId1, twoPartId))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+            .body("errors.status", contains("404"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "a", "!!!" })
+    void testDeleteGroupWithInvalidId(String invalidId) {
+        whenRequesting(req -> req.delete("{groupId}", clusterId1, invalidId))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+            .body("errors.status", contains("404"))
+            .body("errors.code", contains("4041"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "a", "!!!" })
+    void testPatchGroupWithInvalidId(String invalidId) {
+        whenRequesting(req -> req
+                .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON)
+                .body(Json.createObjectBuilder()
+                        .add("data", Json.createObjectBuilder()
+                                .add("id", invalidId)
+                                .add("type", "groups")
+                                .add("attributes", Json.createObjectBuilder()))
+                        .build()
+                        .toString())
+                .patch("{groupId}", clusterId1, invalidId))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+            .body("errors.status", contains("404"));
     }
 
     @Test
