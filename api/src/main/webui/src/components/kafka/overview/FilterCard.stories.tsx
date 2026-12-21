@@ -62,7 +62,6 @@ export const SingleFilter: Story = {
   },
 };
 
-/** A failed request must not look like a chain with no filters. */
 export const LoadError: Story = {
   args: {
     filters: [],
@@ -76,7 +75,6 @@ export const LoadError: Story = {
   },
 };
 
-/** Filters the user may not see keep their position in the chain. */
 export const WithRestrictedFilter: Story = {
   args: {
     filters: [MOCK_FILTERS[0], restrictedFilter(1), MOCK_FILTERS[2]],
@@ -99,7 +97,6 @@ export const UnreadableFilterType: Story = {
   },
 };
 
-/** A referenced filter that does not exist keeps its position, with an error. */
 export const MissingFilter: Story = {
   args: {
     filters: [MOCK_FILTERS[0], missingFilter('deleted-filter'), MOCK_FILTERS[2]],
@@ -111,7 +108,6 @@ export const MissingFilter: Story = {
   },
 };
 
-/** `spec.type` may be a class name and may not be a known type. */
 export const ClassNameAndUnknownTypes: Story = {
   args: {
     filters: [
@@ -131,7 +127,6 @@ export const ClassNameAndUnknownTypes: Story = {
   },
 };
 
-/** A filter used twice appears once per use, with the same id. */
 export const RepeatedFilter: Story = {
   args: {
     filters: [MOCK_FILTERS[0], MOCK_FILTERS[1], MOCK_FILTERS[0]],

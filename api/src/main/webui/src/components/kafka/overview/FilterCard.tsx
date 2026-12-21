@@ -42,7 +42,6 @@ import { Table, Tbody, Td, Tr } from '@patternfly/react-table';
 export interface FilterCardProps {
   filters: ProxyFilter[];
   isLoading?: boolean;
-  /** The filters could not be loaded. Never shown as an empty chain. */
   isError?: boolean;
 }
 
@@ -121,8 +120,6 @@ export function FilterCard({
               <Table aria-label={t('filterCard.activeFilters')} variant='compact'>
                 <Tbody>
                   {filters.map((filter, index) => {
-                    // The same filter can appear more than once in a chain, so
-                    // the id alone is not a unique key.
                     const key = `${index}-${filter.id}`;
 
                     if (filter.meta?.restricted) {

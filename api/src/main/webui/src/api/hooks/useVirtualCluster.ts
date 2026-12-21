@@ -5,31 +5,25 @@ import {
   ProxyFilter,
   TargetCluster,
 } from '../types';
+import { apiClient } from '../client';
 import { useKafkaCluster } from './useKafkaClusters';
+import { useResourceList } from './useResourceList';
 import { isVirtualCluster } from '@/utils/virtualCluster';
-import {
-  MOCK_FILTERS_RESPONSE,
-  MOCK_FILTER_DESCRIPTIONS,
-  missingFilter,
-  restrictedFilter,
-} from '../mocks/kroxylicious';
 
 /**
  * Filter chain of a virtual cluster, in the order filters are applied to
  * requests (`GET /api/kafkas/{clusterId}/filters`). The chain may contain
  * restricted entries and entries whose attributes are embedded errors.
- *
- * TODO(live-api, #3172): the queryFn resolves from mock data in the shape of
- * the real response. Replace it with
- * `apiClient.get<{ data: ProxyFilter[] }>(`/api/kafkas/${clusterId}/filters`)`.
  */
 export function useVirtualClusterFilters(clusterId: string | undefined) {
-  return useQuery({
-    queryKey: ['virtual-cluster-filters', clusterId],
-    queryFn: async (): Promise<{ data: ProxyFilter[] }> =>
-      MOCK_FILTERS_RESPONSE,
-    enabled: !!clusterId,
-  });
+  return useResourceList<ProxyFilter>(
+    'kafkaProxyFilters',
+    `/api/kafkas/${clusterId}/filters`,
+    {
+      enabled: !!clusterId,
+      fields: 'name,filterType',
+    },
+  );
 }
 
 /**
@@ -39,10 +33,6 @@ export function useVirtualClusterFilters(clusterId: string | undefined) {
  * Restricted entries have no describe endpoint (their id is a placeholder), so
  * callers must not pass them. An entry whose manifest carries an embedded
  * error resolves normally; the error is shown in place of the YAML.
- *
- * TODO(live-api, #3172): the queryFn resolves from mock data in the shape of
- * the real response. Replace it with
- * `apiClient.get<{ data: ProxyFilter }>(`/api/kafkas/${clusterId}/filters/${filterId}`)`.
  */
 export function useVirtualClusterFilter(
   clusterId: string | undefined,
@@ -50,15 +40,10 @@ export function useVirtualClusterFilter(
 ) {
   return useQuery({
     queryKey: ['virtual-cluster-filter', clusterId, filterId],
-    queryFn: async (): Promise<{ data: ProxyFilter }> => {
-      const described = filterId
-        ? MOCK_FILTER_DESCRIPTIONS[filterId] ??
-          (filterId.startsWith('restricted-')
-            ? restrictedFilter(0)
-            : missingFilter(filterId))
-        : undefined;
-      return { data: described as ProxyFilter };
-    },
+    queryFn: () =>
+      apiClient.get<{ data: ProxyFilter }>(
+        `/api/kafkas/${clusterId}/filters/${encodeURIComponent(filterId!)}`,
+      ),
     enabled: !!clusterId && !!filterId,
     retry: false,
   });
@@ -104,3 +89,4 @@ export function useTargetClusterDetails(target: TargetCluster | undefined) {
     fields: 'name,namespace,status,kafkaVersion',
   });
 }
+

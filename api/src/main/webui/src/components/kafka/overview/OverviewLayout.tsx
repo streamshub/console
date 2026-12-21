@@ -27,16 +27,12 @@ import {
 
 export interface OverviewLayoutProps {
   clusterCard: ReactNode;
-  /** Only rendered for Kafka clusters: metrics are not available for virtual clusters. */
   clusterChartsCard?: ReactNode;
   recentTopicsCard: ReactNode;
   topicsPartitionsCard: ReactNode;
   topicChartsCard: ReactNode;
-  /** Only rendered for virtual clusters. */
   upstreamKafkaDetailsCard?: ReactNode;
-  /** Only rendered for virtual clusters. */
   filterCard?: ReactNode;
-  /** Only rendered for virtual clusters. */
   ingressMetricsCard?: ReactNode;
 }
 
@@ -56,8 +52,6 @@ export function OverviewLayout({
     <PageSection isFilled>
       {isVirtualCluster ? (
         <>
-          {/* Virtual cluster details and upstream Kafka details, side by side
-              across the full width */}
           <Grid hasGutter>
             <GridItem md={6}>{clusterCard}</GridItem>
             <GridItem md={6}>{upstreamKafkaDetailsCard}</GridItem>

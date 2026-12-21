@@ -1,17 +1,3 @@
-/**
- * Mock Kroxylicious data.
- *
- * The filters API (`GET /api/kafkas/{clusterId}/filters`) is not yet wired to
- * the UI, so the Kroxylicious UI is built against this data. The mocks have
- * the shape of the real JSON:API response, so switching to live data only
- * means replacing the `queryFn` in `@/api/hooks/useVirtualCluster`.
- *
- * Gateways and target clusters are not mocked here: they are attributes of
- * the cluster resource (`fields[kafkas]=gateways,targetClusters`).
- *
- * TODO(live-api, #3172): delete this module when the filters API is wired up.
- */
-
 import type { JsonApiError, ProxyFilter } from '@/api/types';
 
 const filterId = (name: string) => btoa(`kroxylicious,${name}`);

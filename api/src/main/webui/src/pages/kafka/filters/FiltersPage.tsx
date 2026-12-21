@@ -75,7 +75,6 @@ export function FiltersPage() {
     selectedEntry?.id,
   );
 
-  // Filters only exist for virtual clusters
   if (cluster && !isVirtual) {
     return <Navigate to={`/kafka/${kafkaId}/overview`} replace />;
   }

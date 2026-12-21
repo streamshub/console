@@ -21,16 +21,12 @@ export function KafkaClusterSidebar() {
   const { kafkaId } = useParams<{ kafkaId: string }>();
   const { sidebarExpanded } = useAppLayout();
   const location = useLocation();
-
-  // Same fields as KafkaLayout, so both share one cached request
   const { data } = useKafkaCluster(kafkaId, {
     fields:
       'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions',
   });
   const kafkaCluster = data?.data;
   const isVirtual = kafkaCluster ? isVirtualCluster(kafkaCluster) : false;
-  // Kafka Connect and Kafka Users only apply to Kafka clusters. Wait for the
-  // cluster to load so they do not flash up for a virtual cluster.
   const isKafka = kafkaCluster !== undefined && !isVirtual;
 
   const navItems: NavItemConfig[] = [

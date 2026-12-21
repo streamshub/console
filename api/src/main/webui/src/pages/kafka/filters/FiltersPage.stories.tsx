@@ -40,7 +40,6 @@ export const Default: Story = {
       await canvas.findByRole("tab", { name: /inbound filter chain/i }),
     ).toBeInTheDocument();
     const rows = canvas.getAllByRole("row");
-    // Header row + one row per filter
     await expect(rows).toHaveLength(MOCK_FILTERS.length + 1);
     await expect(
       await canvas.findByText("validate-records"),
@@ -52,7 +51,6 @@ export const Outbound: Story = {
   args: { direction: "outbound" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // The same filters, in reverse order
     const rows = canvas.getAllByRole("row");
     await expect(rows).toHaveLength(MOCK_FILTERS.length + 1);
     const names = rows
@@ -87,7 +85,6 @@ export const Interactive: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText("validate-records");
     await canvas.getByRole("row", { name: /validate-records/i }).click();
-    // The drawer opens with the filter's YAML
     await expect(
       await canvas.findByText(/kind: KafkaProtocolFilter/i),
     ).toBeInTheDocument();

@@ -23,16 +23,12 @@ import { JsonApiError, ProxyFilter } from '@/api/types';
 import { filterTypeKey, shortFilterType } from '@/utils/proxy';
 
 export interface FilterChainTableProps {
-  /** The chain in the order it is displayed (already reversed for outbound). */
   filters: ProxyFilter[];
-  /** The selected filter's id, if any. */
   selectedId?: string;
   onSelect: (filter: ProxyFilter, index: number) => void;
-  /** Accessible name for the table. */
   ariaLabel: string;
 }
 
-/** The filter's `spec.type` as a label, or a warning when it could not be read. */
 export function FilterTypeLabel({
   filterType,
 }: {
@@ -63,10 +59,6 @@ export function FilterTypeLabel({
   );
 }
 
-/**
- * Whether a value is an embedded JSON:API error rather than a usable value.
- * The API marks these with `meta.type === 'error'`.
- */
 export function isEmbeddedError(value: unknown): value is JsonApiError {
   return (
     typeof value === 'object' &&
@@ -86,7 +78,6 @@ export function FilterChainTable({
 
   return (
     <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'stretch' }}>
-      {/* A single arrow spanning the chain shows the order filters apply in */}
       <div
         aria-hidden='true'
         style={{
@@ -117,8 +108,6 @@ export function FilterChainTable({
         </Thead>
         <Tbody>
           {filters.map((filter, index) => {
-            // The same filter can appear more than once in a chain, so the id
-            // alone is not a unique React key.
             const key = `${index}-${filter.id}`;
 
             if (filter.meta?.restricted) {
@@ -137,9 +126,6 @@ export function FilterChainTable({
             const isSelected = filter.id === selectedId;
             const name = filter.attributes.name ?? filter.id;
             const descriptionKey = filterTypeKey(filter.attributes.filterType);
-            // Kroxylicious filters have no description field, so the column is
-            // filled from the filter's type. This is provisional: what belongs
-            // in the column is still to be agreed with UX (issue #3177).
             const description = descriptionKey
               ? t(`filtersPage.descriptions.${descriptionKey}`)
               : '';

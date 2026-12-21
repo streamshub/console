@@ -7,8 +7,6 @@ import { expect, within } from 'storybook/test';
 import type { KafkaCluster } from '@/api/types';
 import { VIRTUAL_CLUSTER_KIND } from '@/utils/virtualCluster';
 
-// Must match the fields requested by KafkaClusterSidebar, as they are part of
-// the query key the cluster is cached under.
 const SIDEBAR_FIELDS =
   'name,namespace,status,kafkaVersion,creationTimestamp,listeners,conditions';
 
@@ -20,9 +18,7 @@ const clusterOf = (kind?: string) =>
     meta: kind ? { kind } : {},
   }) as unknown as KafkaCluster;
 
-// Renders the sidebar at a given URL so the matching item is highlighted.
-// The cluster is seeded in the query cache; without one, the cluster has not
-// loaded yet.
+
 const withRoute =
   (path: string, cluster?: KafkaCluster) => (Story: React.ComponentType) => {
   const queryClient = new QueryClient({
