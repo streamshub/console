@@ -2,38 +2,34 @@
  * Kroxylicious Cluster Label Component
  *
  * Displays a badge indicating that a cluster is a Kroxylicious virtual cluster.
- * Shows a blue label with an info icon and tooltip explaining what it means.
  */
 
 import { KafkaCluster } from '@/api/types';
-import { Label, Tooltip } from '@patternfly/react-core';
-import { InfoCircleIcon } from '@patternfly/react-icons';
+import { Label } from '@patternfly/react-core';
 import { useTranslation } from 'react-i18next';
+import { CLUSTER_TYPE_COLOR, VIRTUAL_CLUSTER_KIND } from '@/utils/virtualCluster';
 
 export function KroxyliciousClusterLabel({
   cluster,
   clusterKind,
-} : {
+}: {
   cluster?: KafkaCluster;
   clusterKind?: string;
 }) {
   const { t } = useTranslation();
   const kind = clusterKind || cluster?.meta?.kind;
 
-  if (kind !== 'virtualkafkaclusters.kroxylicious.io') {
+  if (kind !== VIRTUAL_CLUSTER_KIND) {
     return null;
   }
 
   return (
-    <Tooltip content={t('kroxyliciousCluster.tooltip')}>
-      <Label
-        isCompact
-        color="blue"
-        icon={<InfoCircleIcon />}
-        className="pf-v6-u-ml-sm"
-      >
-        {t('kroxyliciousCluster.label')}
-      </Label>
-    </Tooltip>
+    <Label
+      isCompact
+      color={CLUSTER_TYPE_COLOR.virtual}
+      className="pf-v6-u-ml-sm"
+    >
+      {t('kafka.virtualCluster')}
+    </Label>
   );
 }

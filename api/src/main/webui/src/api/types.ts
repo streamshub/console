@@ -86,6 +86,25 @@ export interface KafkaClusterListener {
   authType?: string;
 }
 
+export interface JsonApiError {
+  status?: string;
+  title?: string;
+  detail?: string | null;
+  meta?: Record<string, unknown> & { type?: 'error' };
+}
+
+export interface VirtualClusterGateway {
+  name: string;
+  protocol?: 'TCP' | 'TLS' | string | null;
+  bootstrapServer?: string | null;
+}
+
+export interface TargetCluster {
+  namespace?: string | null;
+  name?: string | null;
+  clusterId?: string | JsonApiError | null;
+}
+
 export interface KafkaClusterCondition {
   type?: string;
   status?: string;
@@ -106,6 +125,8 @@ export interface KafkaCluster extends Resource {
     cruiseControlEnabled?: boolean;
     listeners?: KafkaClusterListener[];
     conditions?: KafkaClusterCondition[];
+    gateways?: VirtualClusterGateway[] | null;
+    targetClusters?: TargetCluster[] | null;
   };
   meta?: AbstractMeta & MetaWithPrivileges & {
     authentication?: {
@@ -869,4 +890,44 @@ export interface KafkaProxy extends Resource {
     manifest?: string;
   };
   meta?: AbstractMeta & MetaWithPrivileges;
+}
+
+export interface ProxyResourceQuantities {
+  cpu?: string | null;
+  memory?: string | null;
+}
+
+export interface ProxyResources {
+  limits?: ProxyResourceQuantities | null;
+  requests?: ProxyResourceQuantities | null;
+}
+
+export interface ProxyVirtualCluster {
+  name: string;
+  ready?: boolean | null;
+}
+
+
+/**
+ * An entry in a virtual cluster's filter chain, as returned by
+ * `GET /api/kafkas/{clusterId}/filters`.
+ *
+ * A filter the user may not see stays in its position as a "restricted"
+ * entry: `meta.restricted` is true, it has a placeholder id and no attribute
+ * values. A filter used more than once appears once per use, with the same id.
+ */
+export interface ProxyFilter extends Resource {
+  id: string;
+  type: 'kafkaProxyFilters';
+  attributes: {
+    name?: string | null;
+    /** `spec.type` exactly as written (short name or class name), or an error. */
+    filterType?: string | JsonApiError | null;
+    /**
+     * The filter's manifest as an object, or an error. Not returned by the
+     * list endpoint unless requested; returned by default when describing.
+     */
+    manifest?: Record<string, unknown> | JsonApiError | null;
+  };
+  meta?: MetaWithPrivileges & { restricted?: boolean };
 }
