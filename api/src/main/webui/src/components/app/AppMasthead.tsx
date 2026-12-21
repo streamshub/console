@@ -35,6 +35,8 @@ export interface AppMastheadProps {
   readonly clusters?: KafkaCluster[];
   readonly currentClusterId?: string;
   readonly staticRefresh?: Date; // allows fixed value to be provided for storybook testing
+  /** Hide the user dropdown, e.g. on pages that are not tied to a Kafka cluster. */
+  readonly showUserDropdown?: boolean;
 }
 
 export function AppMasthead({
@@ -42,6 +44,7 @@ export function AppMasthead({
   clusters,
   currentClusterId,
   staticRefresh,
+  showUserDropdown = true,
 }: AppMastheadProps) {
   const { t } = useTranslation();
   const { toggleSidebar } = useAppLayout();
@@ -149,11 +152,13 @@ export function AppMasthead({
                   </ToolbarItem>
                 )}
               </ToolbarGroup>
-              <UserDropdown
-                username={userDisplayName}
-                clusterId={sessionClusterId}
-                anonymous={isAnonymous}
-              />
+              {showUserDropdown && (
+                <UserDropdown
+                  username={userDisplayName}
+                  clusterId={sessionClusterId}
+                  anonymous={isAnonymous}
+                />
+              )}
             </ToolbarContent>
           </Toolbar>
         </MastheadContent>

@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, Label, Tooltip, Truncate } from '@patternfly/react-core';
 import { ThProps } from '@patternfly/react-table';
@@ -199,11 +199,13 @@ export function ClustersDataView({
           ...(hasVirtualClusters
             ? [
                 {
-                  // TODO(#3175): link to `/kroxylicious/${proxy.id}/overview` once that page exists
-                  // <Link to={`/kroxylicious/${proxy.id}/overview`}>
-                  //   {proxy.attributes.name}
-                  // </Link>
-                  cell: proxy ? proxy.attributes.name : '-',
+                  cell: proxy ? (
+                    <Link to={`/kroxylicious/${proxy.id}/overview`}>
+                      {proxy.attributes.name}
+                    </Link>
+                  ) : (
+                    '-'
+                  ),
                   props: { dataLabel: t('kafka.kroxyliciousProxy') },
                 },
               ]

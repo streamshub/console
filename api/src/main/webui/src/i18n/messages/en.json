@@ -170,18 +170,45 @@
       "all": "All"
     }
   },
+  "yamlSidePanel": {
+    "copy": "Copy to clipboard",
+    "copied": "Copied",
+    "copyAriaLabel": "Copy YAML to clipboard",
+    "loadErrorTitle": "Unable to load configuration",
+    "loadErrorDescription": "The configuration could not be loaded.",
+    "noManifest": "The configuration is not available."
+  },
   "kroxyliciousProxy": {
-    "title": "Kroxylicious proxies",
-    "connectedCount_one": "{{count}} connected Kroxylicious deployment",
-    "connectedCount_other": "{{count}} connected Kroxylicious deployments",
-    "filter" : {
-      "name": "Name",
-      "namePlaceholder": "Filter by name"
+    "viewConfiguration": "View configuration",
+    "viewProxy": "View Kroxylicious proxy",
+    "overview": "Overview",
+    "label": "Kroxylicious",
+    "header": "Proxy overview",
+    "description": "Key performance indicators and important information regarding the kroxylicious deployment.",
+    "deploymentDetails": "Deployment details",
+    "virtualClusters": "Virtual clusters",
+    "virtualClustersDescription": "Virtual clusters hosted by this kroxylicious deployment.",
+    "cpuLimit": "CPU limit",
+    "memoryLimit": "Memory limit",
+    "virtualClustersEmptyState": "No virtual clusters are managed by this proxy",
+    "learnMore": "Learn more about virtual clusters",
+    "learnMoreLink": "https://kroxylicious.io/documentation/0.25.1/html/kroxylicious-proxy/#con-configuring-virtual-clusters-proxy",
+    "configurationTitle": "Configuration",
+    "configurationError": "The configuration of this proxy could not be loaded.",
+    "notFound": "Proxy not found",
+    "notFoundDescription": "The Kroxylicious proxy could not be found.",
+    "status": {
+      "Ready": "Ready",
+      "NotReady": "Not ready"
     },
-    "tableLabel":"Kroxylicious deployments table",
-    "name": "Name",
-    "namespace": "Namespace",
-    "viewConfiguration": "View configuration"
+    "deploymentMetrics": "Deployment metrics",
+    "networkMetrics": "Network metrics",
+    "networkThroughput": "Network throughput",
+    "totalBytesIncomingOutgoing": "Total bytes incoming and outgoing",
+    "metricsUnavailable": "Metrics data unavailable",
+    "metricsUnavailableDescription": "Metrics for the Kroxylicious deployment are not available yet.",
+    "incomingBytes": "Incoming bytes",
+    "outgoingBytes": "Outgoing bytes"
   },
   "topics": {
     "title": "Topics",
