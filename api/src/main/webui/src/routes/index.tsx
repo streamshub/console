@@ -14,6 +14,10 @@ import { ErrorPage } from '@/pages/ErrorPage';
 import { KafkaLayout } from '@/pages/kafka/KafkaLayout';
 import { KafkaOverview } from '@/pages/kafka/overview/KafkaOverview';
 
+// Kroxylicious proxy pages
+import { ProxyLayout } from '@/pages/kroxylicious/ProxyLayout';
+import { ProxyOverviewPage } from '@/pages/kroxylicious/ProxyOverviewPage';
+
 // Topics pages
 import { TopicsPage } from '@/pages/kafka/topics/TopicsPage';
 import { TopicDetailPage } from '@/pages/kafka/topics/detail/TopicDetailPage';
@@ -215,6 +219,21 @@ export const router = createBrowserRouter([
           },
           // More routes will be added as pages are migrated
           // ... etc
+        ],
+      },
+      {
+        path: 'kroxylicious/:proxyId',
+        element: <ProxyLayout />,
+        children: [
+          {
+            index: true,
+            element: <Navigate to='overview' replace />,
+          },
+          {
+            path: 'overview',
+            handle: { title: (t: TFunction) => t('kafka.overview') } satisfies RouteHandle,
+            element: <ProxyOverviewPage />,
+          },
         ],
       },
     ],

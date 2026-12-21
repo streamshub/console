@@ -21,3 +21,17 @@ export function matchProxyForCluster(
       p.attributes.virtualClusters?.some((vc) => vc.name === cluster.attributes.name),
   );
 }
+
+export type ProxyStatus = 'Ready' | 'NotReady';
+
+/**
+ * The proxy's readiness from its `Ready` condition. Returns undefined when the
+ * status is unknown (no conditions, or no Ready condition reported).
+ */
+export function getProxyStatus(proxy?: KafkaProxy): ProxyStatus | undefined {
+  const conditions = proxy?.attributes.conditions;
+  if (!conditions) return undefined;
+  const ready = conditions.find((c) => c.type === 'Ready');
+  if (!ready) return undefined;
+  return ready.status === 'True' ? 'Ready' : 'NotReady';
+}

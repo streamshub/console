@@ -86,6 +86,13 @@ export interface KafkaClusterListener {
   authType?: string;
 }
 
+export interface JsonApiError {
+  status?: string;
+  title?: string;
+  detail?: string | null;
+  meta?: Record<string, unknown> & { type?: 'error' };
+}
+
 export interface KafkaClusterCondition {
   type?: string;
   status?: string;
@@ -866,7 +873,8 @@ export interface KafkaProxy extends Resource {
     virtualClusters?: ProxyVirtualCluster[] | null;
     serviceAccountName?: string | null;
     resources?: ProxyResources | null;
-    manifest?: string;
+    /** Returned by default when describing, not by the list endpoint. */
+    manifest?: Record<string, unknown> | JsonApiError | null;
   };
   meta?: AbstractMeta & MetaWithPrivileges;
 }

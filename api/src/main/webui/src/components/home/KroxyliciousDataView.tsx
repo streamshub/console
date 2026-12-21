@@ -102,7 +102,6 @@ export function KroxyliciousDataView({
             <Button
               variant="primary"
               onClick={() => navigate(`/kroxylicious/${proxy.id}/overview`)}
-              isDisabled={true}
             >
               {t('kroxyliciousProxy.viewConfiguration')}
             </Button>
