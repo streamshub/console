@@ -44,6 +44,7 @@ import io.strimzi.api.kafka.model.nodepool.ProcessRoles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@Tag(TestTags.ACCEPTANCE)
 @Tag(TestTags.REGRESSION)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class KafkaST extends AbstractST {

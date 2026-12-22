@@ -49,6 +49,7 @@ import static io.streamshub.systemtests.utils.Utils.runAsyncWithContext;
 import static io.streamshub.systemtests.utils.Utils.runComposableAsyncWithContext;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@Tag(TestTags.SMOKE)
 @Tag(TestTags.REGRESSION)
 class KafkaCredentialsST extends AbstractST {
     private static final Logger LOGGER = LogWrapper.getLogger(KafkaCredentialsST.class);

@@ -280,6 +280,23 @@
         </profile>
 
         <profile>
+            <id>smoke</id>
+            <properties>
+                <skipTests>false</skipTests>
+                <groups>smoke</groups>
+            </properties>
+        </profile>
+
+        <profile>
+            <id>acceptance</id>
+            <properties>
+                <skipTests>false</skipTests>
+                <!-- Cumulative: acceptance includes the smoke tests -->
+                <groups>smoke, acceptance</groups>
+            </properties>
+        </profile>
+
+        <profile>
             <id>regression</id>
             <properties>
                 <skipTests>false</skipTests>

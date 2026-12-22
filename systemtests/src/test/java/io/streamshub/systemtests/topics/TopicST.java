@@ -50,6 +50,7 @@ import static io.streamshub.systemtests.utils.Utils.getTestCaseConfig;
 import static io.streamshub.systemtests.utils.Utils.runAsyncWithContext;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag(TestTags.ACCEPTANCE)
 @Tag(TestTags.REGRESSION)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class TopicST extends AbstractST {

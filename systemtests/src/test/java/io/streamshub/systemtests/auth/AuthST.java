@@ -63,6 +63,7 @@ import static io.streamshub.systemtests.utils.Utils.runComposableAsyncWithContex
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag(TestTags.ACCEPTANCE)
 @Tag(TestTags.REGRESSION)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class AuthST extends AbstractST {

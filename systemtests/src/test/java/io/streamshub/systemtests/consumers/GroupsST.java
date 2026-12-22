@@ -66,6 +66,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag(TestTags.ACCEPTANCE)
 @Tag(TestTags.REGRESSION)
 class GroupsST extends AbstractST {
     private static final Logger LOGGER = LogWrapper.getLogger(GroupsST.class);

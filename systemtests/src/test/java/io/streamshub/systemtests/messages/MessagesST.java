@@ -50,6 +50,7 @@ import io.skodjob.kubetest4j.resources.KubeResourceManager;
 import static io.streamshub.systemtests.utils.Utils.getTestCaseConfig;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag(TestTags.ACCEPTANCE)
 @Tag(TestTags.REGRESSION)
 class MessagesST extends AbstractST {
     private static final Logger LOGGER = LogWrapper.getLogger(MessagesST.class);

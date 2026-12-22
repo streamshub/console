@@ -50,6 +50,7 @@ import io.strimzi.api.kafka.model.user.acl.StrimziAclOperation;
 import static io.streamshub.systemtests.utils.Utils.getTestCaseConfig;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@Tag(TestTags.ACCEPTANCE)
 @Tag(TestTags.REGRESSION)
 public class UsersST extends AbstractST {
     private static final Logger LOGGER = LogWrapper.getLogger(UsersST.class);

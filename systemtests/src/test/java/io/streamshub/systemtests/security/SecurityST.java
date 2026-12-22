@@ -51,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 
+@Tag(TestTags.SMOKE)
 @Tag(TestTags.REGRESSION)
 class SecurityST extends AbstractST {
     private static final Logger LOGGER = LogWrapper.getLogger(SecurityST.class);

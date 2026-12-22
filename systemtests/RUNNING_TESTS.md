@@ -56,12 +56,20 @@ mvn -pl systemtests verify -DskipSTs=false -Dit.test=MessagesST,AuthST
 | Profile | Runs |
 |---|---|
 | `none` (default) | Nothing — system tests are skipped |
-| `regression` | Tests tagged `regression` |
+| `smoke` | Quick checks that the Console deploys and its core functionality works (tests tagged `smoke`) |
+| `acceptance` | Functional coverage of the main Console pages — includes `smoke` (tests tagged `smoke` or `acceptance`) |
+| `regression` | The complete suite (tests tagged `regression`) |
 | `olm-upgrade` / `yaml-upgrade` | Operator upgrade tests |
 | `upgrade` | Both upgrade profiles |
 | `all` | `regression`, `olm-upgrade`, `yaml-upgrade` |
 
+Every `regression` class also carries a narrower tag where one applies, so `smoke` ⊂ `acceptance` ⊂ `regression`.
+Tags are defined in [`TestTags`](src/main/java/io/streamshub/systemtests/constants/TestTags.java) and applied to test classes with `@Tag`.
+When adding a test class, tag it with `TestTags.REGRESSION` and, if it fits, `TestTags.SMOKE` or `TestTags.ACCEPTANCE`.
+
 ```bash
+mvn -pl systemtests verify -Psmoke
+mvn -pl systemtests verify -Pacceptance
 mvn -pl systemtests verify -Pregression
 mvn -pl systemtests verify -Pall
 ```
