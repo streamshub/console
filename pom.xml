@@ -20,7 +20,7 @@
         <strimzi-api.version>1.4.0</strimzi-api.version>
         <strimzi-oauth.version>0.18.2</strimzi-oauth.version>
         <apicurio-registry.version>3.4.0</apicurio-registry.version>
-        <kiota-http-jdk.version>0.0.39</kiota-http-jdk.version>
+        <kiota-http-jdk.version>0.0.40</kiota-http-jdk.version>
         <kafka.version>4.4.0</kafka.version>
         <sundr.version>0.400.1</sundr.version>
 
