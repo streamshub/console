@@ -48,6 +48,38 @@ detect_default_memory_mb() {
 PODMAN_MACHINE_CPUS="${PODMAN_MACHINE_CPUS:-$(detect_default_cpus)}"
 PODMAN_MACHINE_MEMORY="${PODMAN_MACHINE_MEMORY:-$(detect_default_memory_mb)}"
 
+# Fails fast, printing "please install X" for each tool missing from PATH,
+# instead of letting a script run for minutes (an mvn build, an image
+# build...) before dying on a raw "command not found" deep inside it. Only
+# for tools this project doesn't/can't install itself — docker, podman,
+# skopeo, kubectl, and minikube already have their own ensure_installed +
+# installer above, so they're never passed to require_tools.
+require_tools() {
+  local tool missing=()
+  for tool in "$@"; do
+    command -v "${tool}" >/dev/null 2>&1 || missing+=("${tool}")
+  done
+  [ ${#missing[@]} -eq 0 ] && return 0
+
+  for tool in "${missing[@]}"; do
+    echo "Please install '${tool}'." >&2
+  done
+  exit 1
+}
+
+# Fails fast if the resolved image/cluster engine — from detect_image_runtime
+# below, or an explicit CONTAINER_ENGINE override — isn't actually on PATH.
+# A no-op for anything other than docker/podman (e.g. minikube's vfkit/kvm2
+# drivers, already checked where they're detected in minikube/env.sh).
+require_container_engine() {
+  case "$1" in
+    docker|podman)
+      command -v "$1" >/dev/null 2>&1 \
+        || { echo "Please install '$1', or set CONTAINER_ENGINE to the other one." >&2; exit 1; }
+      ;;
+  esac
+}
+
 # Checks whether a command is available in PATH; if not, runs the given
 # installer function. Generic by design — callers provide their own
 # tool-specific installer (see install_skopeo below, or minikube/env.sh's
@@ -136,11 +168,45 @@ registry_host_for_push() {
   echo "${1/localhost/127.0.0.1}"
 }
 
-# Which local daemon actually holds the built images — NOT $CONTAINER_ENGINE,
-# which for minikube is the *driver* (can be vfkit/kvm2, neither of which
-# stores images). Docker preferred; if both are on PATH, `docker` may
+# Like registry_host_for_push, but for skopeo running *inside* the podman
+# machine VM (macOS) rather than on the host — needed when the registry is
+# only reachable from the host itself, not from inside the VM too.
+#
+# kind's registry is a plain container on the same podman network, so on
+# macOS it runs *inside* the podman machine VM's own container runtime —
+# 127.0.0.1 from inside the VM reaches it directly, same as registry_host_for_push
+# gives on the host. minikube's registry, though, is exposed via a `kubectl
+# port-forward` *process on the host* (setup-registry.sh) — that's not part
+# of the VM's container runtime at all, so 127.0.0.1 from inside the VM is
+# just the VM's own loopback, nothing is listening there. Confirmed directly:
+# a host-bound listener was unreachable from inside the VM at 127.0.0.1, but
+# reachable at host.containers.internal (podman machine's gvproxy-provided
+# DNS alias for the host — resolved dynamically, not a static /etc/hosts
+# entry) — so minikube/load-images.sh's VM-side push needs this instead.
+registry_host_for_podman_vm_push() {
+  local host="$1"
+  host="${host/127.0.0.1/host.containers.internal}"
+  echo "${host/localhost/host.containers.internal}"
+}
+
+# Which local daemon actually holds the built images — NOT $CONTAINER_ENGINE
+# in general, which for minikube is the *driver* (can be vfkit/kvm2, neither
+# of which stores images). For kind, though, CONTAINER_ENGINE is already
+# docker-or-podman and *is* the same engine that holds the images, so honor
+# it directly when it's set to one of those two — otherwise an explicit
+# `CONTAINER_ENGINE=podman` for the cluster wouldn't reach the image
+# build/push scripts, which call this independently. Only fall through to
+# auto-detection when CONTAINER_ENGINE is unset or a non-engine driver.
+# Docker preferred when auto-detecting; if both are on PATH, `docker` may
 # actually be podman's compat shim, so ask it rather than assume.
 detect_image_runtime() {
+  case "${CONTAINER_ENGINE:-}" in
+    docker|podman)
+      echo "${CONTAINER_ENGINE}"
+      return
+      ;;
+  esac
+
   if command -v podman >/dev/null 2>&1 && command -v docker >/dev/null 2>&1; then
     if docker --version | grep -q podman; then
       echo podman
@@ -151,6 +217,36 @@ detect_image_runtime() {
     echo podman
   else
     echo docker
+  fi
+}
+
+# Forces a locally podman-built image's layers to be freshly re-committed in
+# containers-storage, by copying the image onto itself. Needed because
+# buildah's cross-invocation build cache can reuse a layer committed by a
+# *previous* build-console.sh run (common for console-api/console-operator,
+# whose COPY'd jar layers are byte-identical, and so cache-hit, whenever the
+# module's source hasn't changed) without guaranteeing its original
+# compressed representation is still reproducible from local storage —
+# confirmed in practice to silently stop being reproducible for large
+# (multi-hundred-MB) layers after enough time/other podman activity has
+# passed, even though the layer and its declared digest still "exist".
+# `skopeo copy --preserve-digests` (used by load-images.sh, because
+# modify-bundle-metadata.sh already baked this image's digest into the CSV
+# by reference) then fails rather than silently pushing a different digest.
+# Call this right after building/pulling the image and before anything reads
+# its digest — the freshly-written compressed blob this produces is
+# guaranteed reproducible for the `--preserve-digests` push that follows
+# shortly after, in the same script run. A no-op cost for docker, which
+# hasn't shown this failure mode, so this is only ever called for podman.
+# macOS: the image lives in the podman-machine VM, so this has to run there.
+stabilize_podman_image_digest() {
+  local image_ref="$1" remote_cmd
+
+  if [[ "$(uname -s)" == "Darwin" ]]; then
+    printf -v remote_cmd 'skopeo copy %q %q' "containers-storage:${image_ref}" "containers-storage:${image_ref}"
+    podman machine ssh "${remote_cmd}"
+  else
+    skopeo copy "containers-storage:${image_ref}" "containers-storage:${image_ref}"
   fi
 }
 
@@ -324,12 +420,19 @@ verify_ingress_exposure() {
   local domain="$1" http_port="$2" https_port="$3"
   local namespace="default"
   local host="echo.${domain}"
-  local manifest
+  # Deliberately NOT local: cleanup_smoke_test (below) also runs from the
+  # script's EXIT trap — i.e. possibly *after* this function's frame is
+  # gone, exactly what happens when the smoke test itself fails and set -e
+  # exits the script. A local would be gone by then, and unguarded use
+  # turned the handler into "manifest: unbound variable", burying the real
+  # failure under a confusing bash error (and skipping cleanup).
   manifest=$(mktemp)
 
   cleanup_smoke_test() {
-    kubectl delete -f "${manifest}" --ignore-not-found >/dev/null 2>&1 || true
-    rm -f "${manifest}"
+    # Runs while `manifest` is set (see above) - the :- guards only the
+    # window between trap setup and assignment.
+    kubectl delete -f "${manifest:-}" --ignore-not-found >/dev/null 2>&1 || true
+    rm -f "${manifest:-}"
   }
   trap cleanup_smoke_test EXIT
 
