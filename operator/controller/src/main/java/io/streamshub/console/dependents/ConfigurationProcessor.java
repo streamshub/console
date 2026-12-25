@@ -18,6 +18,7 @@ import java.util.Base64;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -89,6 +90,8 @@ import io.streamshub.console.support.KafkaConfigs;
 
 import io.fabric8.kubernetes.api.model.HasMetadata;
 import io.fabric8.kubernetes.api.model.Secret;
+import io.fabric8.kubernetes.api.model.EventBuilder;
+import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.fabric8.openshift.api.model.Route;
 import io.fabric8.openshift.api.model.RouteIngress;
 import io.javaoperatorsdk.operator.api.reconciler.Context;
@@ -131,6 +134,10 @@ public class ConfigurationProcessor extends BaseVirtualResource {
     private static final Set<String> ILLEGAL_KAFKA_PROPERTIES = Set.of(AbstractConfig.CONFIG_PROVIDERS_CONFIG);
     private static final String EMBEDDED_METRICS_NAME = "streamshub.console.embedded-prometheus";
     private static final String OIDC_PROVIDER_TRUST_NAME = "oidc-provider";
+    private static final String NETWORK_POLICY_EDGE_UNKNOWN_MESSAGE = """
+            NetworkPolicy is enabled, but the source of ingress traffic to the console cannot be determined. \
+            The console and Dex NetworkPolicies were not created. \
+            Configure spec.networking.networkPolicy.ingress.from to create them.""";
     private static final String CONFIG_KEY = "console-config.yaml";
     private static final Random RANDOM = new SecureRandom();
 
@@ -394,7 +401,72 @@ public class ConfigurationProcessor extends BaseVirtualResource {
             addErrorCondition(primary, illegalProperties);
         }
 
+        validateNetworking(primary, context);
+
         return !missingHost && violations.isEmpty() && illegalProperties.isEmpty();
+    }
+
+    private void validateNetworking(Console primary, Context<Console> context) {
+        if (!ConfigSupport.networkPolicyEnabled(primary)
+                // Same check that gates the console and Dex policies, so the warning and policies cannot drift
+                || ConfigSupport.networkPolicyEdgeSourceKnown(primary, context)) {
+            return;
+        }
+
+        primary.getOrCreateStatus().updateCondition(new ConditionBuilder()
+                .withType(Types.WARNING)
+                .withStatus("True")
+                .withLastTransitionTime(Instant.now().toString())
+                .withReason(Reasons.INDETERMINATE_INGRESS_SOURCE)
+                .withMessage(NETWORK_POLICY_EDGE_UNKNOWN_MESSAGE)
+                .build());
+
+        emitNetworkPolicyWarningEvent(primary, context);
+    }
+
+    /**
+     * Emit a Kubernetes Event, in addition to the status condition, so the warning is
+     * visible in {@code kubectl describe}. A fixed event name is used so the Event is
+     * created once rather than on every reconciliation.
+     */
+    private void emitNetworkPolicyWarningEvent(Console primary, Context<Console> context) {
+        String namespace = primary.getMetadata().getNamespace();
+        String name = primary.getMetadata().getName() + "." + Reasons.INDETERMINATE_INGRESS_SOURCE.toLowerCase(Locale.ROOT);
+        var events = context.getClient().v1().events().inNamespace(namespace);
+
+        try {
+            if (events.withName(name).get() != null) {
+                return;
+            }
+
+            events.resource(new EventBuilder()
+                    .withNewMetadata()
+                        .withName(name)
+                        .withNamespace(namespace)
+                    .endMetadata()
+                    .withType("Warning")
+                    .withReason(Reasons.INDETERMINATE_INGRESS_SOURCE)
+                    .withMessage(NETWORK_POLICY_EDGE_UNKNOWN_MESSAGE)
+                    .withAction("Reconcile")
+                    .withNewInvolvedObject()
+                        .withApiVersion(primary.getApiVersion())
+                        .withKind(primary.getKind())
+                        .withName(primary.getMetadata().getName())
+                        .withNamespace(namespace)
+                        .withUid(primary.getMetadata().getUid())
+                    .endInvolvedObject()
+                    .withNewSource()
+                        .withComponent(ConsoleResource.MANAGER)
+                    .endSource()
+                    .withFirstTimestamp(Instant.now().toString())
+                    .withLastTimestamp(Instant.now().toString())
+                    .withCount(1)
+                    .build())
+                .create();
+        } catch (KubernetesClientException e) {
+            // Failing to emit an Event must not fail reconciliation; the condition is still set
+            LOGGER.debugf(e, "Failed to create Event %s/%s", namespace, name);
+        }
     }
 
     private String getIllegalKafkaPropertiesMessage(ConsoleConfig consoleConfig) {
