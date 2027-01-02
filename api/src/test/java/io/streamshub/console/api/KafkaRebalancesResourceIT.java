@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import io.streamshub.console.config.ConsoleConfig;
 import io.streamshub.console.kafka.systemtest.TestPlainProfile;
+import io.streamshub.console.support.Identifiers;
 import io.streamshub.console.test.TestHelper;
 
 import io.fabric8.kubernetes.api.model.ConfigMap;
@@ -416,4 +417,41 @@ class KafkaRebalancesResourceIT {
             .statusCode(is(Status.NOT_FOUND.getStatusCode()));
     }
 
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/name", "namespace/", "ns/name/extra", "onlyname"})
+    void testDescribeRebalanceWithMalformedFormat(String malformedId) {
+        String encoded = Identifiers.encode(malformedId);
+
+        whenRequesting(req -> req.get("{rebalanceId}", clusterId1, encoded))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "a", "!!!", "abc,", ",abc" })
+    void testDescribeRebalanceWithMalformedId(String invalidId) {
+        whenRequesting(req -> req.get("{rebalanceId}", clusterId1, invalidId))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+            .body("errors[0].detail", is("Invalid resource identifier"));
+    }
+
+    @Test
+    void testDescribeRebalanceWithWrongPartCount() {
+        String invalidId = Identifiers.encode("default");
+
+        whenRequesting(req -> req.get("{rebalanceId}", clusterId1, invalidId))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "a", "!!!" })
+    void testPatchRebalanceWithMalformedId(String invalidId) {
+        whenRequesting(req -> req.patch("{rebalanceId}", clusterId1, invalidId))
+            .assertThat()
+            .statusCode(is(Status.NOT_FOUND.getStatusCode()))
+            .body("errors[0].detail", is("Invalid resource identifier"));
+    }
 }

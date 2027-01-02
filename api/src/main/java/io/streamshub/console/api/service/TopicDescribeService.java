@@ -37,6 +37,7 @@ import org.apache.kafka.clients.admin.TopicListing;
 import org.apache.kafka.common.TopicCollection;
 import org.apache.kafka.common.Uuid;
 import org.apache.kafka.common.config.ConfigResource;
+import org.apache.kafka.common.errors.UnknownTopicIdException;
 import org.jboss.logging.Logger;
 
 import io.streamshub.console.api.model.Either;
@@ -186,7 +187,13 @@ public class TopicDescribeService {
     }
 
     public CompletionStage<Optional<String>> topicNameForId(String topicId) {
-        Uuid kafkaTopicId = Uuid.fromString(topicId);
+        Uuid kafkaTopicId;
+
+        try {
+            kafkaTopicId = Uuid.fromString(topicId);
+        } catch (IllegalArgumentException e) {
+            throw new UnknownTopicIdException("No such topic: " + topicId);
+        }
 
         return listTopics(true, false)
             .thenApply(listings -> listings.stream()

@@ -1,6 +1,5 @@
 package io.streamshub.console.api.security;
 
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,6 +26,7 @@ import io.streamshub.console.api.service.TopicDescribeService;
 import io.streamshub.console.api.support.KafkaContext;
 import io.streamshub.console.config.security.ResourceTypes;
 import io.streamshub.console.config.security.ResourceTypes.Kafka;
+import io.streamshub.console.support.Identifiers;
 
 import io.quarkus.security.identity.SecurityIdentity;
 
@@ -192,10 +192,15 @@ public class AuthorizationInterceptor {
      * Extract the Kafka Rebalance name from the encoded rebalanceId.
      */
     private String rebalanceName(String rebalanceId) {
-        String decodedId = new String(Base64.getUrlDecoder().decode(rebalanceId));
-        String[] idElements = decodedId.split("/");
+        String[] decodedParts = Identifiers.decode(rebalanceId);
 
-        if (idElements.length != 2) {
+        if (decodedParts.length != 1) {
+            throw new NotFoundException("No such rebalance: " + rebalanceId);
+        }
+
+        String[] idElements = decodedParts[0].split("/", -1);
+
+        if (idElements.length != 2 || idElements[0].isEmpty() || idElements[1].isEmpty()) {
             throw new NotFoundException("No such rebalance: " + rebalanceId);
         }
 

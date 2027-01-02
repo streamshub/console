@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.apicurio.registry.resolver.strategy.ArtifactReference;
+import io.streamshub.console.support.InvalidResourceIdException;
 
 /**
  * Support methods to serialize and deserialize instances of {@link ArtifactReference}
@@ -56,8 +57,11 @@ public class ArtifactReferences {
         JsonNode id;
 
         try {
-            InputStream in = new ByteArrayInputStream(Base64.getUrlDecoder().decode(schemaId));
+            byte[] decoded = Base64.getUrlDecoder().decode(schemaId);
+            InputStream in = new ByteArrayInputStream(decoded);
             id = objectMapper.readTree(in);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidResourceIdException(e);
         } catch (IOException e) {
             LOGGER.debugf("Failed to decode or parse schemaId '%s': %s", schemaId, e.getMessage());
             throw new NotFoundException("No such schema");
